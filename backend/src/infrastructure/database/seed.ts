@@ -61,6 +61,9 @@ async function runSeed(): Promise<void> {
   const documentsBucket = (
     process.env.SUPABASE_DOCUMENTS_BUCKET ?? 'driver-documents'
   ).trim();
+  const vehiclesBucket = (
+    process.env.SUPABASE_VEHICLES_BUCKET ?? 'vehicles'
+  ).trim();
 
   const supabaseAdmin = createAdminClient();
 
@@ -72,6 +75,12 @@ async function runSeed(): Promise<void> {
 
   await ensureBucket(supabaseAdmin, documentsBucket, {
     public: false,
+    fileSizeLimit: 5 * 1024 * 1024,
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+  });
+
+  await ensureBucket(supabaseAdmin, vehiclesBucket, {
+    public: true,
     fileSizeLimit: 5 * 1024 * 1024,
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
   });

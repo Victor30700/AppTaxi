@@ -9,7 +9,18 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { GetDriverDetailUseCase } from '../../application/use-cases/drivers/get-driver-detail.use-case';
 import { ListDriversUseCase } from '../../application/use-cases/drivers/list-drivers.use-case';
 import { RegisterDriverUseCase } from '../../application/use-cases/drivers/register-driver.use-case';
@@ -48,6 +59,12 @@ export class DriversController {
     summary:
       'Registra cuenta y perfil completo de conductor (CI boliviano, complemento, expedido, dirección)',
   })
+  @ApiCreatedResponse({ description: 'Conductor registrado con perfil inicial en PENDING.' })
+  @ApiBadRequestResponse({ description: 'Datos inválidos, menor de 18 años o formato de CI/celular incorrecto.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Sin rol permitido o fuera de alcance de sucursal.' })
+  @ApiNotFoundResponse({ description: 'Sucursal no encontrada.' })
+  @ApiConflictResponse({ description: 'Celular, correo o CI ya registrado.' })
   register(@CurrentUser() actor: User, @Body() dto: RegisterDriverDto) {
     return this.registerDriverUseCase.execute(actor, dto);
   }
@@ -58,6 +75,10 @@ export class DriversController {
     summary:
       'Lista conductores (BRANCH_ADMIN queda filtrado automáticamente a su sucursal)',
   })
+  @ApiOkResponse({ description: 'Lista de conductores con Signed URLs de documentos.' })
+  @ApiBadRequestResponse({ description: 'Filtros de consulta inválidos.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
   list(@CurrentUser() actor: User, @Query() query: ListDriversQueryDto) {
     return this.listDriversUseCase.execute(actor, query);
   }
@@ -68,6 +89,11 @@ export class DriversController {
     summary:
       'Obtiene ficha de conductor incluyendo Signed URLs temporales para CI anverso y reverso',
   })
+  @ApiOkResponse({ description: 'Ficha administrativa/personal del conductor.' })
+  @ApiBadRequestResponse({ description: 'El parámetro id no es un UUID válido.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Sin permisos sobre este conductor o sucursal.' })
+  @ApiNotFoundResponse({ description: 'Conductor no encontrado.' })
   detail(@CurrentUser() actor: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.getDriverDetailUseCase.execute(actor, id);
   }
@@ -75,6 +101,12 @@ export class DriversController {
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({ summary: 'Actualiza datos personales y CI del conductor' })
+  @ApiOkResponse({ description: 'Datos del conductor actualizados.' })
+  @ApiBadRequestResponse({ description: 'UUID o campos inválidos.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Sin permisos sobre este conductor o sucursal.' })
+  @ApiNotFoundResponse({ description: 'Conductor no encontrado.' })
+  @ApiConflictResponse({ description: 'Celular o CI ya registrado en otra cuenta.' })
   update(
     @CurrentUser() actor: User,
     @Param('id', ParseUUIDPipe) id: string,
@@ -88,6 +120,11 @@ export class DriversController {
   @ApiOperation({
     summary: 'Aprueba o rechaza la verificación documental del conductor',
   })
+  @ApiOkResponse({ description: 'Estado de verificación documental actualizado.' })
+  @ApiBadRequestResponse({ description: 'UUID o estado de verificación inválido.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Sin permisos sobre este conductor o sucursal.' })
+  @ApiNotFoundResponse({ description: 'Conductor no encontrado.' })
   verify(
     @CurrentUser() actor: User,
     @Param('id', ParseUUIDPipe) id: string,

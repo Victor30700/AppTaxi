@@ -1,0 +1,72 @@
+import {
+  MobileGroup,
+  MobileType,
+  MobileUnit,
+} from '../entities/mobile-unit.entity';
+import { PartnerAffiliateType } from '../enums/fleet.enum';
+
+export interface CreateMobileUnitInput {
+  branchId: string;
+  mobileNumber: string;
+  driverId: string;
+  vehicleId: string;
+  groupId: string;
+  mobileTypeId: string;
+  driverIsOwner: boolean;
+  ownerPartnerId: string | null;
+  entryDate: Date;
+  affiliateType: PartnerAffiliateType;
+}
+
+export interface UpdateMobileUnitInput {
+  mobileNumber?: string;
+  driverId?: string;
+  vehicleId?: string;
+  groupId?: string;
+  mobileTypeId?: string;
+  driverIsOwner?: boolean;
+  ownerPartnerId?: string | null;
+  entryDate?: Date;
+  affiliateType?: PartnerAffiliateType;
+  isActive?: boolean;
+}
+
+export interface MobileUnitFilter {
+  branchId?: string;
+  groupId?: string;
+  mobileTypeId?: string;
+  isActive?: boolean;
+  search?: string;
+  limit?: number;
+}
+
+export abstract class MobileUnitRepositoryPort {
+  abstract findAllGroups(): Promise<MobileGroup[]>;
+  abstract findGroupById(id: string): Promise<MobileGroup | null>;
+  abstract findGroupByCode(code: string): Promise<MobileGroup | null>;
+  abstract createGroup(code: string, name: string): Promise<MobileGroup>;
+
+  abstract findAllTypes(): Promise<MobileType[]>;
+  abstract findTypeById(id: string): Promise<MobileType | null>;
+  abstract findTypeByName(name: string): Promise<MobileType | null>;
+  abstract createType(
+    name: string,
+    description: string | null,
+  ): Promise<MobileType>;
+
+  abstract findById(id: string): Promise<MobileUnit | null>;
+  abstract findActiveByBranchAndNumber(
+    branchId: string,
+    mobileNumber: string,
+  ): Promise<MobileUnit | null>;
+  abstract findActiveByDriverId(driverId: string): Promise<MobileUnit | null>;
+  abstract findActiveByVehicleId(vehicleId: string): Promise<MobileUnit | null>;
+  abstract findActiveNumbersByBranch(branchId: string): Promise<string[]>;
+  abstract findAll(filter: MobileUnitFilter): Promise<MobileUnit[]>;
+  abstract create(input: CreateMobileUnitInput): Promise<MobileUnit>;
+  abstract update(
+    id: string,
+    input: UpdateMobileUnitInput,
+    previousVehicleId: string,
+  ): Promise<MobileUnit>;
+}

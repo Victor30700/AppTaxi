@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
+import { VehiclePhotoTag } from '../../domain/enums/fleet.enum';
 import {
   MediaStoragePort,
   UploadFileInput,
@@ -10,6 +11,7 @@ import { DatabaseService } from '../database/database.service';
 export class SupabaseStorageAdapter extends MediaStoragePort {
   private readonly avatarsBucket: string;
   private readonly documentsBucket: string;
+  private readonly vehiclesBucket: string;
 
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {
     super();
@@ -18,6 +20,9 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
     ).trim();
     this.documentsBucket = (
       process.env.SUPABASE_DOCUMENTS_BUCKET ?? 'driver-documents'
+    ).trim();
+    this.vehiclesBucket = (
+      process.env.SUPABASE_VEHICLES_BUCKET ?? 'vehicles'
     ).trim();
   }
 
@@ -75,6 +80,33 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
     }
 
     return objectPath;
+  }
+
+  async uploadVehiclePhoto(
+    branchId: string,
+    vehicleId: string,
+    tag: VehiclePhotoTag,
+    file: UploadFileInput,
+  ): Promise<string> {
+    const admin = this.db.getSupabaseAdmin();
+    const ext = this.resolveExtension(file);
+    const objectPath = `branches/${branchId}/vehicles/${vehicleId}/${tag.toLowerCase()}-${Date.now()}${ext}`;
+
+    const { error } = await admin.storage
+      .from(this.vehiclesBucket)
+      .upload(objectPath, file.buffer, {
+        contentType: file.mimeType,
+        upsert: true,
+      });
+
+    if (error) {
+      throw new Error(`Error subiendo foto de vehículo: ${error.message}`);
+    }
+
+    const { data } = admin.storage
+      .from(this.vehiclesBucket)
+      .getPublicUrl(objectPath);
+    return data.publicUrl;
   }
 
   async getSignedDriverDocumentUrl(

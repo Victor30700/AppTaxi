@@ -1,4 +1,5 @@
 import { User } from '../../../domain/entities/user.entity';
+import { VehiclePhotoTag } from '../../../domain/enums/fleet.enum';
 import { UserRole } from '../../../domain/enums/user-role.enum';
 import {
   EntityNotFoundException,
@@ -11,6 +12,7 @@ import {
   UploadFileInput,
 } from '../../../domain/ports/media-storage.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
+import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
@@ -111,5 +113,45 @@ export class UploadDriverDocumentUseCase {
 
     const signedUrl = await this.mediaStorage.getSignedDriverDocumentUrl(path);
     return { path, signedUrl };
+  }
+}
+
+export class UploadVehiclePhotoUseCase {
+  constructor(
+    private readonly vehicleRepo: VehicleRepositoryPort,
+    private readonly mediaStorage: MediaStoragePort,
+  ) {}
+
+  async execute(
+    actor: User,
+    vehicleId: string,
+    tag: VehiclePhotoTag,
+    file: UploadFileInput,
+  ): Promise<{ tag: VehiclePhotoTag; photoUrl: string }> {
+    validateImage(file);
+
+    const vehicle = await this.vehicleRepo.findById(vehicleId);
+    if (!vehicle) {
+      throw new EntityNotFoundException('Vehículo', vehicleId);
+    }
+
+    const isGlobalAdmin = actor.role === UserRole.ADMIN;
+    const isSameBranchAdmin =
+      actor.role === UserRole.BRANCH_ADMIN &&
+      vehicle.branchId === actor.branchId;
+
+    if (!isGlobalAdmin && !isSameBranchAdmin) {
+      throw new ForbiddenBranchScopeException();
+    }
+
+    const photoUrl = await this.mediaStorage.uploadVehiclePhoto(
+      vehicle.branchId,
+      vehicleId,
+      tag,
+      file,
+    );
+    await this.vehicleRepo.upsertPhoto(vehicleId, tag, photoUrl);
+
+    return { tag, photoUrl };
   }
 }
