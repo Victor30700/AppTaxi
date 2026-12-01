@@ -1,0 +1,130 @@
+# Módulo: Users
+
+Base URL: `/api/v1/users`
+
+Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edición de datos básicos propios y el cambio de estado de cuentas.
+
+---
+
+## 1. Crear administrador de sucursal (`BRANCH_ADMIN`)
+
+- **Método y ruta:** `POST /api/v1/users/branch-admins`
+- **Quién puede usarlo:** Solo `ADMIN` (administrador global).
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "branchId": "uuid",
+  "firstName": "Carlos",
+  "lastName": "Quispe Flores",
+  "email": "admin.lp@taxiapp.bo",
+  "phone": "71500001",
+  "password": "AdminSucursal2026*"
+}
+```
+- `branchId` (`uuid`, requerido): sucursal asignada.
+- `firstName` (`string`, requerido).
+- `lastName` (`string`, requerido).
+- `email` (`string`, requerido, único).
+- `phone` (`string`, requerido, único): 8 dígitos o E.164 (`+591...`).
+- `password` (`string`, requerido, mínimo 6 caracteres).
+
+### Respuesta (`201 Created`)
+```json
+{
+  "id": "uuid",
+  "role": "BRANCH_ADMIN",
+  "branchId": "uuid",
+  "firstName": "Carlos",
+  "lastName": "Quispe Flores",
+  "fullName": "Carlos Quispe Flores",
+  "email": "admin.lp@taxiapp.bo",
+  "phone": "+59171500001",
+  "avatarUrl": null,
+  "status": "ACTIVE",
+  "lastLoginAt": null,
+  "createdAt": "2026-11-30T16:00:00.000Z"
+}
+```
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Campos inválidos, `branchId` no es UUID o formato de celular incorrecto. |
+| `401` | `UNAUTHORIZED` | Token faltante o inválido. |
+| `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | El usuario no tiene rol `ADMIN`. |
+| `404` | `NOT_FOUND` | La sucursal (`branchId`) no existe. |
+| `409` | `CONFLICT` | Correo o celular ya registrado. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+
+---
+
+## 2. Actualizar perfil propio
+
+- **Método y ruta:** `PATCH /api/v1/users/me`
+- **Quién puede usarlo:** Cualquier usuario autenticado (`ADMIN`, `BRANCH_ADMIN`, `DRIVER`, `PASSENGER`). Solo modifica la cuenta del token actual.
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "firstName": "Carlos",
+  "lastName": "Quispe",
+  "phone": "71500009"
+}
+```
+- `firstName` (`string`, opcional).
+- `lastName` (`string`, opcional).
+- `phone` (`string`, opcional, único): se sincroniza en PostgreSQL y en Supabase Auth (`auth.users`).
+
+### Respuesta (`200 OK`)
+Devuelve el objeto `UserSummaryView` actualizado (`id`, `role`, `branchId`, `firstName`, `lastName`, `fullName`, `email`, `phone`, `avatarUrl`, `status`, `lastLoginAt`, `createdAt`).
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Campos vacíos/inválidos o formato de celular inválido. |
+| `401` | `UNAUTHORIZED` | Token faltante o inválido. |
+| `404` | `NOT_FOUND` | Usuario no encontrado. |
+| `409` | `CONFLICT` | El nuevo celular ya pertenece a otra cuenta. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+
+---
+
+## 3. Cambiar estado de un usuario
+
+- **Método y ruta:** `PATCH /api/v1/users/:id/status`
+- **Quién puede usarlo:**
+  - `ADMIN`: sobre cualquier otro usuario (`BRANCH_ADMIN`, `DRIVER`, `PASSENGER`).
+  - `BRANCH_ADMIN`: únicamente sobre `DRIVER` pertenecientes a su misma sucursal.
+  - Nadie puede cambiar su propio estado.
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+  - `Content-Type: application/json`
+- **Path Params:**
+  - `id` (`uuid`, requerido): ID del usuario objetivo.
+
+### Body
+```json
+{
+  "status": "SUSPENDED"
+}
+```
+- `status` (`"ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION"`, requerido). Si es distinto a `ACTIVE`, bloquea la cuenta en Supabase Auth; si vuelve a `ACTIVE`, la desbloquea.
+
+### Respuesta (`200 OK`)
+Devuelve el objeto `UserSummaryView` con el nuevo `status`.
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `:id` no es UUID, `status` inválido o intento de cambiar su propia cuenta. |
+| `401` | `UNAUTHORIZED` | Token faltante o inválido. |
+| `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin rol permitido o `BRANCH_ADMIN` intentando modificar un usuario que no es `DRIVER` de su sucursal. |
+| `404` | `NOT_FOUND` | Usuario objetivo no encontrado. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |

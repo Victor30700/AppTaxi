@@ -12,6 +12,9 @@ import {
 export interface ListDriversQuery {
   branchId?: string;
   verificationStatus?: VerificationStatus;
+  onlyAvailable?: boolean;
+  search?: string;
+  limit?: number;
 }
 
 export class ListDriversUseCase {
@@ -37,6 +40,9 @@ export class ListDriversUseCase {
     const rows = await this.driverRepo.findAll({
       branchId: scopedBranchId,
       verificationStatus: query.verificationStatus,
+      onlyAvailable: query.onlyAvailable,
+      search: query.search?.trim() || undefined,
+      limit: query.limit,
     });
 
     return Promise.all(

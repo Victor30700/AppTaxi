@@ -38,6 +38,9 @@ export interface UpdateDriverProfileInput {
 export interface DriverFilter {
   branchId?: string | null;
   verificationStatus?: VerificationStatus;
+  onlyAvailable?: boolean;
+  search?: string;
+  limit?: number;
 }
 
 export abstract class DriverProfileRepositoryPort {

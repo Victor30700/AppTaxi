@@ -1,5 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BOLIVIA_DEPARTMENTS } from '@taxiapp/shared';
 import { DatabaseService } from '../infrastructure/database/database.service';
 import { Public } from './decorators/auth.decorators';
@@ -12,6 +12,9 @@ export class AppController {
   @Public()
   @Get('health')
   @ApiOperation({ summary: 'Verifica estado del servidor y conexión a BD' })
+  @ApiOkResponse({
+    description: 'Estado del servicio y conectividad con PostgreSQL/PostGIS.',
+  })
   async getHealth() {
     const dbStatus = await this.db.checkConnection();
     return {
@@ -26,6 +29,9 @@ export class AppController {
   @Get('catalogs/bolivia-departments')
   @ApiOperation({
     summary: 'Retorna los 9 departamentos de Bolivia para Expedido de DNI/CI',
+  })
+  @ApiOkResponse({
+    description: 'Lista de códigos y nombres de los 9 departamentos de Bolivia.',
   })
   getBoliviaDepartments() {
     return BOLIVIA_DEPARTMENTS;

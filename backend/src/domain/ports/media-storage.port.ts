@@ -1,3 +1,5 @@
+import { VehiclePhotoTag } from '../enums/fleet.enum';
+
 export interface UploadFileInput {
   buffer: Uint8Array;
   mimeType: string;
@@ -11,6 +13,13 @@ export abstract class MediaStoragePort {
     branchId: string,
     driverUserId: string,
     side: 'ci-front' | 'ci-back',
+    file: UploadFileInput,
+  ): Promise<string>;
+
+  abstract uploadVehiclePhoto(
+    branchId: string,
+    vehicleId: string,
+    tag: VehiclePhotoTag,
     file: UploadFileInput,
   ): Promise<string>;
 

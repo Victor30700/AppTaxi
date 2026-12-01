@@ -1,0 +1,83 @@
+import { VehicleBrand } from '../../../domain/entities/vehicle-brand.entity';
+import { VehicleModel } from '../../../domain/entities/vehicle-model.entity';
+import { Vehicle } from '../../../domain/entities/vehicle.entity';
+
+export interface VehicleBrandView {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface VehicleModelView {
+  id: string;
+  brandId: string;
+  brandName?: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface VehiclePhotoView {
+  tag: string;
+  photoUrl: string;
+  updatedAt: string;
+}
+
+export interface VehicleView {
+  id: string;
+  branchId: string;
+  brandId: string;
+  brandName: string;
+  modelId: string;
+  modelName: string;
+  plate: string;
+  year: number;
+  color: string;
+  photoUrl: string | null;
+  photos: VehiclePhotoView[];
+  status: string;
+  isAssigned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function toVehicleBrandView(brand: VehicleBrand): VehicleBrandView {
+  return {
+    id: brand.id,
+    name: brand.name,
+    createdAt: brand.createdAt.toISOString(),
+  };
+}
+
+export function toVehicleModelView(model: VehicleModel): VehicleModelView {
+  return {
+    id: model.id,
+    brandId: model.brandId,
+    ...(model.brandName ? { brandName: model.brandName } : {}),
+    name: model.name,
+    createdAt: model.createdAt.toISOString(),
+  };
+}
+
+export function toVehicleView(vehicle: Vehicle): VehicleView {
+  return {
+    id: vehicle.id,
+    branchId: vehicle.branchId,
+    brandId: vehicle.brandId,
+    brandName: vehicle.brandName,
+    modelId: vehicle.modelId,
+    modelName: vehicle.modelName,
+    plate: vehicle.plate,
+    year: vehicle.year,
+    color: vehicle.color,
+    photoUrl: vehicle.photoUrl,
+    photos: vehicle.photos.map((p) => ({
+      tag: p.tag,
+      photoUrl: p.photoUrl,
+      updatedAt: p.updatedAt.toISOString(),
+    })),
+    status: vehicle.status,
+    isAssigned: vehicle.isAssigned,
+    createdAt: vehicle.createdAt.toISOString(),
+    updatedAt: vehicle.updatedAt.toISOString(),
+  };
+}

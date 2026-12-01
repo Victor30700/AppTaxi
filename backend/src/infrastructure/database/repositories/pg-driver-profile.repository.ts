@@ -163,11 +163,30 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
       params.push(filter.verificationStatus);
       conditions.push(`dp.verification_status = $${params.length}`);
     }
+    if (filter?.onlyAvailable) {
+      conditions.push(`u.status = 'ACTIVE'`);
+      conditions.push(
+        `NOT EXISTS (SELECT 1 FROM ${this.db.table('mobile_units')} mu WHERE mu.driver_id = dp.user_id AND mu.is_active = TRUE)`,
+      );
+    }
+    if (filter?.search) {
+      params.push(`%${filter.search}%`);
+      const p = `$${params.length}`;
+      conditions.push(
+        `(u.first_name ILIKE ${p} OR u.last_name ILIKE ${p} OR (u.first_name || ' ' || u.last_name) ILIKE ${p} OR dp.ci_number ILIKE ${p} OR u.phone ILIKE ${p})`,
+      );
+    }
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    let limitClause = '';
+    if (filter?.limit && filter.limit > 0) {
+      params.push(Math.min(filter.limit, 100));
+      limitClause = `LIMIT $${params.length}`;
+    }
+
     const res = await this.db.query<JoinedDriverRow>(
-      `${this.baseSelectSql()} ${whereClause} ORDER BY dp.created_at DESC`,
+      `${this.baseSelectSql()} ${whereClause} ORDER BY dp.created_at DESC ${limitClause}`,
       params,
     );
     return res.rows.map(mapJoinedDriverRow);

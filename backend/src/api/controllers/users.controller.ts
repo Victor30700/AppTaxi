@@ -1,5 +1,16 @@
 import { Body, Controller, Inject, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { ChangeUserStatusUseCase } from '../../application/use-cases/users/change-user-status.use-case';
 import { CreateBranchAdminUseCase } from '../../application/use-cases/users/create-branch-admin.use-case';
 import { UpdateOwnProfileUseCase } from '../../application/use-cases/users/update-own-profile.use-case';
@@ -30,6 +41,12 @@ export class UsersController {
   @ApiOperation({
     summary: 'Crea una cuenta BRANCH_ADMIN asignada a una sucursal (solo ADMIN)',
   })
+  @ApiCreatedResponse({ description: 'Administrador regional creado correctamente.' })
+  @ApiBadRequestResponse({ description: 'Datos inválidos o formato incorrecto.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })
+  @ApiNotFoundResponse({ description: 'Sucursal no encontrada.' })
+  @ApiConflictResponse({ description: 'Correo o celular ya registrado.' })
   createBranchAdmin(
     @CurrentUser() actor: User,
     @Body() dto: CreateBranchAdminDto,
@@ -39,6 +56,11 @@ export class UsersController {
 
   @Patch('me')
   @ApiOperation({ summary: 'Actualiza nombres, apellidos o celular propios' })
+  @ApiOkResponse({ description: 'Perfil actualizado (celular sincronizado con Supabase Auth).' })
+  @ApiBadRequestResponse({ description: 'Datos o formato de celular inválidos.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiNotFoundResponse({ description: 'Usuario no encontrado.' })
+  @ApiConflictResponse({ description: 'El nuevo celular ya pertenece a otra cuenta.' })
   updateMe(@CurrentUser() actor: User, @Body() dto: UpdateOwnProfileDto) {
     return this.updateOwnProfileUseCase.execute(actor.id, dto);
   }
@@ -49,6 +71,11 @@ export class UsersController {
     summary:
       'Activa, inactiva o suspende un usuario (BRANCH_ADMIN solo sobre conductores de su sucursal)',
   })
+  @ApiOkResponse({ description: 'Estado del usuario actualizado y sincronizado en Auth.' })
+  @ApiBadRequestResponse({ description: 'UUID o estado inválido, o intento de auto-modificación.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Sin permisos sobre el rol o sucursal del usuario objetivo.' })
+  @ApiNotFoundResponse({ description: 'Usuario objetivo no encontrado.' })
   changeStatus(
     @CurrentUser() actor: User,
     @Param('id', ParseUUIDPipe) id: string,
