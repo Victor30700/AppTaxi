@@ -66,12 +66,23 @@ export class UploadProfileAvatarUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
+    const previousAvatarUrl = target.avatarUrl;
     const optimized = await this.imageOptimizer.optimize(file, 'AVATAR');
     const avatarUrl = await this.mediaStorage.uploadAvatar(
       targetUserId,
       optimized,
     );
-    await this.userRepo.updateOwnProfile(targetUserId, { avatarUrl });
+
+    try {
+      await this.userRepo.updateOwnProfile(targetUserId, { avatarUrl });
+    } catch (error) {
+      await this.mediaStorage.deleteAvatarByUrl(avatarUrl);
+      throw error;
+    }
+
+    if (previousAvatarUrl && previousAvatarUrl !== avatarUrl) {
+      await this.mediaStorage.deleteAvatarByUrl(previousAvatarUrl);
+    }
 
     return { avatarUrl };
   }
@@ -107,6 +118,10 @@ export class UploadDriverDocumentUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
+    const previousPath =
+      side === 'ci-front'
+        ? driver.profile.ciFrontPath
+        : driver.profile.ciBackPath;
     const optimized = await this.imageOptimizer.optimize(file, 'DOCUMENT_OCR');
     const path = await this.mediaStorage.uploadDriverDocument(
       driver.profile.branchId,
@@ -115,10 +130,19 @@ export class UploadDriverDocumentUseCase {
       optimized,
     );
 
-    await this.driverRepo.updateDocumentPaths(
-      driverUserId,
-      side === 'ci-front' ? { ciFrontPath: path } : { ciBackPath: path },
-    );
+    try {
+      await this.driverRepo.updateDocumentPaths(
+        driverUserId,
+        side === 'ci-front' ? { ciFrontPath: path } : { ciBackPath: path },
+      );
+    } catch (error) {
+      await this.mediaStorage.deleteDriverDocument(path);
+      throw error;
+    }
+
+    if (previousPath && previousPath !== path) {
+      await this.mediaStorage.deleteDriverDocument(previousPath);
+    }
 
     const signedUrl = await this.mediaStorage.getSignedDriverDocumentUrl(path);
     return { path, signedUrl };
@@ -167,6 +191,8 @@ export class UploadVehiclePhotoUseCase {
       );
     }
 
+    const previousTagPhotoUrl =
+      vehicle.photos.find((photo) => photo.tag === tag)?.photoUrl ?? null;
     const preset = tag === VehiclePhotoTag.PLATE ? 'DOCUMENT_OCR' : 'VEHICLE';
     const optimized = await this.imageOptimizer.optimize(file, preset);
     const photoUrl = await this.mediaStorage.uploadVehiclePhoto(
@@ -175,7 +201,22 @@ export class UploadVehiclePhotoUseCase {
       tag,
       optimized,
     );
-    await this.vehicleRepo.upsertPhoto(vehicleId, tag, photoUrl);
+
+    try {
+      await this.vehicleRepo.upsertPhoto(
+        vehicleId,
+        tag,
+        photoUrl,
+        previousTagPhotoUrl,
+      );
+    } catch (error) {
+      await this.mediaStorage.deleteVehiclePhotoByUrl(photoUrl);
+      throw error;
+    }
+
+    if (previousTagPhotoUrl && previousTagPhotoUrl !== photoUrl) {
+      await this.mediaStorage.deleteVehiclePhotoByUrl(previousTagPhotoUrl);
+    }
 
     return { tag, photoUrl };
   }

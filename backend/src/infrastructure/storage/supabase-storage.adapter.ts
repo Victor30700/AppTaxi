@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { VehiclePhotoTag } from '../../domain/enums/fleet.enum';
 import {
   MediaStoragePort,
@@ -9,6 +10,7 @@ import { DatabaseService } from '../database/database.service';
 
 @Injectable()
 export class SupabaseStorageAdapter extends MediaStoragePort {
+  private readonly logger = new Logger(SupabaseStorageAdapter.name);
   private readonly avatarsBucket: string;
   private readonly documentsBucket: string;
   private readonly vehiclesBucket: string;
@@ -37,10 +39,63 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
     return '.jpg';
   }
 
+  private uniqueSuffix(): string {
+    return `${Date.now()}-${randomUUID().slice(0, 8)}`;
+  }
+
+  extractObjectPathFromPublicUrl(
+    publicUrl: string | null,
+    bucket: string,
+  ): string | null {
+    if (!publicUrl) return null;
+    const trimmed = publicUrl.trim();
+    if (!trimmed) return null;
+
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return trimmed.replace(/^\/+/, '') || null;
+    }
+
+    try {
+      const parsed = new URL(trimmed);
+      const marker = `/storage/v1/object/public/${bucket}/`;
+      const idx = parsed.pathname.indexOf(marker);
+      if (idx === -1) {
+        return null;
+      }
+      const rawPath = parsed.pathname.slice(idx + marker.length);
+      const decoded = decodeURIComponent(rawPath).replace(/^\/+/, '');
+      return decoded || null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async removeObjectSafely(
+    bucket: string,
+    objectPath: string | null,
+  ): Promise<void> {
+    if (!objectPath) return;
+
+    try {
+      const admin = this.db.getSupabaseAdmin();
+      const { error } = await admin.storage.from(bucket).remove([objectPath]);
+      if (error) {
+        this.logger.warn(
+          `No se pudo eliminar archivo anterior "${objectPath}" en bucket "${bucket}": ${error.message}`,
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `Error inesperado eliminando archivo anterior "${objectPath}" en bucket "${bucket}": ${message}`,
+      );
+    }
+  }
+
   async uploadAvatar(userId: string, file: UploadFileInput): Promise<string> {
     const admin = this.db.getSupabaseAdmin();
     const ext = this.resolveExtension(file);
-    const objectPath = `users/${userId}/avatar-${Date.now()}${ext}`;
+    const objectPath = `users/${userId}/avatar-${this.uniqueSuffix()}${ext}`;
 
     const { error } = await admin.storage
       .from(this.avatarsBucket)
@@ -67,7 +122,7 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
   ): Promise<string> {
     const admin = this.db.getSupabaseAdmin();
     const ext = this.resolveExtension(file);
-    const objectPath = `branches/${branchId}/drivers/${driverUserId}/${side}-${Date.now()}${ext}`;
+    const objectPath = `branches/${branchId}/drivers/${driverUserId}/${side}-${this.uniqueSuffix()}${ext}`;
 
     const { error } = await admin.storage
       .from(this.documentsBucket)
@@ -91,7 +146,7 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
   ): Promise<string> {
     const admin = this.db.getSupabaseAdmin();
     const ext = this.resolveExtension(file);
-    const objectPath = `branches/${branchId}/vehicles/${vehicleId}/${tag.toLowerCase()}-${Date.now()}${ext}`;
+    const objectPath = `branches/${branchId}/vehicles/${vehicleId}/${tag.toLowerCase()}-${this.uniqueSuffix()}${ext}`;
 
     const { error } = await admin.storage
       .from(this.vehiclesBucket)
@@ -126,5 +181,26 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
     }
 
     return data.signedUrl;
+  }
+
+  async deleteAvatarByUrl(publicUrl: string | null): Promise<void> {
+    const objectPath = this.extractObjectPathFromPublicUrl(
+      publicUrl,
+      this.avatarsBucket,
+    );
+    await this.removeObjectSafely(this.avatarsBucket, objectPath);
+  }
+
+  async deleteDriverDocument(storagePath: string | null): Promise<void> {
+    const cleaned = storagePath?.trim().replace(/^\/+/, '') || null;
+    await this.removeObjectSafely(this.documentsBucket, cleaned);
+  }
+
+  async deleteVehiclePhotoByUrl(publicUrl: string | null): Promise<void> {
+    const objectPath = this.extractObjectPathFromPublicUrl(
+      publicUrl,
+      this.vehiclesBucket,
+    );
+    await this.removeObjectSafely(this.vehiclesBucket, objectPath);
   }
 }
