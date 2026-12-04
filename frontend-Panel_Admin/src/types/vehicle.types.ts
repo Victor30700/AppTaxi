@@ -1,0 +1,89 @@
+export type VehicleStatus = 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
+
+export type VehiclePhotoTag =
+  | 'FRONT'
+  | 'BACK'
+  | 'SIDE_LEFT'
+  | 'SIDE_RIGHT'
+  | 'INTERIOR'
+  | 'PLATE';
+
+export interface VehicleBrandView {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface VehicleModelView {
+  id: string;
+  brandId: string;
+  brandName: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface VehiclePhotoView {
+  tag: VehiclePhotoTag;
+  photoUrl: string;
+  updatedAt: string;
+}
+
+export interface VehicleView {
+  id: string;
+  branchId: string;
+  brandId: string;
+  brandName: string;
+  modelId: string;
+  modelName: string;
+  plate: string;
+  year: number;
+  color: string;
+  photoUrl: string | null;
+  photos: VehiclePhotoView[];
+  status: VehicleStatus;
+  isAssigned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListVehiclesParams {
+  branchId?: string | null;
+  onlyAvailable?: boolean;
+  status?: VehicleStatus | null;
+  brandId?: string | null;
+  modelId?: string | null;
+  search?: string;
+  limit?: number;
+}
+
+export interface CreateVehicleBrandPayload {
+  name: string;
+}
+
+export interface CreateVehicleModelPayload {
+  brandId: string;
+  name: string;
+}
+
+export interface CreateVehiclePayload {
+  branchId?: string;
+  brandId: string;
+  modelId: string;
+  plate: string;
+  year: number;
+  color: string;
+}
+
+export interface UpdateVehiclePayload {
+  brandId?: string;
+  modelId?: string;
+  plate?: string;
+  year?: number;
+  color?: string;
+  status?: VehicleStatus;
+}
+
+export interface UploadVehiclePhotoResponse {
+  tag: VehiclePhotoTag;
+  photoUrl: string;
+}

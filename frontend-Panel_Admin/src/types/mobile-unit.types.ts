@@ -1,0 +1,129 @@
+import type { PartnerAffiliateType } from './partner.types';
+
+export interface MobileGroupView {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
+export interface MobileTypeView {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+}
+
+export interface AvailableMobileNumbersView {
+  branchId: string;
+  from: number;
+  to: number;
+  occupiedNumbers: string[];
+  availableNumbers: string[];
+}
+
+export interface MobileUnitDriverSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  phone: string;
+  ciFormatted: string;
+}
+
+export interface MobileUnitVehicleSummary {
+  id: string;
+  plate: string;
+  brandName: string;
+  modelName: string;
+  year: number;
+  color: string;
+  photoUrl: string | null;
+}
+
+export interface MobileUnitGroupSummary {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface MobileUnitTypeSummary {
+  id: string;
+  name: string;
+}
+
+export interface MobileUnitOwnerSummary {
+  driverIsOwner: boolean;
+  partnerId: string | null;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  phone: string;
+  entryDate: string;
+  affiliateType: PartnerAffiliateType;
+}
+
+export interface MobileUnitView {
+  id: string;
+  branchId: string;
+  mobileNumber: string;
+  driver: MobileUnitDriverSummary;
+  vehicle: MobileUnitVehicleSummary;
+  group: MobileUnitGroupSummary;
+  mobileType: MobileUnitTypeSummary;
+  owner: MobileUnitOwnerSummary;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListMobileUnitsParams {
+  branchId?: string | null;
+  groupId?: string | null;
+  mobileTypeId?: string | null;
+  isActive?: boolean | null;
+  search?: string;
+  limit?: number;
+}
+
+export interface AvailableNumbersParams {
+  branchId?: string | null;
+  from?: number;
+  to?: number;
+}
+
+export interface CreateMobileGroupPayload {
+  code: string;
+  name?: string;
+}
+
+export interface CreateMobileTypePayload {
+  name: string;
+  description?: string;
+}
+
+export interface CreateMobileUnitPayload {
+  branchId?: string;
+  mobileNumber: string;
+  driverId: string;
+  vehicleId: string;
+  groupId: string;
+  mobileTypeId: string;
+  driverIsOwner: boolean;
+  ownerPartnerId: string | null;
+  entryDate: string;
+  affiliateType: PartnerAffiliateType;
+}
+
+export interface UpdateMobileUnitPayload {
+  mobileNumber?: string;
+  driverId?: string;
+  vehicleId?: string;
+  groupId?: string;
+  mobileTypeId?: string;
+  driverIsOwner?: boolean;
+  ownerPartnerId?: string | null;
+  entryDate?: string;
+  affiliateType?: PartnerAffiliateType;
+  isActive?: boolean;
+}
