@@ -2,12 +2,15 @@ import { apiRequest, cleanPayload } from '../../../lib/api-client';
 import type {
   CreatePartnerPayload,
   ListPartnersParams,
+  PaginatedPartnersResponse,
   PartnerView,
   UpdatePartnerPayload,
 } from '../../../types/partner.types';
 
 export const partnersApi = {
-  listPartners(params: ListPartnersParams = {}): Promise<PartnerView[]> {
+  listPartners(
+    params: ListPartnersParams = {},
+  ): Promise<PaginatedPartnersResponse> {
     const query = new URLSearchParams();
     if (params.branchId) query.set('branchId', params.branchId);
     if (params.affiliateType) query.set('affiliateType', params.affiliateType);
@@ -17,10 +20,13 @@ export const partnersApi = {
     if (params.search && params.search.trim()) {
       query.set('search', params.search.trim());
     }
+    if (params.cursor) query.set('cursor', params.cursor);
     if (params.limit) query.set('limit', String(params.limit));
 
     const qs = query.toString();
-    return apiRequest<PartnerView[]>(`/partners${qs ? `?${qs}` : ''}`);
+    return apiRequest<PaginatedPartnersResponse>(
+      `/partners${qs ? `?${qs}` : ''}`,
+    );
   },
 
   getPartner(id: string): Promise<PartnerView> {

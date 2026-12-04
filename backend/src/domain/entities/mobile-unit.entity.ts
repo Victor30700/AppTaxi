@@ -77,6 +77,7 @@ export interface MobileUnitProps {
   mobileTypeName: string;
   driverIsOwner: boolean;
   ownerPartnerId: string | null;
+  ownerDriverId: string | null;
   ownerFirstName: string;
   ownerLastName: string;
   ownerPhone: string;
@@ -110,6 +111,7 @@ export class MobileUnit {
   readonly mobileTypeName: string;
   readonly driverIsOwner: boolean;
   readonly ownerPartnerId: string | null;
+  readonly ownerDriverId: string | null;
   readonly ownerFirstName: string;
   readonly ownerLastName: string;
   readonly ownerPhone: string;
@@ -142,6 +144,7 @@ export class MobileUnit {
     this.mobileTypeName = props.mobileTypeName;
     this.driverIsOwner = props.driverIsOwner;
     this.ownerPartnerId = props.ownerPartnerId;
+    this.ownerDriverId = props.ownerDriverId;
     this.ownerFirstName = props.ownerFirstName;
     this.ownerLastName = props.ownerLastName;
     this.ownerPhone = props.ownerPhone;

@@ -61,8 +61,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof rawBody === 'string') {
         response.status(statusCode).json({
           statusCode,
-          code: 'HTTP_ERROR',
-          message: rawBody,
+          code: this.resolveHttpCode(statusCode),
+          message: this.translateDefaultMessage(rawBody, statusCode),
           timestamp,
           path,
         });
@@ -70,13 +70,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
 
       const payload = rawBody as Record<string, unknown>;
+      const rawMessage = payload.message ?? exception.message;
+      const translatedMessage = Array.isArray(rawMessage)
+        ? rawMessage.map((item) =>
+            typeof item === 'string'
+              ? this.translateDefaultMessage(item, statusCode)
+              : item,
+          )
+        : typeof rawMessage === 'string'
+          ? this.translateDefaultMessage(rawMessage, statusCode)
+          : rawMessage;
+
       response.status(statusCode).json({
         statusCode,
         code:
           typeof payload.error === 'string'
             ? payload.error.toUpperCase().replace(/\s+/g, '_')
-            : 'HTTP_ERROR',
-        message: payload.message ?? exception.message,
+            : this.resolveHttpCode(statusCode),
+        message: translatedMessage,
         timestamp,
         path,
       });
@@ -96,6 +107,51 @@ export class AllExceptionsFilter implements ExceptionFilter {
       timestamp,
       path,
     });
+  }
+
+  private resolveHttpCode(statusCode: number): string {
+    switch (statusCode) {
+      case HttpStatus.BAD_REQUEST:
+        return 'BAD_REQUEST';
+      case HttpStatus.UNAUTHORIZED:
+        return 'UNAUTHORIZED';
+      case HttpStatus.FORBIDDEN:
+        return 'FORBIDDEN';
+      case HttpStatus.NOT_FOUND:
+        return 'NOT_FOUND';
+      case HttpStatus.CONFLICT:
+        return 'CONFLICT';
+      case HttpStatus.PAYLOAD_TOO_LARGE:
+        return 'PAYLOAD_TOO_LARGE';
+      default:
+        return 'HTTP_ERROR';
+    }
+  }
+
+  private translateDefaultMessage(message: string, statusCode: number): string {
+    const trimmed = message.trim();
+    if (/^Validation failed \(uuid/i.test(trimmed)) {
+      return 'El identificador proporcionado no es un UUID válido.';
+    }
+    if (/^File too large/i.test(trimmed) || statusCode === HttpStatus.PAYLOAD_TOO_LARGE) {
+      return 'El archivo excede el tamaño máximo permitido de 5 MB.';
+    }
+    if (/^Unexpected field/i.test(trimmed)) {
+      return 'El archivo debe enviarse en el campo "file".';
+    }
+    if (/^Cannot (GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s+/i.test(trimmed)) {
+      return 'La ruta solicitada no existe.';
+    }
+    if (trimmed === 'Forbidden resource' || trimmed === 'Forbidden') {
+      return 'No tienes permisos para acceder a este recurso.';
+    }
+    if (trimmed === 'Unauthorized') {
+      return 'No autorizado. Token faltante o inválido.';
+    }
+    if (trimmed === 'Bad Request') {
+      return 'La solicitud contiene datos inválidos.';
+    }
+    return message;
   }
 
   private resolveDomainStatus(exception: DomainException): number {

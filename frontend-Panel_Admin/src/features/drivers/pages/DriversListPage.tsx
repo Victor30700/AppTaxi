@@ -21,20 +21,24 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CursorPaginationBar,
 } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
+import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { cn } from '../../../lib/cn';
 import {
-  formatDriverAffiliateType,
+  formatDriverCi,
   formatStatusLabel,
   formatVerificationStatus,
   getInitials,
 } from '../../../lib/formatters';
-import type { UserSummary } from '../../../types/auth.types';
 import type { VerificationStatus } from '../../../types/driver.types';
-import { UserStatusDialog } from '../../branches/components/UserStatusDialog';
+import {
+  UserStatusDialog,
+  type StatusTargetUser,
+} from '../../branches/components/UserStatusDialog';
 import { driversApi } from '../api/drivers.api';
 
 const STATUS_TABS: Array<{
@@ -49,7 +53,7 @@ const STATUS_TABS: Array<{
 
 export function DriversListPage() {
   const { user } = useAuth();
-  const { branches, selectedBranch, selectedBranchId } = useBranch();
+  const { selectedBranch, selectedBranchId } = useBranch();
   const queryClient = useQueryClient();
 
   const isGlobalAdmin = user?.role === 'ADMIN';
@@ -60,17 +64,21 @@ export function DriversListPage() {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 300);
-  const [statusTargetUser, setStatusTargetUser] = useState<UserSummary | null>(
-    null,
-  );
+  const [statusTargetUser, setStatusTargetUser] =
+    useState<StatusTargetUser | null>(null);
 
   const effectiveBranchParam = isGlobalAdmin ? selectedBranchId : undefined;
+  const filterKey = JSON.stringify({
+    branchId: effectiveBranchParam ?? 'all',
+    verificationFilter,
+    onlyAvailable,
+    search: debouncedSearch,
+  });
 
-  const {
-    data: drivers = [],
-    isLoading,
-    isFetching,
-  } = useQuery({
+  const { cursor, limit, pageNumber, goToNext, goToPrev, changeLimit } =
+    useCursorPagination(filterKey, 25);
+
+  const { data: response, isLoading, isFetching } = useQuery({
     queryKey: [
       'drivers',
       {
@@ -78,6 +86,8 @@ export function DriversListPage() {
         verificationStatus: verificationFilter,
         onlyAvailable,
         search: debouncedSearch,
+        cursor: cursor ?? 'first',
+        limit,
       },
     ],
     queryFn: () =>
@@ -87,23 +97,24 @@ export function DriversListPage() {
           verificationFilter === 'ALL' ? null : verificationFilter,
         onlyAvailable,
         search: debouncedSearch,
+        cursor,
+        limit,
       }),
     staleTime: 60_000,
   });
 
+  const drivers = response?.data ?? [];
+  const pagination = response?.pagination;
+
   const approvedCount = drivers.filter(
-    (d) => d.profile.verificationStatus === 'APPROVED',
+    (d) => d.verificationStatus === 'APPROVED',
   ).length;
   const pendingCount = drivers.filter(
-    (d) => d.profile.verificationStatus === 'PENDING',
+    (d) => d.verificationStatus === 'PENDING',
   ).length;
   const activeAccountCount = drivers.filter(
-    (d) => d.user.status === 'ACTIVE',
+    (d) => d.status === 'ACTIVE',
   ).length;
-
-  const branchNameById = new Map(
-    branches.map((b) => [b.id, `${b.departmentCode} · ${b.name}`]),
-  );
 
   const scopeLabel = selectedBranch
     ? `${selectedBranch.name} (${selectedBranch.departmentCode})`
@@ -135,7 +146,7 @@ export function DriversListPage() {
         </Link>
       </section>
 
-      {/* KPIs reales */}
+      {/* KPIs reales de la página actual */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
@@ -147,7 +158,7 @@ export function DriversListPage() {
                 {drivers.length}
               </span>
               <span className="text-xs text-[var(--text-tertiary)]">
-                en vista actual
+                en página {pageNumber}
               </span>
             </div>
           </CardContent>
@@ -221,7 +232,6 @@ export function DriversListPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Tabs de verificación */}
             <div className="flex flex-wrap items-center gap-1.5">
               {STATUS_TABS.map((tab) => {
                 const isActive = verificationFilter === tab.value;
@@ -243,7 +253,6 @@ export function DriversListPage() {
               })}
             </div>
 
-            {/* Buscador + Toggle disponibles */}
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-full sm:w-64">
                 <Search
@@ -304,136 +313,152 @@ export function DriversListPage() {
               </Link>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    <th className="py-3 pr-4">Conductor</th>
-                    <th className="px-4 py-3">CI / Expedido</th>
-                    <th className="px-4 py-3">Afiliación</th>
-                    <th className="px-4 py-3">Verificación</th>
-                    <th className="px-4 py-3">Cuenta</th>
-                    <th className="py-3 pl-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
-                  {drivers.map(({ user: driverUser, profile }) => {
-                    const verifyVariant =
-                      profile.verificationStatus === 'APPROVED'
-                        ? 'success'
-                        : profile.verificationStatus === 'PENDING'
-                          ? 'warning'
-                          : 'danger';
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[700px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                      <th className="py-3 pr-4">Conductor</th>
+                      <th className="px-4 py-3">CI / Expedido</th>
+                      <th className="px-4 py-3">Verificación</th>
+                      <th className="px-4 py-3">Cuenta</th>
+                      <th className="py-3 pl-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
+                    {drivers.map((driver) => {
+                      const fullName =
+                        `${driver.firstName} ${driver.lastName}`.trim();
+                      const ciFormatted = formatDriverCi(
+                        driver.ciNumber,
+                        driver.ciComplement,
+                        driver.ciIssuedDept,
+                      );
 
-                    const accountVariant =
-                      driverUser.status === 'ACTIVE'
-                        ? 'success'
-                        : driverUser.status === 'PENDING_VERIFICATION'
-                          ? 'warning'
-                          : 'danger';
+                      const verifyVariant =
+                        driver.verificationStatus === 'APPROVED'
+                          ? 'success'
+                          : driver.verificationStatus === 'PENDING'
+                            ? 'warning'
+                            : 'danger';
 
-                    return (
-                      <tr
-                        key={driverUser.id}
-                        className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
-                      >
-                        <td className="py-3.5 pr-4">
-                          <Link
-                            to={`/drivers/${driverUser.id}`}
-                            className="flex items-center gap-3"
-                          >
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--glass-border-strong)] bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
-                              {driverUser.avatarUrl ? (
-                                <img
-                                  src={driverUser.avatarUrl}
-                                  alt={driverUser.fullName}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                getInitials(driverUser.fullName)
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-yellow)] transition-colors">
-                                {driverUser.fullName}
-                              </p>
-                              <p className="tabular-nums truncate text-xs text-[var(--text-secondary)]">
-                                {driverUser.phone}
-                                {driverUser.email ? ` · ${driverUser.email}` : ''}
-                              </p>
-                              {isGlobalAdmin && !selectedBranchId && (
-                                <p className="text-[11px] text-[var(--text-tertiary)]">
-                                  {branchNameById.get(profile.branchId) ?? ''}
+                      const accountVariant =
+                        driver.status === 'ACTIVE'
+                          ? 'success'
+                          : driver.status === 'PENDING_VERIFICATION'
+                            ? 'warning'
+                            : 'danger';
+
+                      return (
+                        <tr
+                          key={driver.id}
+                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
+                        >
+                          <td className="py-3.5 pr-4">
+                            <Link
+                              to={`/drivers/${driver.id}`}
+                              className="flex items-center gap-3"
+                            >
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--glass-border-strong)] bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
+                                {driver.avatarUrl ? (
+                                  <img
+                                    src={driver.avatarUrl}
+                                    alt={fullName}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  getInitials(fullName)
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-yellow)] transition-colors">
+                                  {fullName}
                                 </p>
-                              )}
-                            </div>
-                          </Link>
-                        </td>
-
-                        <td className="tabular-nums px-4 py-3.5 font-semibold text-[var(--text-primary)]">
-                          {profile.ciFormatted}
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <Badge variant="neutral" showDot={false}>
-                            {formatDriverAffiliateType(profile.affiliateType)}
-                          </Badge>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <Badge variant={verifyVariant}>
-                            {formatVerificationStatus(
-                              profile.verificationStatus,
-                            )}
-                          </Badge>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <Badge variant={accountVariant}>
-                            {formatStatusLabel(driverUser.status)}
-                          </Badge>
-                        </td>
-
-                        <td className="py-3.5 pl-4 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <Link to={`/drivers/${driverUser.id}`}>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                leftIcon={<Eye className="h-3.5 w-3.5" />}
-                              >
-                                Revisar
-                              </Button>
+                                <p className="text-[11.5px] text-[var(--text-tertiary)]">
+                                  Ver ficha completa para CI, celular y cuota
+                                </p>
+                              </div>
                             </Link>
-                            <Link to={`/drivers/${driverUser.id}/edit`}>
+                          </td>
+
+                          <td className="tabular-nums px-4 py-3.5 font-semibold text-[var(--text-primary)]">
+                            {ciFormatted}
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge variant={verifyVariant}>
+                              {formatVerificationStatus(
+                                driver.verificationStatus,
+                              )}
+                            </Badge>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge variant={accountVariant}>
+                              {formatStatusLabel(driver.status)}
+                            </Badge>
+                          </td>
+
+                          <td className="py-3.5 pl-4 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link to={`/drivers/${driver.id}`}>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                >
+                                  Revisar
+                                </Button>
+                              </Link>
+                              <Link to={`/drivers/${driver.id}/edit`}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Editar conductor"
+                                  aria-label={`Editar a ${fullName}`}
+                                  leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                                >
+                                  Editar
+                                </Button>
+                              </Link>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                title="Editar conductor"
-                                aria-label={`Editar a ${driverUser.fullName}`}
-                                leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                                title="Cambiar estado de cuenta"
+                                aria-label={`Cambiar estado de ${fullName}`}
+                                leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+                                onClick={() =>
+                                  setStatusTargetUser({
+                                    id: driver.id,
+                                    fullName,
+                                    role: 'DRIVER',
+                                    status: driver.status,
+                                    email: `CI ${ciFormatted}`,
+                                  })
+                                }
                               >
-                                Editar
+                                Estado
                               </Button>
-                            </Link>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              title="Cambiar estado de cuenta"
-                              aria-label={`Cambiar estado de ${driverUser.fullName}`}
-                              leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
-                              onClick={() => setStatusTargetUser(driverUser)}
-                            >
-                              Estado
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <CursorPaginationBar
+                itemCount={drivers.length}
+                pageNumber={pageNumber}
+                limit={limit}
+                hasMore={Boolean(pagination?.hasMore)}
+                isFetching={isFetching}
+                onPrev={goToPrev}
+                onNext={() => goToNext(pagination?.nextCursor)}
+                onLimitChange={changeLimit}
+              />
+            </>
           )}
         </CardContent>
       </Card>

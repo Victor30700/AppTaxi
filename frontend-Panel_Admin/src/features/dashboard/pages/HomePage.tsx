@@ -28,7 +28,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import {
   formatDateTimeBo,
-  formatPartnerAffiliateType,
+  formatDriverCi,
   formatTariffStrategy,
   getInitials,
 } from '../../../lib/formatters';
@@ -57,55 +57,73 @@ export function HomePage() {
   const branchParam = isGlobalAdmin ? selectedBranchId : undefined;
   const focusedBranch = selectedBranch ?? userBranch;
 
-  const { data: mobileUnits = [], isLoading: loadingMobiles } = useQuery({
-    queryKey: ['dashboard', 'mobile-units', branchParam ?? 'all'],
-    queryFn: () => mobileUnitsApi.listMobileUnits({ branchId: branchParam }),
+  const { data: activeMobilesRes, isLoading: loadingMobiles } = useQuery({
+    queryKey: ['dashboard', 'mobile-units', 'active', branchParam ?? 'all'],
+    queryFn: () =>
+      mobileUnitsApi.listMobileUnits({
+        branchId: branchParam,
+        isActive: true,
+        limit: 100,
+      }),
     staleTime: 45_000,
   });
 
-  const { data: drivers = [], isLoading: loadingDrivers } = useQuery({
+  const { data: inactiveMobilesRes } = useQuery({
+    queryKey: ['dashboard', 'mobile-units', 'inactive', branchParam ?? 'all'],
+    queryFn: () =>
+      mobileUnitsApi.listMobileUnits({
+        branchId: branchParam,
+        isActive: false,
+        limit: 100,
+      }),
+    staleTime: 45_000,
+  });
+
+  const { data: driversRes, isLoading: loadingDrivers } = useQuery({
     queryKey: ['dashboard', 'drivers', branchParam ?? 'all'],
-    queryFn: () => driversApi.listDrivers({ branchId: branchParam }),
+    queryFn: () => driversApi.listDrivers({ branchId: branchParam, limit: 100 }),
     staleTime: 45_000,
   });
 
-  const { data: vehicles = [], isLoading: loadingVehicles } = useQuery({
+  const { data: vehiclesRes, isLoading: loadingVehicles } = useQuery({
     queryKey: ['dashboard', 'vehicles', branchParam ?? 'all'],
-    queryFn: () => vehiclesApi.listVehicles({ branchId: branchParam }),
+    queryFn: () =>
+      vehiclesApi.listVehicles({ branchId: branchParam, limit: 100 }),
     staleTime: 45_000,
   });
 
-  const { data: partners = [], isLoading: loadingPartners } = useQuery({
+  const { data: partnersRes, isLoading: loadingPartners } = useQuery({
     queryKey: ['dashboard', 'partners', branchParam ?? 'all'],
-    queryFn: () => partnersApi.listPartners({ branchId: branchParam }),
+    queryFn: () =>
+      partnersApi.listPartners({ branchId: branchParam, limit: 100 }),
     staleTime: 45_000,
   });
 
   if (!user) return null;
 
+  const mobileUnits = activeMobilesRes?.data ?? [];
+  const inactiveMobileUnits = inactiveMobilesRes?.data ?? [];
+  const drivers = driversRes?.data ?? [];
+  const vehicles = vehiclesRes?.data ?? [];
+  const partners = partnersRes?.data ?? [];
+
   const isLoadingAny =
     loadingMobiles || loadingDrivers || loadingVehicles || loadingPartners;
 
   // Métricas reales de Móviles
-  const totalMobiles = mobileUnits.length;
-  const activeMobiles = mobileUnits.filter((m) => m.isActive).length;
-  const driverOwnedMobiles = mobileUnits.filter(
-    (m) => m.isActive && m.owner.driverIsOwner,
-  ).length;
-  const partnerOwnedMobiles = mobileUnits.filter(
-    (m) => m.isActive && !m.owner.driverIsOwner,
-  ).length;
+  const activeMobiles = mobileUnits.length;
+  const totalMobiles = activeMobiles + inactiveMobileUnits.length;
 
   // Métricas reales de Conductores
   const totalDrivers = drivers.length;
   const approvedDrivers = drivers.filter(
-    (d) => d.profile.verificationStatus === 'APPROVED',
+    (d) => d.verificationStatus === 'APPROVED',
   ).length;
   const pendingDriversList = drivers.filter(
-    (d) => d.profile.verificationStatus === 'PENDING',
+    (d) => d.verificationStatus === 'PENDING',
   );
   const rejectedDrivers = drivers.filter(
-    (d) => d.profile.verificationStatus === 'REJECTED',
+    (d) => d.verificationStatus === 'REJECTED',
   ).length;
 
   // Métricas reales de Vehículos
@@ -122,7 +140,14 @@ export function HomePage() {
   ).length;
 
   // Socios
-  const activePartners = partners.filter((p) => p.isActive).length;
+  const activePartnersList = partners.filter((p) => p.isActive);
+  const activePartners = activePartnersList.length;
+  const activeSocios = activePartnersList.filter(
+    (p) => p.affiliateType === 'SOCIO',
+  ).length;
+  const activeTenants = activePartnersList.filter(
+    (p) => p.affiliateType === 'INQUILINO',
+  ).length;
 
   const vehicleOccupancyPct = percentOf(assignedVehicles, totalVehicles);
   const dbConnected = Boolean(health?.database.connected);
@@ -293,8 +318,8 @@ export function HomePage() {
           rejectedDrivers={rejectedDrivers}
           totalMobiles={totalMobiles}
           activeMobiles={activeMobiles}
-          driverOwnedMobiles={driverOwnedMobiles}
-          partnerOwnedMobiles={partnerOwnedMobiles}
+          activeSocios={activeSocios}
+          activeTenants={activeTenants}
         />
 
         {/* Columna derecha: Salud del servidor + accesos directos */}
@@ -443,47 +468,53 @@ export function HomePage() {
               </div>
             ) : (
               <div className="flex flex-col gap-2.5">
-                {pendingDriversList.slice(0, 5).map(({ user: dUser, profile }) => (
-                  <div
-                    key={dUser.id}
-                    className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
-                        {dUser.avatarUrl ? (
-                          <img
-                            src={dUser.avatarUrl}
-                            alt={dUser.fullName}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          getInitials(dUser.fullName)
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
-                          {dUser.fullName}
-                        </p>
-                        <p className="tabular-nums truncate text-[11.5px] text-[var(--text-secondary)]">
-                          CI {profile.ciFormatted} ·{' '}
-                          {profile.ciFrontUrl && profile.ciBackUrl
-                            ? '2/2 fotos'
-                            : 'Faltan fotos CI'}
-                        </p>
-                      </div>
-                    </div>
+                {pendingDriversList.slice(0, 5).map((driver) => {
+                  const fullName = `${driver.firstName} ${driver.lastName}`.trim();
+                  const ciLabel = formatDriverCi(
+                    driver.ciNumber,
+                    driver.ciComplement,
+                    driver.ciIssuedDept,
+                  );
 
-                    <Link to={`/drivers/${dUser.id}`}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
-                      >
-                        Revisar
-                      </Button>
-                    </Link>
-                  </div>
-                ))}
+                  return (
+                    <div
+                      key={driver.id}
+                      className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
+                          {driver.avatarUrl ? (
+                            <img
+                              src={driver.avatarUrl}
+                              alt={fullName}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            getInitials(fullName)
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                            {fullName}
+                          </p>
+                          <p className="tabular-nums truncate text-[11.5px] text-[var(--text-secondary)]">
+                            CI {ciLabel} · Verificación pendiente
+                          </p>
+                        </div>
+                      </div>
+
+                      <Link to={`/drivers/${driver.id}`}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+                        >
+                          Revisar
+                        </Button>
+                      </Link>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </CardContent>
@@ -525,13 +556,13 @@ export function HomePage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
+                <table className="w-full min-w-[460px] border-collapse text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       <th className="py-2.5 pr-3">Móvil</th>
                       <th className="px-3 py-2.5">Conductor</th>
-                      <th className="px-3 py-2.5">Vehículo</th>
-                      <th className="px-3 py-2.5">Propietario</th>
+                      <th className="px-3 py-2.5">Placa</th>
+                      <th className="px-3 py-2.5">Grupo</th>
                       <th className="py-2.5 pl-3 text-right">Ficha</th>
                     </tr>
                   </thead>
@@ -548,32 +579,17 @@ export function HomePage() {
                         </td>
                         <td className="px-3 py-3">
                           <p className="font-semibold text-[var(--text-primary)]">
-                            {unit.driver.fullName}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-secondary)]">
-                            {unit.group.name} · {unit.mobileType.name}
+                            {unit.firstName} {unit.lastName}
                           </p>
                         </td>
                         <td className="px-3 py-3">
                           <p className="tabular-nums font-semibold text-[var(--text-primary)]">
-                            {unit.vehicle.plate}
-                          </p>
-                          <p className="text-[11px] text-[var(--text-secondary)]">
-                            {unit.vehicle.brandName} {unit.vehicle.modelName}
+                            {unit.plate}
                           </p>
                         </td>
                         <td className="px-3 py-3">
-                          <Badge
-                            variant={
-                              unit.owner.driverIsOwner ? 'success' : 'warning'
-                            }
-                            showDot={false}
-                          >
-                            {unit.owner.driverIsOwner
-                              ? 'Conductor'
-                              : formatPartnerAffiliateType(
-                                  unit.owner.affiliateType,
-                                )}
+                          <Badge variant="neutral" showDot={false}>
+                            {unit.groupName} ({unit.groupCode})
                           </Badge>
                         </td>
                         <td className="py-3 pl-3 text-right">

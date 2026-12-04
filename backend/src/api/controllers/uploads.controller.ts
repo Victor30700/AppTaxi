@@ -40,6 +40,12 @@ interface UploadedImageFile {
   originalname: string;
 }
 
+const IMAGE_UPLOAD_LIMITS = {
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+};
+
 @ApiTags('Uploads')
 @ApiBearerAuth()
 @Controller('uploads')
@@ -54,13 +60,14 @@ export class UploadsController {
   ) {}
 
   @Post('profile-avatar')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_LIMITS))
   @ApiConsumes('multipart/form-data')
   @ApiQuery({
     name: 'targetUserId',
     required: false,
+    format: 'uuid',
     description:
-      'Opcional para ADMIN/BRANCH_ADMIN al subir foto de otro usuario o conductor',
+      'Opcional para ADMIN/BRANCH_ADMIN al subir foto de otro usuario o conductor. Si se omite, actualiza la foto del usuario autenticado (token).',
   })
   @ApiBody({
     schema: {
@@ -72,17 +79,19 @@ export class UploadsController {
     },
   })
   @ApiOperation({
-    summary: 'Sube foto de perfil al bucket público avatars y guarda URL en BD',
+    summary:
+      'Sube y optimiza (WebP <= 512px) foto de perfil al bucket público avatars y guarda URL en BD',
   })
-  @ApiCreatedResponse({ description: 'Avatar subido y URL pública guardada en BD.' })
-  @ApiBadRequestResponse({ description: 'Falta archivo, formato inválido o peso > 5 MB.' })
+  @ApiCreatedResponse({ description: 'Avatar optimizado a WebP y URL pública guardada en BD.' })
+  @ApiBadRequestResponse({ description: 'targetUserId inválido, falta archivo, formato inválido o imagen dañada.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre targetUserId.' })
   @ApiNotFoundResponse({ description: 'Usuario objetivo no encontrado.' })
   uploadAvatar(
     @CurrentUser() actor: User,
     @UploadedFile() file: UploadedImageFile | undefined,
-    @Query('targetUserId') targetUserId?: string,
+    @Query('targetUserId', new ParseUUIDPipe({ optional: true }))
+    targetUserId?: string,
   ) {
     if (!file) {
       throw new BadRequestException('Debes adjuntar un archivo en el campo "file".');
@@ -100,7 +109,7 @@ export class UploadsController {
 
   @Post('driver-ci/:driverId/:side')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN, UserRole.DRIVER)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_LIMITS))
   @ApiConsumes('multipart/form-data')
   @ApiParam({ name: 'driverId', format: 'uuid' })
   @ApiParam({ name: 'side', enum: ['ci-front', 'ci-back'] })
@@ -115,10 +124,10 @@ export class UploadsController {
   })
   @ApiOperation({
     summary:
-      'Sube foto del CI anverso o reverso al bucket privado driver-documents y devuelve Signed URL',
+      'Sube y optimiza (WebP alta nitidez para OCR) foto del CI anverso o reverso al bucket privado driver-documents y devuelve Signed URL',
   })
-  @ApiCreatedResponse({ description: 'Foto del CI guardada en bucket privado + Signed URL temporal.' })
-  @ApiBadRequestResponse({ description: 'UUID/side inválido, falta archivo, formato no permitido o peso > 5 MB.' })
+  @ApiCreatedResponse({ description: 'Foto del CI optimizada en bucket privado + Signed URL temporal.' })
+  @ApiBadRequestResponse({ description: 'UUID/side inválido, falta archivo, formato no permitido o imagen dañada.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre el conductor o sucursal.' })
   @ApiNotFoundResponse({ description: 'Conductor no encontrado.' })
@@ -142,15 +151,15 @@ export class UploadsController {
   }
 
   @Post('vehicle-photo/:vehicleId/:tag')
-  @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
-  @UseInterceptors(FileInterceptor('file'))
+  @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN, UserRole.DRIVER)
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_LIMITS))
   @ApiConsumes('multipart/form-data')
   @ApiParam({ name: 'vehicleId', format: 'uuid' })
   @ApiParam({
     name: 'tag',
     enum: VehiclePhotoTag,
     description:
-      'Ángulo o tipo de foto del vehículo (PLATE corresponde a la foto enfocada de la placa para OCR)',
+      'Ángulo o tipo de foto del vehículo (PLATE se optimiza en alta nitidez para OCR)',
   })
   @ApiBody({
     schema: {
@@ -163,16 +172,19 @@ export class UploadsController {
   })
   @ApiOperation({
     summary:
-      'Sube una foto etiquetada del vehículo (FRONT, BACK, SIDE_LEFT, SIDE_RIGHT, INTERIOR, PLATE) al bucket público vehicles',
+      'Sube y optimiza (WebP) una foto etiquetada del vehículo (ADMIN, BRANCH_ADMIN o DRIVER de su móvil activo)',
   })
   @ApiCreatedResponse({
-    description: 'Foto del vehículo subida y asociada al tag en BD.',
+    description: 'Foto del vehículo optimizada a WebP y asociada al tag en BD.',
   })
   @ApiBadRequestResponse({
-    description: 'UUID o tag inválido, falta archivo, formato inválido o peso > 5 MB.',
+    description: 'UUID o tag inválido, falta archivo, formato inválido o imagen dañada.',
   })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
-  @ApiForbiddenResponse({ description: 'Sin permisos sobre la sucursal del vehículo.' })
+  @ApiForbiddenResponse({
+    description:
+      'Sin permisos sobre el vehículo (un DRIVER solo puede subir fotos del vehículo de su móvil activo).',
+  })
   @ApiNotFoundResponse({ description: 'Vehículo no encontrado.' })
   uploadVehiclePhoto(
     @CurrentUser() actor: User,

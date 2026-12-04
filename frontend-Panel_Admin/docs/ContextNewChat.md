@@ -27,13 +27,16 @@ El backend evolucionó de un diseño multi-tenant antiguo a **Single-Instance Mu
 
 - **NO existe** header `x-tenant-id` ni roles `SUPERADMIN`/`TENANT_ADMIN`.
 - **Roles reales:** `ADMIN` (global sobre las 9 sucursales, envía `branchId` en query/body), `BRANCH_ADMIN` (acotado automáticamente a su sucursal por el JWT), `DRIVER` y `PASSENGER` (roles móviles — **bloqueados** en el panel web por `AuthContext`).
-- **`ValidationPipe` estricto (`whitelist: true, forbidNonWhitelisted: true`):** nunca enviar campos extra o `undefined` en `POST`/`PATCH` (usar `cleanPayload()` en `src/lib/api-client.ts`; nunca enviar `branchId` en `PATCH`).
+- **`ValidationPipe` estricto (`whitelist: true, forbidNonWhitelisted: true`):** nunca enviar campos extra o `undefined` en `POST`/`PATCH` (usar `cleanPayload()` en `src/lib/api-client.ts`; nunca enviar `branchId` en `PATCH` ni `brandId` en `POST`/`PATCH /vehicles`, ya que el backend deduce `brandId` desde `modelId`).
 - **Diferencia crítica de enums de afiliación:**
   - En `drivers`: `SOCIO_TITULAR | INQUILINO | ASALARIADO`.
   - En `partners` y `mobile-units`: `SOCIO | INQUILINO`.
 - **`mobileTypeId` es UUID único** (no arreglo).
-- **Signed URLs privadas (CI de conductor):** duran **300 s** (`driver-documents`). En `DriverDetailPage.tsx` se usa `staleTime: 180_000` y `ImageDropzone` ofrece botón de refresco en caso de expiración.
-- **Sin paginación server-side:** `GET /drivers`, `GET /partners`, `GET /vehicles` y `GET /mobile-units` devuelven un arreglo plano `[...]`. Solo aceptan `limit` (`1..100`) para autocompletes (`AsyncCombobox` usa `limit=20`). Por decisión del usuario, **no implementar paginación artificial en frontend** hasta que el backend agregue `page`/`offset`/`total`.
+- **Titularidad de móviles (`mobile-units`):** soporta 3 modos: conductor propietario (`driverIsOwner: true`), socio externo (`ownerPartnerId`) u otro conductor registrado (`ownerDriverId`), mutuamente excluyentes.
+- **Teléfonos en Bolivia:** código país default `"+591"` y número nacional de **8 dígitos iniciando en `5`, `6` o `7`**.
+- **Signed URLs privadas (CI de conductor):** duran **300 s** (`driver-documents`). En `DriverDetailPage.tsx` se usa `staleTime: 180_000` y `ImageDropzone` ofrece botón de refresco en caso de expiración. Además `DriverDetailPage.tsx` muestra el estado de cuota diaria (`dailyQuotaPaidUntil`).
+- **Paginación por cursor y DTOs livianos (PR #2 de `origin/main`):** `GET /drivers`, `GET /partners`, `GET /vehicles` y `GET /mobile-units` devuelven `{ data, pagination: { limit, nextCursor, hasMore } }` (`limit` 1..100, default 25) con DTOs optimizados para tabla (`DriverListItemView`, `VehicleListItemView`, `MobileUnitListItemView`) y paginación integrada con `useCursorPagination` + `CursorPaginationBar`.
+- **Optimización automática de imágenes:** el backend convierte los uploads (`avatars`, `driver-ci`, `vehicle-photo`) a WebP con Sharp.
 
 ---
 
@@ -71,7 +74,7 @@ Todas las pantallas administrativas correspondientes a los 9 módulos documentad
    - **Sobriedad en Modo Oscuro (cero exceso colorido/neón):** reservar el **Amarillo Taxi `#F5C518`** para focos y CTAs principales; evitar fondos con múltiples manchas neón exageradas.
 2. **Ícono de marca (`BrandMark.tsx`):** Taxi vectorial negro/amarillo oro que invierte su paleta al alternar entre Modo Claro (insignia dorada + taxi negro) y Modo Oscuro (insignia obsidiana con borde dorado + taxi amarillo luminoso).
 3. **Pantalla `/login` (`LoginPage.tsx`):** Monolito central único imponente (`max-w-[540px]`, `.glass-modal`, `34px` título, inputs `48px`, CTA `52px`) sobre escenario monocromático con luz cenital y anillos concéntricos hairline (el usuario rechazó explícitamente el login dividido en 2 tarjetas y el colorido excesivo).
-4. **Dashboard (`/`):** **Cero datos inventados.** Incluye `FleetTelemetryCard.tsx` (anillo radial multi-segmento interactivo con pestañas `Flota`, `Verificación CI` y `Titularidad`).
+4. **Dashboard (`/`):** **Cero datos inventados.** Incluye `FleetTelemetryCard.tsx` (anillo radial multi-segmento interactivo con pestañas `Flota`, `Verificación CI` y `Móviles y Socios`).
 5. **Forma de trabajo preferida por el usuario:**
    - Ir **por partes / fases** (primero documentar el plan en `docs/plan-de-trabajo.md`, luego implementar y verificar build/QA).
    - Skills de diseño globales ya instaladas para futuras mejoras UI: `apple-design`, `web-design-guidelines`, `ui-ux-pro-max`, `impeccable`, `frontend-design`.
@@ -89,8 +92,9 @@ Todas las pantallas administrativas correspondientes a los 9 módulos documentad
 2. `PATCH /api/v1/branches/:id` (edición / activación de sucursales).
 3. Módulo de **Kardex** (conductores, vehículos y líneas titulares).
 4. Módulo de **Viajes, Tarifas, Ingresos y Radar GPS en Tiempo Real** (Socket.io / Redis) para sumar gráficas de viajes al Dashboard.
-5. **Paginación server-side** (`page`, `offset`, `total`).
+5. **Paginación por cursor (`nextCursor`):** ya implementada para `drivers`, `partners`, `vehicles` y `mobile-units` (pendiente si a futuro agregan conteo total `total` en backend).
 6. **Worker OCR automático** de CI y Placas (`backend/docs/mejoras/verificacion-ci-automatica.md`).
+7. **Migraciones de BD PR #2 (`004`–`007`):** recordar verificar que las migraciones `004` a `007` de `backend/src/infrastructure/database/migrations/` estén aplicadas en Supabase.
 
 ---
 

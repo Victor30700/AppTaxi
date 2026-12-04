@@ -1,3 +1,4 @@
+import type { CursorPaginatedResponse } from './pagination.types';
 import type { PartnerAffiliateType } from './partner.types';
 
 export interface MobileGroupView {
@@ -52,9 +53,13 @@ export interface MobileUnitTypeSummary {
   name: string;
 }
 
+export type MobileUnitOwnerType = 'DRIVER' | 'PARTNER';
+
 export interface MobileUnitOwnerSummary {
   driverIsOwner: boolean;
+  ownerType: MobileUnitOwnerType;
   partnerId: string | null;
+  ownerDriverId: string | null;
   firstName: string;
   lastName: string;
   fullName: string;
@@ -77,12 +82,26 @@ export interface MobileUnitView {
   updatedAt: string;
 }
 
+export interface MobileUnitListItemView {
+  id: string;
+  mobileNumber: string;
+  firstName: string;
+  lastName: string;
+  plate: string;
+  groupCode: string;
+  groupName: string;
+}
+
+export type PaginatedMobileUnitsResponse =
+  CursorPaginatedResponse<MobileUnitListItemView>;
+
 export interface ListMobileUnitsParams {
   branchId?: string | null;
   groupId?: string | null;
   mobileTypeId?: string | null;
   isActive?: boolean | null;
   search?: string;
+  cursor?: string | null;
   limit?: number;
 }
 
@@ -111,6 +130,7 @@ export interface CreateMobileUnitPayload {
   mobileTypeId: string;
   driverIsOwner: boolean;
   ownerPartnerId: string | null;
+  ownerDriverId: string | null;
   entryDate: string;
   affiliateType: PartnerAffiliateType;
 }
@@ -123,6 +143,7 @@ export interface UpdateMobileUnitPayload {
   mobileTypeId?: string;
   driverIsOwner?: boolean;
   ownerPartnerId?: string | null;
+  ownerDriverId?: string | null;
   entryDate?: string;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;

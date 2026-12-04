@@ -1,3 +1,5 @@
+import type { CursorPaginatedResponse } from './pagination.types';
+
 export type VehicleStatus = 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
 
 export type VehiclePhotoTag =
@@ -46,6 +48,21 @@ export interface VehicleView {
   updatedAt: string;
 }
 
+export interface VehicleListItemView {
+  id: string;
+  plate: string;
+  brandName: string;
+  modelName: string;
+  year: number;
+  color: string;
+  photoUrl: string | null;
+  status: VehicleStatus;
+  isAssigned: boolean;
+}
+
+export type PaginatedVehiclesResponse =
+  CursorPaginatedResponse<VehicleListItemView>;
+
 export interface ListVehiclesParams {
   branchId?: string | null;
   onlyAvailable?: boolean;
@@ -53,6 +70,7 @@ export interface ListVehiclesParams {
   brandId?: string | null;
   modelId?: string | null;
   search?: string;
+  cursor?: string | null;
   limit?: number;
 }
 
@@ -67,7 +85,6 @@ export interface CreateVehicleModelPayload {
 
 export interface CreateVehiclePayload {
   branchId?: string;
-  brandId: string;
   modelId: string;
   plate: string;
   year: number;
@@ -75,7 +92,6 @@ export interface CreateVehiclePayload {
 }
 
 export interface UpdateVehiclePayload {
-  brandId?: string;
   modelId?: string;
   plate?: string;
   year?: number;

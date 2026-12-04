@@ -37,8 +37,8 @@ export interface FleetTelemetryCardProps {
   rejectedDrivers: number;
   totalMobiles: number;
   activeMobiles: number;
-  driverOwnedMobiles: number;
-  partnerOwnedMobiles: number;
+  activeSocios: number;
+  activeTenants: number;
 }
 
 function pct(part: number, total: number): number {
@@ -53,7 +53,7 @@ const TABS: Array<{
 }> = [
   { id: 'fleet', label: 'Flota', icon: CarFront },
   { id: 'verification', label: 'Verificación CI', icon: ShieldCheck },
-  { id: 'ownership', label: 'Titularidad', icon: Handshake },
+  { id: 'ownership', label: 'Móviles y Socios', icon: Handshake },
 ];
 
 /**
@@ -73,8 +73,8 @@ export function FleetTelemetryCard({
   rejectedDrivers,
   totalMobiles,
   activeMobiles,
-  driverOwnedMobiles,
-  partnerOwnedMobiles,
+  activeSocios,
+  activeTenants,
 }: FleetTelemetryCardProps) {
   const [activeTab, setActiveTab] = useState<TelemetryTab>('fleet');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -189,25 +189,14 @@ export function FleetTelemetryCard({
 
     const segments: TelemetrySegment[] = [
       {
-        id: 'driver-owned',
-        label: 'Conductor propietario',
-        sublabel: 'El titular opera su propia unidad',
-        count: driverOwnedMobiles,
+        id: 'mobile-active',
+        label: 'Móviles activos',
+        sublabel: 'Unidades emparejadas en servicio',
+        count: activeMobiles,
         color: '#22c55e',
         glow: 'rgba(34, 197, 94, 0.55)',
         pillBg: 'var(--status-success-bg)',
         pillText: 'var(--status-success-text)',
-        to: '/mobile-units',
-      },
-      {
-        id: 'partner-owned',
-        label: 'Socio propietario',
-        sublabel: 'Unidad asignada por socio/inquilino',
-        count: partnerOwnedMobiles,
-        color: '#f5c518',
-        glow: 'rgba(245, 197, 24, 0.55)',
-        pillBg: 'var(--status-warning-bg)',
-        pillText: 'var(--status-warning-text)',
         to: '/mobile-units',
       },
       {
@@ -221,9 +210,31 @@ export function FleetTelemetryCard({
         pillText: 'var(--status-neutral-text)',
         to: '/mobile-units',
       },
+      {
+        id: 'partners-socios',
+        label: 'Socios activos',
+        sublabel: 'Propietarios titulares en directorio',
+        count: activeSocios,
+        color: '#f5c518',
+        glow: 'rgba(245, 197, 24, 0.55)',
+        pillBg: 'var(--status-warning-bg)',
+        pillText: 'var(--status-warning-text)',
+        to: '/partners',
+      },
+      {
+        id: 'partners-tenants',
+        label: 'Inquilinos activos',
+        sublabel: 'Propietarios / afiliados inquilinos',
+        count: activeTenants,
+        color: '#38bdf8',
+        glow: 'rgba(56, 189, 248, 0.45)',
+        pillBg: 'rgba(56, 189, 248, 0.14)',
+        pillText: '#38bdf8',
+        to: '/partners',
+      },
     ];
     return {
-      total: totalMobiles,
+      total: totalMobiles + activeSocios + activeTenants,
       headlineValue: `${activeMobiles}`,
       headlineLabel: activeMobiles === 1 ? 'Móvil activo' : 'Móviles activos',
       footerLink: '/mobile-units',
@@ -242,11 +253,11 @@ export function FleetTelemetryCard({
     pendingDrivers,
     rejectedDrivers,
     totalDrivers,
-    driverOwnedMobiles,
-    partnerOwnedMobiles,
-    inactiveMobiles,
     activeMobiles,
+    inactiveMobiles,
     totalMobiles,
+    activeSocios,
+    activeTenants,
   ]);
 
   // Cálculo geométrico del anillo SVG

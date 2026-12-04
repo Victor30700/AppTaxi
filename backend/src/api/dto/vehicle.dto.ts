@@ -51,11 +51,11 @@ export class RegisterVehicleDto {
   @IsUUID()
   branchId?: string;
 
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  brandId!: string;
-
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'ID del modelo de vehículo (la marca se deduce automáticamente desde el modelo seleccionado).',
+  })
   @IsUUID()
   modelId!: string;
 
@@ -78,12 +78,11 @@ export class RegisterVehicleDto {
 }
 
 export class UpdateVehicleDto {
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
-  @IsUUID()
-  brandId?: string;
-
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'ID del modelo de vehículo (actualiza automáticamente la marca asociada).',
+  })
   @IsOptional()
   @IsUUID()
   modelId?: string;
@@ -154,7 +153,7 @@ export class ListVehiclesQueryDto {
   modelId?: string;
 
   @ApiPropertyOptional({
-    description: 'Búsqueda libre por placa, marca, modelo o color',
+    description: 'Búsqueda por placa del vehículo (índice pg_trgm sobre plate)',
     example: '2458',
   })
   @IsOptional()
@@ -162,8 +161,17 @@ export class ListVehiclesQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Límite máximo de resultados (útil para buscador/autocomplete, 1-100)',
-    example: 15,
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25)',
+    example: 25,
+    default: 25,
     minimum: 1,
     maximum: 100,
   })

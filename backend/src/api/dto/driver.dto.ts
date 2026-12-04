@@ -5,19 +5,19 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
-  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
   MinLength,
 } from 'class-validator';
 import {
   AffiliateType,
-  BOLIVIA_DEPARTMENT_CODES,
+  BoliviaDepartment,
   ExpedidoCode,
   VerificationStatus,
 } from '../../domain/enums/user-role.enum';
@@ -47,7 +47,22 @@ export class RegisterDriverDto {
   @IsEmail()
   email?: string;
 
-  @ApiProperty({ example: '72011223' })
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (default "+591" para Bolivia)',
+    example: '+591',
+    default: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
+  @ApiProperty({
+    description: 'Número celular nacional (en Bolivia +591: 8 dígitos iniciando en 5, 6 o 7)',
+    example: '72011223',
+  })
   @IsString()
   @IsNotEmpty()
   phone!: string;
@@ -71,8 +86,8 @@ export class RegisterDriverDto {
   @IsString()
   ciComplement?: string;
 
-  @ApiProperty({ enum: BOLIVIA_DEPARTMENT_CODES, example: 'LP' })
-  @IsIn(BOLIVIA_DEPARTMENT_CODES)
+  @ApiProperty({ enum: BoliviaDepartment, example: BoliviaDepartment.LP })
+  @IsEnum(BoliviaDepartment)
   ciIssuedDept!: ExpedidoCode;
 
   @ApiProperty({ example: 'Av. 6 de Agosto #1420, Sopocachi' })
@@ -90,6 +105,14 @@ export class RegisterDriverDto {
 }
 
 export class UpdateDriverDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Solo ADMIN general: permite trasladar el conductor a otra sucursal.',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
   @ApiPropertyOptional({ example: 'Juan Pablo' })
   @IsOptional()
   @IsString()
@@ -102,7 +125,29 @@ export class UpdateDriverDto {
   @IsNotEmpty()
   lastName?: string;
 
-  @ApiPropertyOptional({ example: '72011224' })
+  @ApiPropertyOptional({
+    example: 'juan.conductor@taxiapp.bo',
+    description: 'Se sincroniza automáticamente con Supabase Auth (auth.users).',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (enviar junto con phone; default "+591")',
+    example: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Número celular nacional (se sincroniza con Supabase Auth).',
+    example: '72011224',
+  })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
@@ -124,9 +169,9 @@ export class UpdateDriverDto {
   @IsString()
   ciComplement?: string | null;
 
-  @ApiPropertyOptional({ enum: BOLIVIA_DEPARTMENT_CODES })
+  @ApiPropertyOptional({ enum: BoliviaDepartment })
   @IsOptional()
-  @IsIn(BOLIVIA_DEPARTMENT_CODES)
+  @IsEnum(BoliviaDepartment)
   ciIssuedDept?: ExpedidoCode;
 
   @ApiPropertyOptional({ example: 'Zona Miraflores, Calle 3 #45' })
@@ -187,8 +232,17 @@ export class ListDriversQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Límite máximo de resultados (útil para buscador/autocomplete, 1-100)',
-    example: 15,
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25)',
+    example: 25,
+    default: 25,
     minimum: 1,
     maximum: 100,
   })

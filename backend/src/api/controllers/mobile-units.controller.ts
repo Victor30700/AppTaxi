@@ -146,7 +146,7 @@ export class MobileUnitsController {
   @ApiCreatedResponse({ description: 'Móvil creado correctamente.' })
   @ApiBadRequestResponse({
     description:
-      'Datos inválidos, conductor/vehículo inactivo o de otra sucursal, o falta ownerPartnerId.',
+      'Datos inválidos, conductor/vehículo inactivo o de otra sucursal, o falta ownerPartnerId / ownerDriverId cuando driverIsOwner es false.',
   })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre la sucursal.' })
@@ -163,10 +163,14 @@ export class MobileUnitsController {
   @Get('mobile-units')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
-    summary: 'Lista y busca móviles por número, placa, nombre o CI del conductor',
+    summary:
+      'Lista y busca móviles con paginación por cursor (DTO liviano; búsqueda por número de móvil, placa o CI del conductor)',
   })
-  @ApiOkResponse({ description: 'Listado de móviles.' })
-  @ApiBadRequestResponse({ description: 'Filtros inválidos.' })
+  @ApiOkResponse({
+    description:
+      'Respuesta paginada por cursor ({ data: MobileUnitListItemView[], pagination: { limit, nextCursor, hasMore } }).',
+  })
+  @ApiBadRequestResponse({ description: 'Filtros o cursor de paginación inválidos.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
   list(@CurrentUser() actor: User, @Query() query: ListMobileUnitsQueryDto) {

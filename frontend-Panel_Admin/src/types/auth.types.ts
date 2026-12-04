@@ -24,6 +24,8 @@ export interface UserSummary {
   fullName: string;
   email: string | null;
   phone: string;
+  phoneCountryCode?: string;
+  phoneNumber?: string;
   avatarUrl: string | null;
   status: UserStatus;
   lastLoginAt: string | null;

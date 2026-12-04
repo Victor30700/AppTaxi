@@ -3,14 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CarFront,
   Eye,
-  Handshake,
   Layers,
   Loader2,
   Pencil,
   Plus,
   Radio,
   Search,
-  UserCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -21,13 +19,14 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CursorPaginationBar,
   Select,
 } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
+import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { cn } from '../../../lib/cn';
-import { formatPartnerAffiliateType } from '../../../lib/formatters';
 import { mobileUnitsApi } from '../api/mobile-units.api';
 import { MobileCatalogsModal } from '../components/MobileCatalogsModal';
 
@@ -40,7 +39,7 @@ const ACTIVE_TABS: Array<{ value: 'ALL' | 'ACTIVE' | 'INACTIVE'; label: string }
 
 export function MobileUnitsListPage() {
   const { user } = useAuth();
-  const { branches, selectedBranch, selectedBranchId } = useBranch();
+  const { selectedBranch, selectedBranchId } = useBranch();
   const isGlobalAdmin = user?.role === 'ADMIN';
 
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>(
@@ -56,6 +55,17 @@ export function MobileUnitsListPage() {
   const isActiveParam =
     activeFilter === 'ALL' ? null : activeFilter === 'ACTIVE';
 
+  const filterKey = JSON.stringify({
+    branchId: effectiveBranchParam ?? 'all',
+    groupId: groupFilter || 'all',
+    mobileTypeId: typeFilter || 'all',
+    isActive: activeFilter,
+    search: debouncedSearch,
+  });
+
+  const { cursor, limit, pageNumber, goToNext, goToPrev, changeLimit } =
+    useCursorPagination(filterKey, 25);
+
   const { data: groups = [] } = useQuery({
     queryKey: ['mobile-groups'],
     queryFn: () => mobileUnitsApi.listGroups(),
@@ -68,11 +78,7 @@ export function MobileUnitsListPage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const {
-    data: mobileUnits = [],
-    isLoading,
-    isFetching,
-  } = useQuery({
+  const { data: response, isLoading, isFetching } = useQuery({
     queryKey: [
       'mobile-units',
       {
@@ -81,6 +87,8 @@ export function MobileUnitsListPage() {
         mobileTypeId: typeFilter || 'all',
         isActive: activeFilter,
         search: debouncedSearch,
+        cursor: cursor ?? 'first',
+        limit,
       },
     ],
     queryFn: () =>
@@ -90,21 +98,16 @@ export function MobileUnitsListPage() {
         mobileTypeId: typeFilter || null,
         isActive: isActiveParam,
         search: debouncedSearch,
+        cursor,
+        limit,
       }),
     staleTime: 60_000,
   });
 
-  const activeCount = mobileUnits.filter((m) => m.isActive).length;
-  const driverOwnerCount = mobileUnits.filter(
-    (m) => m.owner.driverIsOwner,
-  ).length;
-  const partnerOwnerCount = mobileUnits.filter(
-    (m) => !m.owner.driverIsOwner,
-  ).length;
+  const mobileUnits = response?.data ?? [];
+  const pagination = response?.pagination;
 
-  const branchNameById = new Map(
-    branches.map((b) => [b.id, `${b.departmentCode} · ${b.name}`]),
-  );
+  const uniqueGroupsInView = new Set(mobileUnits.map((m) => m.groupCode)).size;
 
   const scopeLabel = selectedBranch
     ? `${selectedBranch.name} (${selectedBranch.departmentCode})`
@@ -145,29 +148,45 @@ export function MobileUnitsListPage() {
         </div>
       </section>
 
-      {/* KPIs reales */}
+      {/* KPIs reales de la vista */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
             <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Móviles listados
+              Móviles en página
             </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {mobileUnits.length}
-            </p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                {mobileUnits.length}
+              </span>
+              <span className="text-xs text-[var(--text-tertiary)]">
+                página {pageNumber}
+              </span>
+            </div>
           </CardContent>
         </Card>
 
         <Card variant="warm">
           <CardContent className="p-5">
             <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Móviles activos
+              Filtro operativo
             </p>
             <div className="mt-2 flex items-baseline gap-2.5">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {activeCount}
-              </span>
-              <Badge variant="success">En servicio</Badge>
+              <Badge
+                variant={
+                  activeFilter === 'ACTIVE'
+                    ? 'success'
+                    : activeFilter === 'INACTIVE'
+                      ? 'neutral'
+                      : 'brand'
+                }
+              >
+                {activeFilter === 'ALL'
+                  ? 'Todos'
+                  : activeFilter === 'ACTIVE'
+                    ? 'Activos'
+                    : 'Inactivos'}
+              </Badge>
             </div>
           </CardContent>
         </Card>
@@ -175,28 +194,22 @@ export function MobileUnitsListPage() {
         <Card>
           <CardContent className="p-5">
             <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Conductor es propietario
+              Grupos representados
             </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {driverOwnerCount}
-              </span>
-              <UserCheck className="h-4 w-4 text-[var(--status-success-dot)]" />
-            </div>
+            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              {uniqueGroupsInView}
+            </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
             <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Propietario es socio
+              Catálogos activos
             </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {partnerOwnerCount}
-              </span>
-              <Handshake className="h-4 w-4 text-[var(--brand-yellow)]" />
-            </div>
+            <p className="tabular-nums mt-2 text-[15px] font-semibold text-[var(--text-primary)]">
+              {groups.length} grupos · {types.length} tipos
+            </p>
           </CardContent>
         </Card>
       </section>
@@ -208,7 +221,7 @@ export function MobileUnitsListPage() {
             <div>
               <CardTitle>Listado de unidades móviles</CardTitle>
               <CardDescription>
-                Filtra por estado, grupo, tipo de móvil o busca por número de móvil, placa, nombre o CI.
+                Filtra por estado, grupo, tipo de móvil o busca por número de móvil, placa o CI del conductor.
               </CardDescription>
             </div>
             {isFetching && !isLoading && (
@@ -264,7 +277,7 @@ export function MobileUnitsListPage() {
                   type="search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Nro. móvil, placa, nombre o CI..."
+                  placeholder="Nro. móvil, placa o CI..."
                   aria-label="Buscar móviles"
                   className="glass-pill h-[44px] w-full rounded-[12px] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
@@ -299,145 +312,101 @@ export function MobileUnitsListPage() {
               </Link>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[880px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    <th className="py-3 pr-4">Móvil</th>
-                    <th className="px-4 py-3">Conductor</th>
-                    <th className="px-4 py-3">Vehículo</th>
-                    <th className="px-4 py-3">Grupo / Tipo</th>
-                    <th className="px-4 py-3">Propietario</th>
-                    <th className="px-4 py-3">Estado</th>
-                    <th className="py-3 pl-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
-                  {mobileUnits.map((unit) => (
-                    <tr
-                      key={unit.id}
-                      className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
-                    >
-                      <td className="py-3.5 pr-4">
-                        <Link
-                          to={`/mobile-units/${unit.id}`}
-                          className="inline-flex flex-col gap-1"
-                        >
-                          <span className="tabular-nums inline-flex h-9 min-w-[52px] items-center justify-center rounded-[10px] bg-[var(--brand-yellow)] px-2.5 text-sm font-extrabold text-[#111311] shadow-[var(--brand-yellow-glow)]">
-                            #{unit.mobileNumber}
-                          </span>
-                          {isGlobalAdmin && !selectedBranchId && (
-                            <span className="text-[11px] text-[var(--text-tertiary)]">
-                              {branchNameById.get(unit.branchId) ?? ''}
-                            </span>
-                          )}
-                        </Link>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <Link
-                          to={`/drivers/${unit.driver.id}`}
-                          className="block hover:text-[var(--brand-yellow)] transition-colors"
-                        >
-                          <p className="font-semibold text-[var(--text-primary)]">
-                            {unit.driver.fullName}
-                          </p>
-                          <p className="tabular-nums text-xs text-[var(--text-secondary)]">
-                            {unit.driver.ciFormatted} · {unit.driver.phone}
-                          </p>
-                        </Link>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <Link
-                          to={`/vehicles/${unit.vehicle.id}`}
-                          className="flex items-center gap-2.5"
-                        >
-                          <div className="flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]">
-                            {unit.vehicle.photoUrl ? (
-                              <img
-                                src={unit.vehicle.photoUrl}
-                                alt={unit.vehicle.plate}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <CarFront className="h-4 w-4" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="tabular-nums font-bold text-[var(--text-primary)]">
-                              {unit.vehicle.plate}
-                            </p>
-                            <p className="text-xs text-[var(--text-secondary)]">
-                              {unit.vehicle.brandName} {unit.vehicle.modelName} ({unit.vehicle.year})
-                            </p>
-                          </div>
-                        </Link>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-[var(--text-primary)]">
-                          {unit.group.name}
-                        </p>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {unit.mobileType.name}
-                        </p>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-[var(--text-primary)]">
-                          {unit.owner.fullName}
-                        </p>
-                        <div className="mt-1 flex items-center gap-1.5">
-                          <Badge
-                            variant={
-                              unit.owner.driverIsOwner ? 'success' : 'warning'
-                            }
-                            showDot={false}
-                          >
-                            {unit.owner.driverIsOwner ? 'Conductor' : 'Socio'}
-                          </Badge>
-                          <span className="text-[11px] text-[var(--text-tertiary)]">
-                            {formatPartnerAffiliateType(
-                              unit.owner.affiliateType,
-                            )}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <Badge variant={unit.isActive ? 'success' : 'neutral'}>
-                          {unit.isActive ? 'Activo' : 'Inactivo'}
-                        </Badge>
-                      </td>
-
-                      <td className="py-3.5 pl-4 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <Link to={`/mobile-units/${unit.id}`}>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              leftIcon={<Eye className="h-3.5 w-3.5" />}
-                            >
-                              Ficha
-                            </Button>
-                          </Link>
-                          <Link to={`/mobile-units/${unit.id}/edit`}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                            >
-                              Editar
-                            </Button>
-                          </Link>
-                        </div>
-                      </td>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                      <th className="py-3 pr-4">Móvil</th>
+                      <th className="px-4 py-3">Conductor</th>
+                      <th className="px-4 py-3">Placa</th>
+                      <th className="px-4 py-3">Grupo</th>
+                      <th className="py-3 pl-4 text-right">Acciones</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
+                    {mobileUnits.map((unit) => {
+                      const driverName =
+                        `${unit.firstName} ${unit.lastName}`.trim();
+
+                      return (
+                        <tr
+                          key={unit.id}
+                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
+                        >
+                          <td className="py-3.5 pr-4">
+                            <Link
+                              to={`/mobile-units/${unit.id}`}
+                              className="inline-flex items-center"
+                            >
+                              <span className="tabular-nums inline-flex h-9 min-w-[52px] items-center justify-center rounded-[10px] bg-[var(--brand-yellow)] px-2.5 text-sm font-extrabold text-[#111311] shadow-[var(--brand-yellow-glow)]">
+                                #{unit.mobileNumber}
+                              </span>
+                            </Link>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Link
+                              to={`/mobile-units/${unit.id}`}
+                              className="font-semibold text-[var(--text-primary)] transition-colors hover:text-[var(--brand-yellow)]"
+                            >
+                              {driverName}
+                            </Link>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <span className="inline-flex items-center gap-1.5 tabular-nums font-bold text-[var(--text-primary)]">
+                              <CarFront className="h-4 w-4 text-[var(--text-tertiary)]" />
+                              {unit.plate}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge variant="neutral" showDot={false}>
+                              {unit.groupName} ({unit.groupCode})
+                            </Badge>
+                          </td>
+
+                          <td className="py-3.5 pl-4 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link to={`/mobile-units/${unit.id}`}>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                >
+                                  Ficha
+                                </Button>
+                              </Link>
+                              <Link to={`/mobile-units/${unit.id}/edit`}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                                >
+                                  Editar
+                                </Button>
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <CursorPaginationBar
+                itemCount={mobileUnits.length}
+                pageNumber={pageNumber}
+                limit={limit}
+                hasMore={Boolean(pagination?.hasMore)}
+                isFetching={isFetching}
+                onPrev={goToPrev}
+                onNext={() => goToNext(pagination?.nextCursor)}
+                onLimitChange={changeLimit}
+              />
+            </>
           )}
         </CardContent>
       </Card>

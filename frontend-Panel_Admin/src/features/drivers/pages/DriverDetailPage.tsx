@@ -264,7 +264,15 @@ export function DriverDetailPage() {
 
   const { user: driverUser, profile } = driver;
   const age = calculateAgeYears(profile.birthDate);
-  const branchInfo = branches.find((b) => b.id === profile.branchId);
+  const branchInfo = branches.find((b) => b.id === driverUser.branchId);
+  const quotaPaidUntilDate = profile.dailyQuotaPaidUntil
+    ? new Date(profile.dailyQuotaPaidUntil)
+    : null;
+  const isQuotaActive = Boolean(
+    quotaPaidUntilDate &&
+      !Number.isNaN(quotaPaidUntilDate.getTime()) &&
+      quotaPaidUntilDate.getTime() > Date.now(),
+  );
 
   const verifyVariant =
     profile.verificationStatus === 'APPROVED'
@@ -445,6 +453,20 @@ export function DriverDetailPage() {
                 <Badge variant="neutral" showDot={false}>
                   {formatDriverAffiliateType(profile.affiliateType)}
                 </Badge>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-row)] pb-2.5">
+                <span className="text-[var(--text-secondary)]">Cuota diaria</span>
+                <div className="text-right">
+                  <Badge variant={isQuotaActive ? 'success' : 'warning'}>
+                    {isQuotaActive ? 'Al día' : 'Sin cuota vigente'}
+                  </Badge>
+                  {profile.dailyQuotaPaidUntil && (
+                    <p className="tabular-nums mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+                      Hasta {formatDateTimeBo(profile.dailyQuotaPaidUntil)}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-col gap-1 border-b border-[var(--border-row)] pb-2.5">

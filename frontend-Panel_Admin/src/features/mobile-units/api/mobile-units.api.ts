@@ -9,6 +9,7 @@ import type {
   MobileGroupView,
   MobileTypeView,
   MobileUnitView,
+  PaginatedMobileUnitsResponse,
   UpdateMobileUnitPayload,
 } from '../../../types/mobile-unit.types';
 
@@ -54,7 +55,7 @@ export const mobileUnitsApi = {
 
   listMobileUnits(
     params: ListMobileUnitsParams = {},
-  ): Promise<MobileUnitView[]> {
+  ): Promise<PaginatedMobileUnitsResponse> {
     const query = new URLSearchParams();
     if (params.branchId) query.set('branchId', params.branchId);
     if (params.groupId) query.set('groupId', params.groupId);
@@ -65,10 +66,13 @@ export const mobileUnitsApi = {
     if (params.search && params.search.trim()) {
       query.set('search', params.search.trim());
     }
+    if (params.cursor) query.set('cursor', params.cursor);
     if (params.limit) query.set('limit', String(params.limit));
 
     const qs = query.toString();
-    return apiRequest<MobileUnitView[]>(`/mobile-units${qs ? `?${qs}` : ''}`);
+    return apiRequest<PaginatedMobileUnitsResponse>(
+      `/mobile-units${qs ? `?${qs}` : ''}`,
+    );
   },
 
   getMobileUnit(id: string): Promise<MobileUnitView> {
@@ -86,6 +90,7 @@ export const mobileUnitsApi = {
       mobileTypeId: payload.mobileTypeId,
       driverIsOwner: payload.driverIsOwner,
       ownerPartnerId: payload.driverIsOwner ? null : payload.ownerPartnerId,
+      ownerDriverId: payload.driverIsOwner ? null : payload.ownerDriverId,
       entryDate: payload.entryDate,
       affiliateType: payload.affiliateType,
     };
@@ -118,8 +123,16 @@ export const mobileUnitsApi = {
       body.ownerPartnerId = payload.driverIsOwner
         ? null
         : (payload.ownerPartnerId ?? null);
-    } else if (payload.ownerPartnerId !== undefined) {
-      body.ownerPartnerId = payload.ownerPartnerId;
+      body.ownerDriverId = payload.driverIsOwner
+        ? null
+        : (payload.ownerDriverId ?? null);
+    } else {
+      if (payload.ownerPartnerId !== undefined) {
+        body.ownerPartnerId = payload.ownerPartnerId;
+      }
+      if (payload.ownerDriverId !== undefined) {
+        body.ownerDriverId = payload.ownerDriverId;
+      }
     }
     if (payload.entryDate !== undefined) body.entryDate = payload.entryDate;
     if (payload.affiliateType !== undefined) {

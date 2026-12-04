@@ -66,6 +66,7 @@ import {
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
+import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
@@ -83,6 +84,7 @@ import { PgPassengerProfileRepository } from './infrastructure/database/reposito
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
+import { SharpImageOptimizerAdapter } from './infrastructure/media/sharp-image-optimizer.adapter';
 import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storage.adapter';
 
 @Module({
@@ -129,6 +131,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useClass: PgMobileUnitRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
+    { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
 
     // Casos de Uso (application)
     {
@@ -268,11 +271,9 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     },
     {
       provide: ListDriversUseCase,
-      useFactory: (
-        drivers: DriverProfileRepositoryPort,
-        storage: MediaStoragePort,
-      ) => new ListDriversUseCase(drivers, storage),
-      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+      useFactory: (drivers: DriverProfileRepositoryPort) =>
+        new ListDriversUseCase(drivers),
+      inject: [DriverProfileRepositoryPort],
     },
     {
       provide: GetDriverDetailUseCase,
@@ -287,12 +288,14 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (
         users: UserRepositoryPort,
         drivers: DriverProfileRepositoryPort,
+        branches: BranchRepositoryPort,
         storage: MediaStoragePort,
         auth: AuthGatewayPort,
-      ) => new UpdateDriverUseCase(users, drivers, storage, auth),
+      ) => new UpdateDriverUseCase(users, drivers, branches, storage, auth),
       inject: [
         UserRepositoryPort,
         DriverProfileRepositoryPort,
+        BranchRepositoryPort,
         MediaStoragePort,
         AuthGatewayPort,
       ],
@@ -307,25 +310,41 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     },
     {
       provide: UploadProfileAvatarUseCase,
-      useFactory: (users: UserRepositoryPort, storage: MediaStoragePort) =>
-        new UploadProfileAvatarUseCase(users, storage),
-      inject: [UserRepositoryPort, MediaStoragePort],
+      useFactory: (
+        users: UserRepositoryPort,
+        storage: MediaStoragePort,
+        optimizer: ImageOptimizerPort,
+      ) => new UploadProfileAvatarUseCase(users, storage, optimizer),
+      inject: [UserRepositoryPort, MediaStoragePort, ImageOptimizerPort],
     },
     {
       provide: UploadDriverDocumentUseCase,
       useFactory: (
         drivers: DriverProfileRepositoryPort,
         storage: MediaStoragePort,
-      ) => new UploadDriverDocumentUseCase(drivers, storage),
-      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+        optimizer: ImageOptimizerPort,
+      ) => new UploadDriverDocumentUseCase(drivers, storage, optimizer),
+      inject: [
+        DriverProfileRepositoryPort,
+        MediaStoragePort,
+        ImageOptimizerPort,
+      ],
     },
     {
       provide: UploadVehiclePhotoUseCase,
       useFactory: (
         vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
         storage: MediaStoragePort,
-      ) => new UploadVehiclePhotoUseCase(vehicles, storage),
-      inject: [VehicleRepositoryPort, MediaStoragePort],
+        optimizer: ImageOptimizerPort,
+      ) =>
+        new UploadVehiclePhotoUseCase(vehicles, mobileUnits, storage, optimizer),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        MediaStoragePort,
+        ImageOptimizerPort,
+      ],
     },
     {
       provide: ListVehicleBrandsUseCase,

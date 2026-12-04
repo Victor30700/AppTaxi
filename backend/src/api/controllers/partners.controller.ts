@@ -70,10 +70,13 @@ export class PartnersController {
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
     summary:
-      'Lista y busca socios/inquilinos (soporta search por nombre/apellido/celular y limit para buscador)',
+      'Lista y busca socios/inquilinos con paginación por cursor (soporta search por nombre/apellido/celular)',
   })
-  @ApiOkResponse({ description: 'Listado de socios.' })
-  @ApiBadRequestResponse({ description: 'Filtros inválidos.' })
+  @ApiOkResponse({
+    description:
+      'Respuesta paginada por cursor ({ data: PartnerView[], pagination: { limit, nextCursor, hasMore } }).',
+  })
+  @ApiBadRequestResponse({ description: 'Filtros o cursor de paginación inválidos.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
   list(@CurrentUser() actor: User, @Query() query: ListPartnersQueryDto) {

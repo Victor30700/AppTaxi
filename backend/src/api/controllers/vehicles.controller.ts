@@ -54,17 +54,18 @@ export class VehiclesController {
   @Post()
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
-    summary: 'Registra un vehículo nuevo asociado a una sucursal, marca y modelo',
+    summary:
+      'Registra un vehículo nuevo indicando solo modelId (la marca se deduce automáticamente)',
   })
   @ApiCreatedResponse({ description: 'Vehículo registrado correctamente.' })
   @ApiBadRequestResponse({
-    description: 'Datos inválidos, año fuera de rango, placa inválida o modelo no pertenece a la marca.',
+    description: 'Datos inválidos, año fuera de rango o placa inválida.',
   })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({
     description: 'Requiere ADMIN o BRANCH_ADMIN dentro de su sucursal.',
   })
-  @ApiNotFoundResponse({ description: 'Sucursal, marca o modelo no encontrado.' })
+  @ApiNotFoundResponse({ description: 'Sucursal o modelo no encontrado.' })
   @ApiConflictResponse({ description: 'Ya existe un vehículo con esa placa.' })
   register(@CurrentUser() actor: User, @Body() dto: RegisterVehicleDto) {
     return this.registerVehicleUseCase.execute(actor, dto);
@@ -74,10 +75,13 @@ export class VehiclesController {
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
     summary:
-      'Lista vehículos (soporta onlyAvailable=true para traer solo vehículos activos y sin asignar a un móvil/conductor)',
+      'Lista y busca vehículos por placa con paginación por cursor (DTO liviano, soporta onlyAvailable=true)',
   })
-  @ApiOkResponse({ description: 'Listado de vehículos.' })
-  @ApiBadRequestResponse({ description: 'Parámetros de consulta inválidos.' })
+  @ApiOkResponse({
+    description:
+      'Respuesta paginada por cursor ({ data: VehicleListItemView[], pagination: { limit, nextCursor, hasMore } }).',
+  })
+  @ApiBadRequestResponse({ description: 'Parámetros o cursor de paginación inválidos.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
   list(@CurrentUser() actor: User, @Query() query: ListVehiclesQueryDto) {
@@ -86,8 +90,10 @@ export class VehiclesController {
 
   @Get(':id')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
-  @ApiOperation({ summary: 'Obtiene el detalle de un vehículo' })
-  @ApiOkResponse({ description: 'Detalle del vehículo.' })
+  @ApiOperation({
+    summary: 'Obtiene el detalle completo de un vehículo incluyendo todas sus fotos etiquetadas (photos[])',
+  })
+  @ApiOkResponse({ description: 'Detalle completo del vehículo.' })
   @ApiBadRequestResponse({ description: 'El parámetro id no es un UUID válido.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre la sucursal del vehículo.' })
@@ -99,15 +105,16 @@ export class VehiclesController {
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
-    summary: 'Actualiza placa, marca, modelo, año, color o estado de un vehículo',
+    summary:
+      'Actualiza placa, modelo (deduce marca automáticamente), año, color o estado de un vehículo',
   })
   @ApiOkResponse({ description: 'Vehículo actualizado correctamente.' })
   @ApiBadRequestResponse({
-    description: 'UUID inválido, año/placa inválidos o modelo no pertenece a la marca.',
+    description: 'UUID inválido o año/placa inválidos.',
   })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre la sucursal del vehículo.' })
-  @ApiNotFoundResponse({ description: 'Vehículo, marca o modelo no encontrado.' })
+  @ApiNotFoundResponse({ description: 'Vehículo o modelo no encontrado.' })
   @ApiConflictResponse({ description: 'Ya existe otro vehículo con esa placa.' })
   update(
     @CurrentUser() actor: User,

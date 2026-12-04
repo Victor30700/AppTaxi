@@ -8,6 +8,7 @@ import { driversApi } from '../../features/drivers/api/drivers.api';
 import { mobileUnitsApi } from '../../features/mobile-units/api/mobile-units.api';
 import { vehiclesApi } from '../../features/vehicles/api/vehicles.api';
 import { useDebounce } from '../../hooks/useDebounce';
+import { formatDriverCi } from '../../lib/formatters';
 
 /**
  * Buscador global translúcido del Topbar (Ctrl+K / Cmd+K).
@@ -32,7 +33,7 @@ export function GlobalSearchBar() {
   const { data, isFetching } = useQuery({
     queryKey: ['global-search', branchParam ?? 'all', debouncedQuery],
     queryFn: async () => {
-      const [mobileUnits, drivers, vehicles] = await Promise.all([
+      const [mobileUnitsRes, driversRes, vehiclesRes] = await Promise.all([
         mobileUnitsApi.listMobileUnits({
           branchId: branchParam,
           search: debouncedQuery,
@@ -49,7 +50,11 @@ export function GlobalSearchBar() {
           limit: 5,
         }),
       ]);
-      return { mobileUnits, drivers, vehicles };
+      return {
+        mobileUnits: mobileUnitsRes.data,
+        drivers: driversRes.data,
+        vehicles: vehiclesRes.data,
+      };
     },
     enabled: shouldSearch,
     staleTime: 20_000,
@@ -171,10 +176,10 @@ export function GlobalSearchBar() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-[var(--text-primary)]">
-                          {unit.driver.fullName}
+                          {unit.firstName} {unit.lastName}
                         </span>
                         <span className="tabular-nums block truncate text-[11px] text-[var(--text-secondary)]">
-                          {unit.vehicle.plate} · {unit.group.name}
+                          {unit.plate} · {unit.groupName}
                         </span>
                       </span>
                       <Radio className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
@@ -188,26 +193,34 @@ export function GlobalSearchBar() {
                   <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                     Conductores
                   </p>
-                  {data.drivers.map(({ user: dUser, profile }) => (
-                    <button
-                      key={dUser.id}
-                      type="button"
-                      onClick={() => handleSelect(`/drivers/${dUser.id}`)}
-                      className="flex w-full items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--glass-pill-hover)] cursor-pointer"
-                    >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--status-neutral-bg)] text-[var(--text-primary)]">
-                        <User className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-[var(--text-primary)]">
-                          {dUser.fullName}
+                  {data.drivers.map((driver) => {
+                    const fullName = `${driver.firstName} ${driver.lastName}`.trim();
+                    const ciLabel = formatDriverCi(
+                      driver.ciNumber,
+                      driver.ciComplement,
+                      driver.ciIssuedDept,
+                    );
+                    return (
+                      <button
+                        key={driver.id}
+                        type="button"
+                        onClick={() => handleSelect(`/drivers/${driver.id}`)}
+                        className="flex w-full items-center gap-2.5 rounded-[11px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--glass-pill-hover)] cursor-pointer"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--status-neutral-bg)] text-[var(--text-primary)]">
+                          <User className="h-3.5 w-3.5" />
                         </span>
-                        <span className="tabular-nums block truncate text-[11px] text-[var(--text-secondary)]">
-                          CI {profile.ciFormatted} · {dUser.phone}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-[var(--text-primary)]">
+                            {fullName}
+                          </span>
+                          <span className="tabular-nums block truncate text-[11px] text-[var(--text-secondary)]">
+                            CI {ciLabel}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 

@@ -4,6 +4,7 @@ import type {
   CreateVehicleModelPayload,
   CreateVehiclePayload,
   ListVehiclesParams,
+  PaginatedVehiclesResponse,
   UpdateVehiclePayload,
   UploadVehiclePhotoResponse,
   VehicleBrandView,
@@ -36,7 +37,9 @@ export const vehiclesApi = {
     });
   },
 
-  listVehicles(params: ListVehiclesParams = {}): Promise<VehicleView[]> {
+  listVehicles(
+    params: ListVehiclesParams = {},
+  ): Promise<PaginatedVehiclesResponse> {
     const query = new URLSearchParams();
     if (params.branchId) query.set('branchId', params.branchId);
     if (params.onlyAvailable) {
@@ -49,10 +52,13 @@ export const vehiclesApi = {
     if (params.search && params.search.trim()) {
       query.set('search', params.search.trim());
     }
+    if (params.cursor) query.set('cursor', params.cursor);
     if (params.limit) query.set('limit', String(params.limit));
 
     const qs = query.toString();
-    return apiRequest<VehicleView[]>(`/vehicles${qs ? `?${qs}` : ''}`);
+    return apiRequest<PaginatedVehiclesResponse>(
+      `/vehicles${qs ? `?${qs}` : ''}`,
+    );
   },
 
   getVehicle(id: string): Promise<VehicleView> {
@@ -63,8 +69,11 @@ export const vehiclesApi = {
     return apiRequest<VehicleView>('/vehicles', {
       method: 'POST',
       body: cleanPayload({
-        ...payload,
+        branchId: payload.branchId,
+        modelId: payload.modelId,
         plate: payload.plate.trim().toUpperCase(),
+        year: payload.year,
+        color: payload.color,
       } as unknown as Record<string, unknown>),
     });
   },
@@ -76,8 +85,11 @@ export const vehiclesApi = {
     return apiRequest<VehicleView>(`/vehicles/${id}`, {
       method: 'PATCH',
       body: cleanPayload({
-        ...payload,
+        modelId: payload.modelId,
         plate: payload.plate ? payload.plate.trim().toUpperCase() : undefined,
+        year: payload.year,
+        color: payload.color,
+        status: payload.status,
       } as unknown as Record<string, unknown>),
     });
   },

@@ -21,10 +21,12 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CursorPaginationBar,
   Select,
 } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
+import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { cn } from '../../../lib/cn';
 import { formatVehicleStatus } from '../../../lib/formatters';
@@ -41,7 +43,7 @@ const STATUS_TABS: Array<{ value: VehicleStatus | 'ALL'; label: string }> = [
 
 export function VehiclesListPage() {
   const { user } = useAuth();
-  const { branches, selectedBranch, selectedBranchId } = useBranch();
+  const { selectedBranch, selectedBranchId } = useBranch();
   const isGlobalAdmin = user?.role === 'ADMIN';
 
   const [statusFilter, setStatusFilter] = useState<VehicleStatus | 'ALL'>('ALL');
@@ -53,6 +55,17 @@ export function VehiclesListPage() {
   const [catalogOpen, setCatalogOpen] = useState(false);
 
   const effectiveBranchParam = isGlobalAdmin ? selectedBranchId : undefined;
+  const filterKey = JSON.stringify({
+    branchId: effectiveBranchParam ?? 'all',
+    onlyAvailable,
+    status: onlyAvailable ? 'IGNORED' : statusFilter,
+    brandId: brandFilter || 'all',
+    modelId: modelFilter || 'all',
+    search: debouncedSearch,
+  });
+
+  const { cursor, limit, pageNumber, goToNext, goToPrev, changeLimit } =
+    useCursorPagination(filterKey, 25);
 
   const { data: brands = [] } = useQuery({
     queryKey: ['vehicle-brands'],
@@ -67,11 +80,7 @@ export function VehiclesListPage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const {
-    data: vehicles = [],
-    isLoading,
-    isFetching,
-  } = useQuery({
+  const { data: response, isLoading, isFetching } = useQuery({
     queryKey: [
       'vehicles',
       {
@@ -81,6 +90,8 @@ export function VehiclesListPage() {
         brandId: brandFilter || 'all',
         modelId: modelFilter || 'all',
         search: debouncedSearch,
+        cursor: cursor ?? 'first',
+        limit,
       },
     ],
     queryFn: () =>
@@ -91,9 +102,14 @@ export function VehiclesListPage() {
         brandId: brandFilter || null,
         modelId: modelFilter || null,
         search: debouncedSearch,
+        cursor,
+        limit,
       }),
     staleTime: 60_000,
   });
+
+  const vehicles = response?.data ?? [];
+  const pagination = response?.pagination;
 
   const availableCount = vehicles.filter(
     (v) => v.status === 'ACTIVE' && !v.isAssigned,
@@ -102,10 +118,6 @@ export function VehiclesListPage() {
   const maintenanceCount = vehicles.filter(
     (v) => v.status === 'MAINTENANCE',
   ).length;
-
-  const branchNameById = new Map(
-    branches.map((b) => [b.id, `${b.departmentCode} · ${b.name}`]),
-  );
 
   const scopeLabel = selectedBranch
     ? `${selectedBranch.name} (${selectedBranch.departmentCode})`
@@ -146,16 +158,21 @@ export function VehiclesListPage() {
         </div>
       </section>
 
-      {/* KPIs reales */}
+      {/* KPIs reales de la vista */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
             <p className="text-[13px] font-medium text-[var(--text-secondary)]">
               Vehículos listados
             </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {vehicles.length}
-            </p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+                {vehicles.length}
+              </span>
+              <span className="text-xs text-[var(--text-tertiary)]">
+                en página {pageNumber}
+              </span>
+            </div>
           </CardContent>
         </Card>
 
@@ -210,7 +227,7 @@ export function VehiclesListPage() {
             <div>
               <CardTitle>Flota de vehículos</CardTitle>
               <CardDescription>
-                Filtra por disponibilidad, estado, marca/modelo o busca por placa y color.
+                Filtra por disponibilidad, estado, marca/modelo o busca por placa.
               </CardDescription>
             </div>
             {isFetching && !isLoading && (
@@ -223,7 +240,6 @@ export function VehiclesListPage() {
 
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Tabs de estado */}
               <div
                 className={cn(
                   'flex flex-wrap items-center gap-1.5 transition-opacity',
@@ -247,7 +263,6 @@ export function VehiclesListPage() {
                 ))}
               </div>
 
-              {/* Toggle disponibles */}
               <button
                 type="button"
                 onClick={() => setOnlyAvailable((prev) => !prev)}
@@ -264,7 +279,6 @@ export function VehiclesListPage() {
               </button>
             </div>
 
-            {/* Cascada Marca -> Modelo + Buscador */}
             <div className="grid gap-3 md:grid-cols-3">
               <Select
                 aria-label="Filtrar por marca"
@@ -299,8 +313,8 @@ export function VehiclesListPage() {
                   type="search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Placa, marca, modelo o color..."
-                  aria-label="Buscar vehículos"
+                  placeholder="Buscar por placa (ej. 2458)..."
+                  aria-label="Buscar vehículos por placa"
                   className="glass-pill h-[44px] w-full rounded-[12px] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
               </div>
@@ -334,130 +348,139 @@ export function VehiclesListPage() {
               </Link>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    <th className="py-3 pr-4">Vehículo / Placa</th>
-                    <th className="px-4 py-3">Marca y Modelo</th>
-                    <th className="px-4 py-3">Año / Color</th>
-                    <th className="px-4 py-3">Fotos</th>
-                    <th className="px-4 py-3">Estado</th>
-                    <th className="px-4 py-3">Asignación</th>
-                    <th className="py-3 pl-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
-                  {vehicles.map((vehicle) => {
-                    const statusVariant =
-                      vehicle.status === 'ACTIVE'
-                        ? 'success'
-                        : vehicle.status === 'MAINTENANCE'
-                          ? 'warning'
-                          : 'neutral';
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                      <th className="py-3 pr-4">Vehículo / Placa</th>
+                      <th className="px-4 py-3">Marca y Modelo</th>
+                      <th className="px-4 py-3">Año / Color</th>
+                      <th className="px-4 py-3">Portada</th>
+                      <th className="px-4 py-3">Estado</th>
+                      <th className="px-4 py-3">Asignación</th>
+                      <th className="py-3 pl-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
+                    {vehicles.map((vehicle) => {
+                      const statusVariant =
+                        vehicle.status === 'ACTIVE'
+                          ? 'success'
+                          : vehicle.status === 'MAINTENANCE'
+                            ? 'warning'
+                            : 'neutral';
 
-                    return (
-                      <tr
-                        key={vehicle.id}
-                        className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
-                      >
-                        <td className="py-3.5 pr-4">
-                          <Link
-                            to={`/vehicles/${vehicle.id}`}
-                            className="flex items-center gap-3"
-                          >
-                            <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]">
-                              {vehicle.photoUrl ? (
-                                <img
-                                  src={vehicle.photoUrl}
-                                  alt={`Placa ${vehicle.plate}`}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <CarFront className="h-5 w-5" />
-                              )}
-                            </div>
-                            <div>
+                      return (
+                        <tr
+                          key={vehicle.id}
+                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
+                        >
+                          <td className="py-3.5 pr-4">
+                            <Link
+                              to={`/vehicles/${vehicle.id}`}
+                              className="flex items-center gap-3"
+                            >
+                              <div className="flex h-11 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]">
+                                {vehicle.photoUrl ? (
+                                  <img
+                                    src={vehicle.photoUrl}
+                                    alt={`Placa ${vehicle.plate}`}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <CarFront className="h-5 w-5" />
+                                )}
+                              </div>
                               <p className="tabular-nums font-bold tracking-wide text-[var(--text-primary)] group-hover:text-[var(--brand-yellow)] transition-colors">
                                 {vehicle.plate}
                               </p>
-                              {isGlobalAdmin && !selectedBranchId && (
-                                <p className="text-[11px] text-[var(--text-tertiary)]">
-                                  {branchNameById.get(vehicle.branchId) ?? ''}
-                                </p>
-                              )}
+                            </Link>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <p className="font-semibold text-[var(--text-primary)]">
+                              {vehicle.brandName}
+                            </p>
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {vehicle.modelName}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <p className="tabular-nums font-semibold text-[var(--text-primary)]">
+                              {vehicle.year}
+                            </p>
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {vehicle.color}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge
+                              variant={vehicle.photoUrl ? 'success' : 'neutral'}
+                              showDot={false}
+                            >
+                              <Camera className="h-3 w-3" />
+                              {vehicle.photoUrl ? 'Con portada' : 'Sin foto'}
+                            </Badge>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge variant={statusVariant}>
+                              {formatVehicleStatus(vehicle.status)}
+                            </Badge>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge
+                              variant={vehicle.isAssigned ? 'brand' : 'success'}
+                              showDot={!vehicle.isAssigned}
+                            >
+                              {vehicle.isAssigned ? 'Asignado' : 'Disponible'}
+                            </Badge>
+                          </td>
+
+                          <td className="py-3.5 pl-4 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link to={`/vehicles/${vehicle.id}`}>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                >
+                                  Fotos
+                                </Button>
+                              </Link>
+                              <Link to={`/vehicles/${vehicle.id}/edit`}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                                >
+                                  Editar
+                                </Button>
+                              </Link>
                             </div>
-                          </Link>
-                        </td>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold text-[var(--text-primary)]">
-                            {vehicle.brandName}
-                          </p>
-                          <p className="text-xs text-[var(--text-secondary)]">
-                            {vehicle.modelName}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <p className="tabular-nums font-semibold text-[var(--text-primary)]">
-                            {vehicle.year}
-                          </p>
-                          <p className="text-xs text-[var(--text-secondary)]">
-                            {vehicle.color}
-                          </p>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <span className="tabular-nums inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                            <Camera className="h-3.5 w-3.5 text-[var(--brand-yellow)]" />
-                            {vehicle.photos.length}/6
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <Badge variant={statusVariant}>
-                            {formatVehicleStatus(vehicle.status)}
-                          </Badge>
-                        </td>
-
-                        <td className="px-4 py-3.5">
-                          <Badge
-                            variant={vehicle.isAssigned ? 'brand' : 'success'}
-                            showDot={!vehicle.isAssigned}
-                          >
-                            {vehicle.isAssigned ? 'Asignado' : 'Disponible'}
-                          </Badge>
-                        </td>
-
-                        <td className="py-3.5 pl-4 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <Link to={`/vehicles/${vehicle.id}`}>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                leftIcon={<Eye className="h-3.5 w-3.5" />}
-                              >
-                                Fotos
-                              </Button>
-                            </Link>
-                            <Link to={`/vehicles/${vehicle.id}/edit`}>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                              >
-                                Editar
-                              </Button>
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+              <CursorPaginationBar
+                itemCount={vehicles.length}
+                pageNumber={pageNumber}
+                limit={limit}
+                hasMore={Boolean(pagination?.hasMore)}
+                isFetching={isFetching}
+                onPrev={goToPrev}
+                onNext={() => goToNext(pagination?.nextCursor)}
+                onLimitChange={changeLimit}
+              />
+            </>
           )}
         </CardContent>
       </Card>

@@ -4,6 +4,7 @@ import { UserRole, UserStatus } from '../../../domain/enums/user-role.enum';
 import {
   CreateUserRecordInput,
   UpdateOwnUserInput,
+  UpdateUserByAdminInput,
   UserRepositoryPort,
 } from '../../../domain/ports/user-repository.port';
 import { DatabaseService } from '../database.service';
@@ -98,6 +99,13 @@ export class PgUserRepository extends UserRepositoryPort {
     userId: string,
     input: UpdateOwnUserInput,
   ): Promise<User> {
+    return this.updateByAdmin(userId, input);
+  }
+
+  async updateByAdmin(
+    userId: string,
+    input: UpdateUserByAdminInput,
+  ): Promise<User> {
     const sets: string[] = [];
     const params: unknown[] = [];
 
@@ -109,9 +117,17 @@ export class PgUserRepository extends UserRepositoryPort {
       params.push(input.lastName);
       sets.push(`last_name = $${params.length}`);
     }
+    if (input.email !== undefined) {
+      params.push(input.email);
+      sets.push(`email = $${params.length}`);
+    }
     if (input.phone !== undefined) {
       params.push(input.phone);
       sets.push(`phone = $${params.length}`);
+    }
+    if (input.branchId !== undefined) {
+      params.push(input.branchId);
+      sets.push(`branch_id = $${params.length}`);
     }
     if (input.avatarUrl !== undefined) {
       params.push(input.avatarUrl);

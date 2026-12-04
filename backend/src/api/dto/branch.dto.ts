@@ -1,17 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import {
-  BOLIVIA_DEPARTMENT_CODES,
+  BoliviaDepartment,
   ExpedidoCode,
   TariffStrategy,
 } from '../../domain/enums/user-role.enum';
 
 export class CreateBranchDto {
   @ApiProperty({
-    enum: BOLIVIA_DEPARTMENT_CODES,
-    example: 'SC',
+    enum: BoliviaDepartment,
+    example: BoliviaDepartment.SC,
   })
-  @IsIn(BOLIVIA_DEPARTMENT_CODES)
+  @IsEnum(BoliviaDepartment)
   departmentCode!: ExpedidoCode;
 
   @ApiProperty({ example: 'Sucursal Santa Cruz' })

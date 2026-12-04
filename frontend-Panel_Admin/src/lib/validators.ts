@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const BOLIVIA_PHONE_REGEX = /^(?:\+591)?\d{8}$/;
+const BOLIVIA_PHONE_REGEX = /^(?:\+591)?[567]\d{7}$/;
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   'image/jpeg',
@@ -524,7 +524,9 @@ const mobileUnitBaseFields = {
   groupId: z.string().min(1, 'Selecciona un grupo.'),
   mobileTypeId: z.string().min(1, 'Selecciona un tipo de móvil.'),
   driverIsOwner: z.boolean(),
+  ownerKind: z.enum(['PARTNER', 'DRIVER']).optional(),
   ownerPartnerId: z.string().nullable().optional(),
+  ownerDriverId: z.string().nullable().optional(),
   entryDate: z
     .string()
     .trim()
@@ -537,20 +539,40 @@ const mobileUnitBaseFields = {
   }),
 };
 
+function validateMobileUnitOwner(
+  data: {
+    driverIsOwner: boolean;
+    ownerKind?: 'PARTNER' | 'DRIVER';
+    ownerPartnerId?: string | null;
+    ownerDriverId?: string | null;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (data.driverIsOwner) return;
+  const kind = data.ownerKind ?? (data.ownerDriverId ? 'DRIVER' : 'PARTNER');
+  if (kind === 'DRIVER') {
+    if (!data.ownerDriverId || !data.ownerDriverId.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ownerDriverId'],
+        message: 'Selecciona el conductor propietario registrado.',
+      });
+    }
+  } else if (!data.ownerPartnerId || !data.ownerPartnerId.trim()) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ownerPartnerId'],
+      message: 'Selecciona un socio propietario o cambia el modo de titularidad.',
+    });
+  }
+}
+
 export const createMobileUnitSchema = z
   .object({
     branchId: z.string().optional(),
     ...mobileUnitBaseFields,
   })
-  .superRefine((data, ctx) => {
-    if (!data.driverIsOwner && (!data.ownerPartnerId || !data.ownerPartnerId.trim())) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ownerPartnerId'],
-        message: 'Selecciona un socio propietario o activa "El conductor es el propietario".',
-      });
-    }
-  });
+  .superRefine(validateMobileUnitOwner);
 
 export type CreateMobileUnitFormValues = z.infer<typeof createMobileUnitSchema>;
 
@@ -559,15 +581,7 @@ export const updateMobileUnitSchema = z
     ...mobileUnitBaseFields,
     isActive: z.boolean(),
   })
-  .superRefine((data, ctx) => {
-    if (!data.driverIsOwner && (!data.ownerPartnerId || !data.ownerPartnerId.trim())) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ownerPartnerId'],
-        message: 'Selecciona un socio propietario o activa "El conductor es el propietario".',
-      });
-    }
-  });
+  .superRefine(validateMobileUnitOwner);
 
 export type UpdateMobileUnitFormValues = z.infer<typeof updateMobileUnitSchema>;
 

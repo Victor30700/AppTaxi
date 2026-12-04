@@ -15,10 +15,12 @@ Base URL: `/api/v1/auth`
 ```json
 {
   "identifier": "xxx@xxxx.com",
+  "phoneCountryCode": "+591",
   "password": "xxxxxxx"
 }
 ```
-- `identifier` (`string`, requerido): correo electrónico o celular (8 dígitos bolivianos o formato E.164 `+591...`).
+- `identifier` (`string`, requerido): correo electrónico o celular (8 dígitos bolivianos comenzando en `5`, `6` o `7`, o formato E.164 `+591...`).
+- `phoneCountryCode` (`string`, opcional, default `"+591"`): prefijo telefónico cuando `identifier` es un número nacional.
 - `password` (`string`, requerido, mínimo 6 caracteres).
 
 ### Respuesta (`200 OK`)
@@ -39,6 +41,8 @@ Base URL: `/api/v1/auth`
     "fullName": "Administrador General",
     "email": "admin@taxiapp.bo",
     "phone": "+59170000000",
+    "phoneCountryCode": "+591",
+    "phoneNumber": "70000000",
     "avatarUrl": "string | null",
     "status": "ACTIVE",
     "lastLoginAt": "2026-11-30T16:00:00.000Z",
@@ -79,21 +83,25 @@ Base URL: `/api/v1/auth`
 {
   "firstName": "Ana",
   "lastName": "Pérez Mamani",
+  "phoneCountryCode": "+591",
   "phone": "70012345",
   "email": "ana.perez@correo.com",
   "password": "MiPassword123*",
   "defaultPaymentMethod": "CASH",
   "emergencyContactName": "Luis Pérez",
+  "emergencyContactPhoneCountryCode": "+591",
   "emergencyContactPhone": "71500002"
 }
 ```
 - `firstName` (`string`, requerido)
 - `lastName` (`string`, requerido)
-- `phone` (`string`, requerido, único): 8 dígitos o E.164 (`+591...`).
-- `email` (`string`, opcional, único): formato de correo válido.
+- `phoneCountryCode` (`string`, opcional, default `"+591"`)
+- `phone` (`string`, requerido, único): para Bolivia (`+591`), 8 dígitos iniciando en `5`, `6` o `7`
+- `email` (`string`, opcional, único): formato de correo válido
 - `password` (`string`, requerido, mínimo 6 caracteres)
-- `defaultPaymentMethod` (`"CASH" | "QR"`, opcional, default `"CASH"`)
+- `defaultPaymentMethod` (`"CASH" | "QR"`, opcional, default `"CASH"`, preferencia por defecto del pasajero)
 - `emergencyContactName` (`string`, opcional)
+- `emergencyContactPhoneCountryCode` (`string`, opcional, default `"+591"`)
 - `emergencyContactPhone` (`string`, opcional)
 
 ### Respuesta (`201 Created`)
@@ -114,6 +122,8 @@ Base URL: `/api/v1/auth`
     "fullName": "Ana Pérez Mamani",
     "email": "ana.perez@correo.com",
     "phone": "+59170012345",
+    "phoneCountryCode": "+591",
+    "phoneNumber": "70012345",
     "avatarUrl": null,
     "status": "ACTIVE",
     "lastLoginAt": null,
@@ -193,6 +203,8 @@ No requiere.
     "fullName": "string",
     "email": "string | null",
     "phone": "+59170000000",
+    "phoneCountryCode": "+591",
+    "phoneNumber": "70000000",
     "avatarUrl": "string | null",
     "status": "ACTIVE",
     "lastLoginAt": "2026-11-30T16:00:00.000Z",

@@ -8,10 +8,18 @@ import { formatRoleLabel, formatStatusLabel } from '../../../lib/formatters';
 import type { UserStatus, UserSummary } from '../../../types/auth.types';
 import { branchesApi } from '../api/branches.api';
 
+export type StatusTargetUser = Pick<
+  UserSummary,
+  'id' | 'fullName' | 'role' | 'status'
+> & {
+  email?: string | null;
+  phone?: string | null;
+};
+
 interface UserStatusDialogProps {
   open: boolean;
   onClose: () => void;
-  targetUser: UserSummary | null;
+  targetUser: StatusTargetUser | null;
   onUpdated?: (updatedUser: UserSummary) => void;
 }
 
@@ -101,7 +109,10 @@ export function UserStatusDialog({
             </Badge>
           </div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            {formatRoleLabel(targetUser.role)} · {targetUser.email ?? targetUser.phone}
+            {formatRoleLabel(targetUser.role)}
+            {targetUser.email || targetUser.phone
+              ? ` · ${targetUser.email ?? targetUser.phone}`
+              : ''}
           </p>
         </div>
 

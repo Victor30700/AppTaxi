@@ -1,5 +1,6 @@
-import type { UserSummary } from './auth.types';
+import type { UserStatus, UserSummary } from './auth.types';
 import type { DepartmentCode } from './branch.types';
+import type { CursorPaginatedResponse } from './pagination.types';
 
 export type DriverAffiliateType = 'SOCIO_TITULAR' | 'INQUILINO' | 'ASALARIADO';
 
@@ -8,8 +9,6 @@ export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type DriverCiSide = 'ci-front' | 'ci-back';
 
 export interface DriverProfileView {
-  userId: string;
-  branchId: string;
   birthDate: string;
   ciNumber: string;
   ciComplement: string | null;
@@ -32,11 +31,27 @@ export interface DriverView {
   profile: DriverProfileView;
 }
 
+export interface DriverListItemView {
+  id: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  ciNumber: string;
+  ciComplement: string | null;
+  ciIssuedDept: DepartmentCode;
+  verificationStatus: VerificationStatus;
+  status: UserStatus;
+}
+
+export type PaginatedDriversResponse =
+  CursorPaginatedResponse<DriverListItemView>;
+
 export interface ListDriversParams {
   branchId?: string | null;
   verificationStatus?: VerificationStatus | null;
   onlyAvailable?: boolean;
   search?: string;
+  cursor?: string | null;
   limit?: number;
 }
 
@@ -45,6 +60,7 @@ export interface CreateDriverPayload {
   firstName: string;
   lastName: string;
   email?: string;
+  phoneCountryCode?: string;
   phone: string;
   password: string;
   birthDate: string;
@@ -56,8 +72,11 @@ export interface CreateDriverPayload {
 }
 
 export interface UpdateDriverPayload {
+  branchId?: string;
   firstName?: string;
   lastName?: string;
+  email?: string;
+  phoneCountryCode?: string;
   phone?: string;
   birthDate?: string;
   ciNumber?: string;

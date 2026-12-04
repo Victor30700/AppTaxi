@@ -171,7 +171,6 @@ export function VehicleFormPage() {
     try {
       const created = await vehiclesApi.createVehicle({
         branchId: isGlobalAdmin ? values.branchId : undefined,
-        brandId: values.brandId,
         modelId: values.modelId,
         plate: values.plate,
         year: values.year,
@@ -196,7 +195,6 @@ export function VehicleFormPage() {
     setServerError(null);
     try {
       const updated = await vehiclesApi.updateVehicle(id, {
-        brandId: values.brandId,
         modelId: values.modelId,
         plate: values.plate,
         year: values.year,

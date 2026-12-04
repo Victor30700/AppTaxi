@@ -5,13 +5,16 @@ import type {
   DriverCiSide,
   DriverView,
   ListDriversParams,
+  PaginatedDriversResponse,
   UpdateDriverPayload,
   UploadDriverCiResponse,
   VerifyDriverPayload,
 } from '../../../types/driver.types';
 
 export const driversApi = {
-  listDrivers(params: ListDriversParams = {}): Promise<DriverView[]> {
+  listDrivers(
+    params: ListDriversParams = {},
+  ): Promise<PaginatedDriversResponse> {
     const query = new URLSearchParams();
     if (params.branchId) query.set('branchId', params.branchId);
     if (params.verificationStatus) {
@@ -21,10 +24,13 @@ export const driversApi = {
     if (params.search && params.search.trim()) {
       query.set('search', params.search.trim());
     }
+    if (params.cursor) query.set('cursor', params.cursor);
     if (params.limit) query.set('limit', String(params.limit));
 
     const qs = query.toString();
-    return apiRequest<DriverView[]>(`/drivers${qs ? `?${qs}` : ''}`);
+    return apiRequest<PaginatedDriversResponse>(
+      `/drivers${qs ? `?${qs}` : ''}`,
+    );
   },
 
   getDriver(id: string): Promise<DriverView> {

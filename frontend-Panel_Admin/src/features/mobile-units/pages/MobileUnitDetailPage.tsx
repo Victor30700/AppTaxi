@@ -251,10 +251,20 @@ export function MobileUnitDetailPage() {
               <CardDescription>Titularidad y tipo de afiliación</CardDescription>
             </div>
             <Badge
-              variant={unit.owner.driverIsOwner ? 'success' : 'warning'}
+              variant={
+                unit.owner.driverIsOwner
+                  ? 'success'
+                  : unit.owner.ownerType === 'DRIVER'
+                    ? 'brand'
+                    : 'warning'
+              }
               showDot={false}
             >
-              {unit.owner.driverIsOwner ? 'Mismo conductor' : 'Socio propietario'}
+              {unit.owner.driverIsOwner
+                ? 'Mismo conductor'
+                : unit.owner.ownerType === 'DRIVER'
+                  ? 'Otro conductor propietario'
+                  : 'Socio propietario'}
             </Badge>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 pt-4 text-sm">

@@ -1,15 +1,17 @@
 import {
   ConflictDomainException,
   EntityNotFoundException,
+  ValidationDomainException,
 } from '../../../domain/exceptions/domain.exception';
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
-import { normalizePhoneNumber } from '../../../domain/value-objects/bolivian-ci.vo';
+import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import { toUserSummaryView, UserSummaryView } from '../auth/auth-views';
 
 export interface UpdateOwnProfileCommand {
   firstName?: string;
   lastName?: string;
+  phoneCountryCode?: string;
   phone?: string;
 }
 
@@ -31,8 +33,17 @@ export class UpdateOwnProfileUseCase {
     let normalizedPhone: string | undefined;
     let shouldSyncAuthPhone = false;
 
+    if (command.phoneCountryCode !== undefined && command.phone === undefined) {
+      throw new ValidationDomainException(
+        'Debes enviar el campo phone junto con phoneCountryCode.',
+      );
+    }
+
     if (command.phone !== undefined) {
-      normalizedPhone = normalizePhoneNumber(command.phone);
+      normalizedPhone = PhoneNumber.parse(
+        command.phone,
+        command.phoneCountryCode,
+      ).e164;
       const existing = await this.userRepo.findByPhone(normalizedPhone);
       if (existing && existing.id !== userId) {
         throw new ConflictDomainException(

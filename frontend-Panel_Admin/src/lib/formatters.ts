@@ -61,6 +61,15 @@ export function formatDateBo(isoDate?: string | null): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+export function formatDriverCi(
+  ciNumber: string,
+  ciComplement?: string | null,
+  ciIssuedDept?: string | null,
+): string {
+  const base = ciComplement ? `${ciNumber}-${ciComplement}` : ciNumber;
+  return ciIssuedDept ? `${base} ${ciIssuedDept}` : base;
+}
+
 export function formatDriverAffiliateType(type: DriverAffiliateType): string {
   switch (type) {
     case 'SOCIO_TITULAR':

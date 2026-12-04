@@ -35,6 +35,9 @@ import { useDebounce } from '../../../hooks/useDebounce';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
 import {
+  formatDriverCi,
+} from '../../../lib/formatters';
+import {
   createMobileUnitSchema,
   updateMobileUnitSchema,
   type CreateMobileUnitFormValues,
@@ -105,9 +108,11 @@ export function MobileUnitFormPage() {
   const [driverSearch, setDriverSearch] = useState('');
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [partnerSearch, setPartnerSearch] = useState('');
+  const [ownerDriverSearch, setOwnerDriverSearch] = useState('');
   const debouncedDriverSearch = useDebounce(driverSearch, 300);
   const debouncedVehicleSearch = useDebounce(vehicleSearch, 300);
   const debouncedPartnerSearch = useDebounce(partnerSearch, 300);
+  const debouncedOwnerDriverSearch = useDebounce(ownerDriverSearch, 300);
 
   const [selectedDriverObj, setSelectedDriverObj] =
     useState<MobileUnitDriverSummary | null>(null);
@@ -115,6 +120,8 @@ export function MobileUnitFormPage() {
     useState<MobileUnitVehicleSummary | null>(null);
   const [selectedPartnerObj, setSelectedPartnerObj] =
     useState<PartnerOptionItem['partner'] | null>(null);
+  const [selectedOwnerDriverObj, setSelectedOwnerDriverObj] =
+    useState<MobileUnitDriverSummary | null>(null);
 
   const activeBranches = branches.filter((b) => b.isActive);
   const defaultBranchId =
@@ -139,7 +146,9 @@ export function MobileUnitFormPage() {
       groupId: '',
       mobileTypeId: '',
       driverIsOwner: true,
+      ownerKind: 'PARTNER',
       ownerPartnerId: null,
+      ownerDriverId: null,
       entryDate: getTodayIsoDate(),
       affiliateType: 'SOCIO',
     },
@@ -154,7 +163,9 @@ export function MobileUnitFormPage() {
       groupId: '',
       mobileTypeId: '',
       driverIsOwner: true,
+      ownerKind: 'PARTNER',
       ownerPartnerId: null,
+      ownerDriverId: null,
       entryDate: getTodayIsoDate(),
       affiliateType: 'SOCIO',
       isActive: true,
@@ -169,6 +180,8 @@ export function MobileUnitFormPage() {
 
   useEffect(() => {
     if (isEdit && existingUnit) {
+      const ownerKind =
+        existingUnit.owner.ownerType === 'DRIVER' ? 'DRIVER' : 'PARTNER';
       editForm.reset({
         mobileNumber: existingUnit.mobileNumber,
         driverId: existingUnit.driver.id,
@@ -176,16 +189,26 @@ export function MobileUnitFormPage() {
         groupId: existingUnit.group.id,
         mobileTypeId: existingUnit.mobileType.id,
         driverIsOwner: existingUnit.owner.driverIsOwner,
-        ownerPartnerId: existingUnit.owner.driverIsOwner
-          ? null
-          : existingUnit.owner.partnerId,
+        ownerKind,
+        ownerPartnerId:
+          !existingUnit.owner.driverIsOwner && ownerKind === 'PARTNER'
+            ? existingUnit.owner.partnerId
+            : null,
+        ownerDriverId:
+          !existingUnit.owner.driverIsOwner && ownerKind === 'DRIVER'
+            ? existingUnit.owner.ownerDriverId
+            : null,
         entryDate: existingUnit.owner.entryDate.slice(0, 10),
         affiliateType: existingUnit.owner.affiliateType,
         isActive: existingUnit.isActive,
       });
       setSelectedDriverObj(existingUnit.driver);
       setSelectedVehicleObj(existingUnit.vehicle);
-      if (!existingUnit.owner.driverIsOwner && existingUnit.owner.partnerId) {
+      if (
+        !existingUnit.owner.driverIsOwner &&
+        ownerKind === 'PARTNER' &&
+        existingUnit.owner.partnerId
+      ) {
         setSelectedPartnerObj({
           id: existingUnit.owner.partnerId,
           fullName: existingUnit.owner.fullName,
@@ -194,6 +217,23 @@ export function MobileUnitFormPage() {
         });
       } else {
         setSelectedPartnerObj(null);
+      }
+
+      if (
+        !existingUnit.owner.driverIsOwner &&
+        ownerKind === 'DRIVER' &&
+        existingUnit.owner.ownerDriverId
+      ) {
+        setSelectedOwnerDriverObj({
+          id: existingUnit.owner.ownerDriverId,
+          firstName: existingUnit.owner.firstName,
+          lastName: existingUnit.owner.lastName,
+          fullName: existingUnit.owner.fullName,
+          phone: existingUnit.owner.phone,
+          ciFormatted: 'Conductor registrado',
+        });
+      } else {
+        setSelectedOwnerDriverObj(null);
       }
     }
   }, [isEdit, existingUnit, editForm]);
@@ -216,9 +256,15 @@ export function MobileUnitFormPage() {
   const currentDriverIsOwner = isEdit
     ? editForm.watch('driverIsOwner')
     : createForm.watch('driverIsOwner');
+  const currentOwnerKind =
+    (isEdit ? editForm.watch('ownerKind') : createForm.watch('ownerKind')) ??
+    'PARTNER';
   const currentOwnerPartnerId = isEdit
     ? editForm.watch('ownerPartnerId')
     : createForm.watch('ownerPartnerId');
+  const currentOwnerDriverId = isEdit
+    ? editForm.watch('ownerDriverId')
+    : createForm.watch('ownerDriverId');
   const currentAffiliateType = isEdit
     ? editForm.watch('affiliateType')
     : createForm.watch('affiliateType');
@@ -263,7 +309,7 @@ export function MobileUnitFormPage() {
   });
 
   // Conductores disponibles (onlyAvailable=true, limit=20)
-  const { data: availableDrivers = [], isLoading: loadingDrivers } = useQuery({
+  const { data: availableDriversRes, isLoading: loadingDrivers } = useQuery({
     queryKey: [
       'drivers',
       'combobox',
@@ -279,9 +325,13 @@ export function MobileUnitFormPage() {
     enabled: Boolean(formBranchId || !isGlobalAdmin),
     staleTime: 30_000,
   });
+  const availableDrivers = useMemo(
+    () => availableDriversRes?.data ?? [],
+    [availableDriversRes],
+  );
 
   // Vehículos disponibles (onlyAvailable=true, limit=20)
-  const { data: availableVehicles = [], isLoading: loadingVehicles } = useQuery({
+  const { data: availableVehiclesRes, isLoading: loadingVehicles } = useQuery({
     queryKey: [
       'vehicles',
       'combobox',
@@ -297,9 +347,13 @@ export function MobileUnitFormPage() {
     enabled: Boolean(formBranchId || !isGlobalAdmin),
     staleTime: 30_000,
   });
+  const availableVehicles = useMemo(
+    () => availableVehiclesRes?.data ?? [],
+    [availableVehiclesRes],
+  );
 
   // Socios activos (limit=20)
-  const { data: activePartners = [], isLoading: loadingPartners } = useQuery({
+  const { data: activePartnersRes, isLoading: loadingPartners } = useQuery({
     queryKey: [
       'partners',
       'combobox',
@@ -312,24 +366,65 @@ export function MobileUnitFormPage() {
         search: debouncedPartnerSearch,
         limit: 20,
       }),
-    enabled: Boolean((formBranchId || !isGlobalAdmin) && !currentDriverIsOwner),
+    enabled: Boolean(
+      (formBranchId || !isGlobalAdmin) &&
+        !currentDriverIsOwner &&
+        currentOwnerKind === 'PARTNER',
+    ),
     staleTime: 30_000,
   });
+  const activePartners = useMemo(
+    () => activePartnersRes?.data ?? [],
+    [activePartnersRes],
+  );
+
+  // Conductores propietarios registrados en la sucursal (ownerDriverId)
+  const { data: ownerDriversRes, isLoading: loadingOwnerDrivers } = useQuery({
+    queryKey: [
+      'drivers',
+      'owner-combobox',
+      { branchId: formBranchId ?? 'auto', search: debouncedOwnerDriverSearch },
+    ],
+    queryFn: () =>
+      driversApi.listDrivers({
+        branchId: isGlobalAdmin ? formBranchId : undefined,
+        search: debouncedOwnerDriverSearch,
+        limit: 20,
+      }),
+    enabled: Boolean(
+      (formBranchId || !isGlobalAdmin) &&
+        !currentDriverIsOwner &&
+        currentOwnerKind === 'DRIVER',
+    ),
+    staleTime: 30_000,
+  });
+  const ownerDrivers = useMemo(
+    () => ownerDriversRes?.data ?? [],
+    [ownerDriversRes],
+  );
 
   const driverOptions = useMemo<DriverOptionItem[]>(() => {
-    const mapped: DriverOptionItem[] = availableDrivers.map(({ user: u, profile }) => ({
-      id: u.id,
-      label: u.fullName,
-      sublabel: `${profile.ciFormatted} · ${u.phone}`,
-      driver: {
-        id: u.id,
-        firstName: u.firstName,
-        lastName: u.lastName,
-        fullName: u.fullName,
-        phone: u.phone,
-        ciFormatted: profile.ciFormatted,
-      },
-    }));
+    const mapped: DriverOptionItem[] = availableDrivers.map((d) => {
+      const fullName = `${d.firstName} ${d.lastName}`.trim();
+      const ciFormatted = formatDriverCi(
+        d.ciNumber,
+        d.ciComplement,
+        d.ciIssuedDept,
+      );
+      return {
+        id: d.id,
+        label: fullName,
+        sublabel: `CI ${ciFormatted}`,
+        driver: {
+          id: d.id,
+          firstName: d.firstName,
+          lastName: d.lastName,
+          fullName,
+          phone: '',
+          ciFormatted,
+        },
+      };
+    });
     if (
       isEdit &&
       existingUnit &&
@@ -344,6 +439,42 @@ export function MobileUnitFormPage() {
     }
     return mapped;
   }, [availableDrivers, isEdit, existingUnit]);
+
+  const ownerDriverOptions = useMemo<DriverOptionItem[]>(() => {
+    const mapped: DriverOptionItem[] = ownerDrivers.map((d) => {
+      const fullName = `${d.firstName} ${d.lastName}`.trim();
+      const ciFormatted = formatDriverCi(
+        d.ciNumber,
+        d.ciComplement,
+        d.ciIssuedDept,
+      );
+      return {
+        id: d.id,
+        label: fullName,
+        sublabel: `CI ${ciFormatted}`,
+        driver: {
+          id: d.id,
+          firstName: d.firstName,
+          lastName: d.lastName,
+          fullName,
+          phone: '',
+          ciFormatted,
+        },
+      };
+    });
+    if (
+      selectedOwnerDriverObj &&
+      !mapped.some((item) => item.id === selectedOwnerDriverObj.id)
+    ) {
+      mapped.unshift({
+        id: selectedOwnerDriverObj.id,
+        label: selectedOwnerDriverObj.fullName,
+        sublabel: selectedOwnerDriverObj.ciFormatted,
+        driver: selectedOwnerDriverObj,
+      });
+    }
+    return mapped;
+  }, [ownerDrivers, selectedOwnerDriverObj]);
 
   const vehicleOptions = useMemo<VehicleOptionItem[]>(() => {
     const mapped: VehicleOptionItem[] = availableVehicles.map((v) => ({
@@ -407,9 +538,11 @@ export function MobileUnitFormPage() {
     createForm.setValue('driverId', '');
     createForm.setValue('vehicleId', '');
     createForm.setValue('ownerPartnerId', null);
+    createForm.setValue('ownerDriverId', null);
     setSelectedDriverObj(null);
     setSelectedVehicleObj(null);
     setSelectedPartnerObj(null);
+    setSelectedOwnerDriverObj(null);
   };
 
   const setFieldMobileNumber = (num: string) => {
@@ -425,15 +558,33 @@ export function MobileUnitFormPage() {
       editForm.setValue('driverIsOwner', nextValue, { shouldValidate: true });
       if (nextValue) {
         editForm.setValue('ownerPartnerId', null, { shouldValidate: true });
+        editForm.setValue('ownerDriverId', null, { shouldValidate: true });
         setSelectedPartnerObj(null);
+        setSelectedOwnerDriverObj(null);
       }
     } else {
       createForm.setValue('driverIsOwner', nextValue, { shouldValidate: true });
       if (nextValue) {
         createForm.setValue('ownerPartnerId', null, { shouldValidate: true });
+        createForm.setValue('ownerDriverId', null, { shouldValidate: true });
         setSelectedPartnerObj(null);
+        setSelectedOwnerDriverObj(null);
       }
     }
+  };
+
+  const setFieldOwnerKind = (kind: 'PARTNER' | 'DRIVER') => {
+    if (isEdit) {
+      editForm.setValue('ownerKind', kind);
+      editForm.setValue('ownerPartnerId', null, { shouldValidate: false });
+      editForm.setValue('ownerDriverId', null, { shouldValidate: false });
+    } else {
+      createForm.setValue('ownerKind', kind);
+      createForm.setValue('ownerPartnerId', null, { shouldValidate: false });
+      createForm.setValue('ownerDriverId', null, { shouldValidate: false });
+    }
+    setSelectedPartnerObj(null);
+    setSelectedOwnerDriverObj(null);
   };
 
   const invalidateFleetCaches = async (unitId?: string) => {
@@ -459,6 +610,7 @@ export function MobileUnitFormPage() {
     }
 
     try {
+      const ownerKind = values.ownerKind ?? 'PARTNER';
       const created = await mobileUnitsApi.createMobileUnit({
         branchId: isGlobalAdmin ? values.branchId : undefined,
         mobileNumber: values.mobileNumber,
@@ -467,9 +619,14 @@ export function MobileUnitFormPage() {
         groupId: values.groupId,
         mobileTypeId: values.mobileTypeId,
         driverIsOwner: values.driverIsOwner,
-        ownerPartnerId: values.driverIsOwner
-          ? null
-          : (values.ownerPartnerId ?? null),
+        ownerPartnerId:
+          values.driverIsOwner || ownerKind !== 'PARTNER'
+            ? null
+            : (values.ownerPartnerId ?? null),
+        ownerDriverId:
+          values.driverIsOwner || ownerKind !== 'DRIVER'
+            ? null
+            : (values.ownerDriverId ?? null),
         entryDate: values.entryDate,
         affiliateType: values.affiliateType,
       });
@@ -490,6 +647,7 @@ export function MobileUnitFormPage() {
     if (!id) return;
     setServerError(null);
     try {
+      const ownerKind = values.ownerKind ?? 'PARTNER';
       const updated = await mobileUnitsApi.updateMobileUnit(id, {
         mobileNumber: values.mobileNumber,
         driverId: values.driverId,
@@ -497,9 +655,14 @@ export function MobileUnitFormPage() {
         groupId: values.groupId,
         mobileTypeId: values.mobileTypeId,
         driverIsOwner: values.driverIsOwner,
-        ownerPartnerId: values.driverIsOwner
-          ? null
-          : (values.ownerPartnerId ?? null),
+        ownerPartnerId:
+          values.driverIsOwner || ownerKind !== 'PARTNER'
+            ? null
+            : (values.ownerPartnerId ?? null),
+        ownerDriverId:
+          values.driverIsOwner || ownerKind !== 'DRIVER'
+            ? null
+            : (values.ownerDriverId ?? null),
         entryDate: values.entryDate,
         affiliateType: values.affiliateType,
         isActive: values.isActive,
@@ -1018,69 +1181,159 @@ export function MobileUnitFormPage() {
                   </p>
                   {selectedDriverObj && (
                     <p className="tabular-nums mt-0.5 text-[var(--text-secondary)]">
-                      CI {selectedDriverObj.ciFormatted} · {selectedDriverObj.phone}
+                      CI {selectedDriverObj.ciFormatted}
+                      {selectedDriverObj.phone ? ` · ${selectedDriverObj.phone}` : ''}
                     </p>
                   )}
                 </div>
               </div>
             ) : (
-              <AsyncCombobox<PartnerOptionItem>
-                label="Socio / Inquilino propietario"
-                placeholder="Buscar socio activo por nombre o celular..."
-                searchPlaceholder="Nombre, apellido o celular..."
-                emptyMessage="No se encontraron socios activos en esta sucursal."
-                value={currentOwnerPartnerId ?? null}
-                selectedItem={
-                  selectedPartnerObj
-                    ? {
-                        id: selectedPartnerObj.id,
-                        label: selectedPartnerObj.fullName,
-                        sublabel: selectedPartnerObj.phone,
-                        partner: selectedPartnerObj,
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[12.5px] font-medium text-[var(--text-secondary)]">
+                    Tipo de propietario externo
+                  </span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        {
+                          value: 'PARTNER',
+                          label: 'Socio / Inquilino externo',
+                        },
+                        {
+                          value: 'DRIVER',
+                          label: 'Otro conductor registrado',
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setFieldOwnerKind(opt.value)}
+                        className={cn(
+                          'h-[42px] rounded-[12px] border px-3 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer',
+                          currentOwnerKind === opt.value
+                            ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/14 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--brand-yellow)]'
+                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {currentOwnerKind === 'PARTNER' ? (
+                  <AsyncCombobox<PartnerOptionItem>
+                    label="Socio / Inquilino propietario"
+                    placeholder="Buscar socio activo por nombre o celular..."
+                    searchPlaceholder="Nombre, apellido o celular..."
+                    emptyMessage="No se encontraron socios activos en esta sucursal."
+                    value={currentOwnerPartnerId ?? null}
+                    selectedItem={
+                      selectedPartnerObj
+                        ? {
+                            id: selectedPartnerObj.id,
+                            label: selectedPartnerObj.fullName,
+                            sublabel: selectedPartnerObj.phone,
+                            partner: selectedPartnerObj,
+                          }
+                        : null
+                    }
+                    items={partnerOptions}
+                    isLoading={loadingPartners}
+                    disabled={isGlobalAdmin && !formBranchId}
+                    searchValue={partnerSearch}
+                    onSearchChange={setPartnerSearch}
+                    onSelect={(item) => {
+                      const nextId = item?.id ?? null;
+                      if (isEdit) {
+                        editForm.setValue('ownerPartnerId', nextId, {
+                          shouldValidate: true,
+                        });
+                        editForm.setValue('ownerDriverId', null);
+                        if (item) {
+                          editForm.setValue(
+                            'affiliateType',
+                            item.partner.affiliateType,
+                          );
+                        }
+                      } else {
+                        createForm.setValue('ownerPartnerId', nextId, {
+                          shouldValidate: true,
+                        });
+                        createForm.setValue('ownerDriverId', null);
+                        if (item) {
+                          createForm.setValue(
+                            'affiliateType',
+                            item.partner.affiliateType,
+                          );
+                        }
                       }
-                    : null
-                }
-                items={partnerOptions}
-                isLoading={loadingPartners}
-                disabled={isGlobalAdmin && !formBranchId}
-                searchValue={partnerSearch}
-                onSearchChange={setPartnerSearch}
-                onSelect={(item) => {
-                  const nextId = item?.id ?? null;
-                  if (isEdit) {
-                    editForm.setValue('ownerPartnerId', nextId, {
-                      shouldValidate: true,
-                    });
-                    if (item) {
-                      editForm.setValue('affiliateType', item.partner.affiliateType);
+                      setSelectedPartnerObj(item?.partner ?? null);
+                    }}
+                    footerAction={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full justify-center text-[var(--brand-yellow)]"
+                        leftIcon={<UserPlus className="h-3.5 w-3.5" />}
+                        onClick={() => setPartnerModalOpen(true)}
+                      >
+                        Registrar nuevo socio
+                      </Button>
                     }
-                  } else {
-                    createForm.setValue('ownerPartnerId', nextId, {
-                      shouldValidate: true,
-                    });
-                    if (item) {
-                      createForm.setValue('affiliateType', item.partner.affiliateType);
+                    error={
+                      isEdit
+                        ? editForm.formState.errors.ownerPartnerId?.message
+                        : createForm.formState.errors.ownerPartnerId?.message
                     }
-                  }
-                  setSelectedPartnerObj(item?.partner ?? null);
-                }}
-                footerAction={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-center text-[var(--brand-yellow)]"
-                    leftIcon={<UserPlus className="h-3.5 w-3.5" />}
-                    onClick={() => setPartnerModalOpen(true)}
-                  >
-                    Registrar nuevo socio
-                  </Button>
-                }
-                error={
-                  isEdit
-                    ? editForm.formState.errors.ownerPartnerId?.message
-                    : createForm.formState.errors.ownerPartnerId?.message
-                }
-              />
+                  />
+                ) : (
+                  <AsyncCombobox<DriverOptionItem>
+                    label="Conductor propietario (sin duplicar en Socios)"
+                    placeholder="Buscar conductor registrado en esta sucursal..."
+                    searchPlaceholder="Nombre, CI o celular..."
+                    emptyMessage="No se encontraron conductores en esta sucursal."
+                    value={currentOwnerDriverId ?? null}
+                    selectedItem={
+                      selectedOwnerDriverObj
+                        ? {
+                            id: selectedOwnerDriverObj.id,
+                            label: selectedOwnerDriverObj.fullName,
+                            sublabel: selectedOwnerDriverObj.ciFormatted,
+                            driver: selectedOwnerDriverObj,
+                          }
+                        : null
+                    }
+                    items={ownerDriverOptions}
+                    isLoading={loadingOwnerDrivers}
+                    disabled={isGlobalAdmin && !formBranchId}
+                    searchValue={ownerDriverSearch}
+                    onSearchChange={setOwnerDriverSearch}
+                    onSelect={(item) => {
+                      const nextId = item?.id ?? null;
+                      if (isEdit) {
+                        editForm.setValue('ownerDriverId', nextId, {
+                          shouldValidate: true,
+                        });
+                        editForm.setValue('ownerPartnerId', null);
+                      } else {
+                        createForm.setValue('ownerDriverId', nextId, {
+                          shouldValidate: true,
+                        });
+                        createForm.setValue('ownerPartnerId', null);
+                      }
+                      setSelectedOwnerDriverObj(item?.driver ?? null);
+                    }}
+                    error={
+                      isEdit
+                        ? editForm.formState.errors.ownerDriverId?.message
+                        : createForm.formState.errors.ownerDriverId?.message
+                    }
+                  />
+                )}
+              </div>
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">

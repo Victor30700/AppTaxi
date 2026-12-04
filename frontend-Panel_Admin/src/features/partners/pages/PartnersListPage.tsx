@@ -15,9 +15,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CursorPaginationBar,
 } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
+import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { cn } from '../../../lib/cn';
 import {
@@ -67,8 +69,18 @@ export function PartnersListPage() {
   const isActiveParam =
     activeFilter === 'ALL' ? null : activeFilter === 'ACTIVE';
 
+  const filterKey = JSON.stringify({
+    branchId: effectiveBranchParam ?? 'all',
+    typeFilter,
+    activeFilter,
+    search: debouncedSearch,
+  });
+
+  const { cursor, limit, pageNumber, goToNext, goToPrev, changeLimit } =
+    useCursorPagination(filterKey, 25);
+
   const {
-    data: partners = [],
+    data: response,
     isLoading,
     isFetching,
   } = useQuery({
@@ -79,6 +91,8 @@ export function PartnersListPage() {
         affiliateType: typeFilter,
         isActive: activeFilter,
         search: debouncedSearch,
+        cursor: cursor ?? 'first',
+        limit,
       },
     ],
     queryFn: () =>
@@ -87,9 +101,14 @@ export function PartnersListPage() {
         affiliateType: typeFilter === 'ALL' ? null : typeFilter,
         isActive: isActiveParam,
         search: debouncedSearch,
+        cursor,
+        limit,
       }),
     staleTime: 60_000,
   });
+
+  const partners = response?.data ?? [];
+  const pagination = response?.pagination;
 
   const sociosCount = partners.filter((p) => p.affiliateType === 'SOCIO').length;
   const inquilinosCount = partners.filter(
@@ -290,7 +309,8 @@ export function PartnersListPage() {
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
@@ -367,6 +387,18 @@ export function PartnersListPage() {
                 </tbody>
               </table>
             </div>
+
+            <CursorPaginationBar
+              itemCount={partners.length}
+              pageNumber={pageNumber}
+              limit={limit}
+              hasMore={Boolean(pagination?.hasMore)}
+              isFetching={isFetching}
+              onPrev={goToPrev}
+              onNext={() => goToNext(pagination?.nextCursor)}
+              onLimitChange={changeLimit}
+            />
+          </>
           )}
         </CardContent>
       </Card>
