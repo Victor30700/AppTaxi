@@ -8,6 +8,8 @@ Todas las imágenes se optimizan automáticamente en el servidor con **Sharp** a
 - **Fotos generales de vehículo:** máx. `1280×1280`, WebP calidad `80`.
 - **CI (`ci-front`/`ci-back`) y placa (`PLATE`):** máx. `1600×1600`, WebP calidad `88` sin submuestreo agresivo para preservar nitidez para el futuro worker OCR.
 
+**Reemplazo sin basura en Storage:** cada subida genera un nombre único (`<timestamp>-<hash>.webp`) para evitar caché vieja en CDN/navegadores; una vez persistida la nueva URL/ruta en PostgreSQL, el servidor elimina automáticamente el archivo anterior del bucket (y si falla el guardado en BD, limpia el archivo recién subido).
+
 ---
 
 ## 1. Subir foto de perfil
@@ -32,7 +34,7 @@ Todas las imágenes se optimizan automáticamente en el servidor con **Sharp** a
   "avatarUrl": "https://<project>.supabase.co/storage/v1/object/public/avatars/users/<userId>/avatar-<timestamp>.webp"
 }
 ```
-*(Optimiza a WebP <= 512px, guarda en el bucket público `avatars` y actualiza `taxiapp.users.avatar_url`.)*
+*(Optimiza a WebP <= 512px, guarda en el bucket público `avatars`, actualiza `taxiapp.users.avatar_url` y elimina del bucket el avatar anterior si existía.)*
 
 ### Errores
 | HTTP | `code` | Motivo |
@@ -67,7 +69,7 @@ Todas las imágenes se optimizan automáticamente en el servidor con **Sharp** a
   "signedUrl": "https://<project>.supabase.co/storage/v1/object/sign/driver-documents/..."
 }
 ```
-*(Optimiza a WebP alta nitidez para OCR, guarda en el bucket privado `driver-documents`, persiste la ruta en `ci_front_path` o `ci_back_path` y devuelve una Signed URL válida por 300 segundos.)*
+*(Optimiza a WebP alta nitidez para OCR, guarda en el bucket privado `driver-documents`, persiste la ruta en `ci_front_path` o `ci_back_path`, elimina del bucket el archivo anterior de ese lado si existía y devuelve una Signed URL válida por 300 segundos.)*
 
 ### Errores
 | HTTP | `code` | Motivo |
@@ -111,7 +113,7 @@ Todas las imágenes se optimizan automáticamente en el servidor con **Sharp** a
   "photoUrl": "https://<project>.supabase.co/storage/v1/object/public/vehicles/branches/<branchId>/vehicles/<vehicleId>/plate-<timestamp>.webp"
 }
 ```
-*(Optimiza a WebP, guarda en el bucket público `vehicles`, hace upsert en `taxiapp.vehicle_photos (vehicle_id, tag)` y si `tag = FRONT` o no había portada actualiza `taxiapp.vehicles.photo_url`.)*
+*(Optimiza a WebP, guarda en el bucket público `vehicles`, hace upsert en `taxiapp.vehicle_photos (vehicle_id, tag)` y elimina del bucket la foto anterior de ese mismo `tag` si existía. La foto de portada `taxiapp.vehicles.photo_url` prioriza siempre `FRONT` por defecto; si aún no existe `FRONT`, usa temporalmente la primera foto subida y la mantiene sincronizada al reemplazarla hasta que se suba `FRONT`.)*
 
 ### Errores
 | HTTP | `code` | Motivo |

@@ -80,7 +80,7 @@ export class UploadsController {
   })
   @ApiOperation({
     summary:
-      'Sube y optimiza (WebP <= 512px) foto de perfil al bucket público avatars y guarda URL en BD',
+      'Sube y optimiza (WebP <= 512px) foto de perfil al bucket público avatars, guarda URL en BD y elimina la foto anterior del bucket',
   })
   @ApiCreatedResponse({ description: 'Avatar optimizado a WebP y URL pública guardada en BD.' })
   @ApiBadRequestResponse({ description: 'targetUserId inválido, falta archivo, formato inválido o imagen dañada.' })
@@ -124,7 +124,7 @@ export class UploadsController {
   })
   @ApiOperation({
     summary:
-      'Sube y optimiza (WebP alta nitidez para OCR) foto del CI anverso o reverso al bucket privado driver-documents y devuelve Signed URL',
+      'Sube y optimiza (WebP alta nitidez para OCR) foto del CI anverso o reverso al bucket privado driver-documents, elimina el archivo anterior y devuelve Signed URL',
   })
   @ApiCreatedResponse({ description: 'Foto del CI optimizada en bucket privado + Signed URL temporal.' })
   @ApiBadRequestResponse({ description: 'UUID/side inválido, falta archivo, formato no permitido o imagen dañada.' })
@@ -172,7 +172,7 @@ export class UploadsController {
   })
   @ApiOperation({
     summary:
-      'Sube y optimiza (WebP) una foto etiquetada del vehículo (ADMIN, BRANCH_ADMIN o DRIVER de su móvil activo)',
+      'Sube y optimiza (WebP) una foto etiquetada del vehículo, elimina la foto anterior de ese tag y usa FRONT como portada por defecto',
   })
   @ApiCreatedResponse({
     description: 'Foto del vehículo optimizada a WebP y asociada al tag en BD.',

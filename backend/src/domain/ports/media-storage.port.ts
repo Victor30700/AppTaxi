@@ -27,4 +27,10 @@ export abstract class MediaStoragePort {
     storagePath: string | null,
     expiresInSeconds?: number,
   ): Promise<string | null>;
+
+  abstract deleteAvatarByUrl(publicUrl: string | null): Promise<void>;
+
+  abstract deleteDriverDocument(storagePath: string | null): Promise<void>;
+
+  abstract deleteVehiclePhotoByUrl(publicUrl: string | null): Promise<void>;
 }
