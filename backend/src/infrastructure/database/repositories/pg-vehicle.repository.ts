@@ -93,6 +93,19 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
     `;
   }
 
+  private baseListSelectSql(): string {
+    return `
+      SELECT
+        v.*,
+        b.name AS brand_name,
+        m.name AS model_name,
+        '[]'::json AS photos
+      FROM ${this.db.table('vehicles')} v
+      INNER JOIN ${this.db.table('vehicle_brands')} b ON b.id = v.brand_id
+      INNER JOIN ${this.db.table('vehicle_models')} m ON m.id = v.model_id
+    `;
+  }
+
   async findById(id: string): Promise<Vehicle | null> {
     const res = await this.db.query<VehicleRow>(
       `${this.baseSelectSql()} WHERE v.id = $1 LIMIT 1`,
@@ -143,8 +156,15 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
     if (filter.search) {
       params.push(`%${filter.search}%`);
       const p = `$${params.length}`;
+      conditions.push(`v.plate ILIKE ${p}`);
+    }
+
+    if (filter.cursor) {
+      params.push(filter.cursor.createdAt.toISOString(), filter.cursor.id);
+      const createdAtParam = `$${params.length - 1}`;
+      const idParam = `$${params.length}`;
       conditions.push(
-        `(v.plate ILIKE ${p} OR b.name ILIKE ${p} OR m.name ILIKE ${p} OR v.color ILIKE ${p})`,
+        `(v.created_at, v.id) < (${createdAtParam}::timestamptz, ${idParam}::uuid)`,
       );
     }
 
@@ -153,15 +173,15 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
 
     let limitClause = '';
     if (filter.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 100));
+      params.push(Math.min(filter.limit, 101));
       limitClause = `LIMIT $${params.length}`;
     }
 
     const res = await this.db.query<VehicleRow>(
       `
-      ${this.baseSelectSql()}
+      ${this.baseListSelectSql()}
       ${whereClause}
-      ORDER BY v.created_at DESC
+      ORDER BY v.created_at DESC, v.id DESC
       ${limitClause}
       `,
       params,

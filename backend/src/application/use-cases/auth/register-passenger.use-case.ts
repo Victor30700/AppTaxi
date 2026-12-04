@@ -10,7 +10,8 @@ import {
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { PassengerProfileRepositoryPort } from '../../../domain/ports/passenger-profile-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
-import { normalizePhoneNumber } from '../../../domain/value-objects/bolivian-ci.vo';
+import { Email } from '../../../domain/value-objects/email.vo';
+import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import {
   AuthenticatedSessionView,
   toPassengerProfileView,
@@ -20,11 +21,13 @@ import {
 export interface RegisterPassengerCommand {
   firstName: string;
   lastName: string;
+  phoneCountryCode?: string;
   phone: string;
   email?: string | null;
   password: string;
   defaultPaymentMethod?: PaymentMethod;
   emergencyContactName?: string | null;
+  emergencyContactPhoneCountryCode?: string | null;
   emergencyContactPhone?: string | null;
 }
 
@@ -38,8 +41,11 @@ export class RegisterPassengerUseCase {
   async execute(
     command: RegisterPassengerCommand,
   ): Promise<AuthenticatedSessionView> {
-    const normalizedPhone = normalizePhoneNumber(command.phone);
-    const normalizedEmail = command.email?.trim().toLowerCase() || null;
+    const normalizedPhone = PhoneNumber.parse(
+      command.phone,
+      command.phoneCountryCode,
+    ).e164;
+    const normalizedEmail = Email.createOptional(command.email)?.value ?? null;
 
     const existingByPhone = await this.userRepo.findByPhone(normalizedPhone);
     if (existingByPhone) {
@@ -83,7 +89,10 @@ export class RegisterPassengerUseCase {
           command.defaultPaymentMethod ?? PaymentMethod.CASH,
         emergencyContactName: command.emergencyContactName?.trim() || null,
         emergencyContactPhone: command.emergencyContactPhone
-          ? normalizePhoneNumber(command.emergencyContactPhone)
+          ? PhoneNumber.parse(
+              command.emergencyContactPhone,
+              command.emergencyContactPhoneCountryCode,
+            ).e164
           : null,
         isPhoneVerified: false,
       });

@@ -19,11 +19,17 @@ export interface UpdatePartnerInput {
   isActive?: boolean;
 }
 
+export interface PartnerCursor {
+  createdAt: Date;
+  id: string;
+}
+
 export interface PartnerFilter {
   branchId?: string;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
   search?: string;
+  cursor?: PartnerCursor;
   limit?: number;
 }
 

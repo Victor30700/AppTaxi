@@ -3,6 +3,7 @@ import {
   ExpedidoCode,
 } from '../enums/user-role.enum';
 import { ValidationDomainException } from '../exceptions/domain.exception';
+import { PhoneNumber } from './phone-number.vo';
 
 /**
  * Value Object para Cédula de Identidad Boliviana (CI / DNI).
@@ -61,17 +62,12 @@ export class BolivianCi {
 }
 
 /**
- * Normaliza números telefónicos a formato E.164 (por defecto +591 para Bolivia si tiene 8 dígitos).
+ * Normaliza números telefónicos a formato E.164 usando las reglas de PhoneNumber
+ * (por defecto +591 para Bolivia: 8 dígitos comenzando en 5, 6 o 7).
  */
-export function normalizePhoneNumber(rawPhone: string): string {
-  const cleaned = rawPhone.replace(/[\s\-()]/g, '').trim();
-  if (/^[67][0-9]{7}$/.test(cleaned)) {
-    return `+591${cleaned}`;
-  }
-  if (/^\+[1-9][0-9]{7,14}$/.test(cleaned)) {
-    return cleaned;
-  }
-  throw new ValidationDomainException(
-    `Número telefónico inválido: "${rawPhone}". Usa 8 dígitos de Bolivia (ej. 70012345) o formato E.164 (+59170012345).`,
-  );
+export function normalizePhoneNumber(
+  rawPhone: string,
+  countryCode?: string | null,
+): string {
+  return PhoneNumber.parse(rawPhone, countryCode).e164;
 }

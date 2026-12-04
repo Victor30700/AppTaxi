@@ -16,10 +16,9 @@ import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.po
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
 import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
-import {
-  BolivianCi,
-  normalizePhoneNumber,
-} from '../../../domain/value-objects/bolivian-ci.vo';
+import { BolivianCi } from '../../../domain/value-objects/bolivian-ci.vo';
+import { Email } from '../../../domain/value-objects/email.vo';
+import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import {
   DriverDetailView,
   toDriverProfileView,
@@ -31,6 +30,7 @@ export interface RegisterDriverCommand {
   firstName: string;
   lastName: string;
   email?: string | null;
+  phoneCountryCode?: string;
   phone: string;
   password: string;
   birthDate: string;
@@ -89,8 +89,11 @@ export class RegisterDriverUseCase {
       command.ciIssuedDept,
       command.ciComplement,
     );
-    const normalizedPhone = normalizePhoneNumber(command.phone);
-    const normalizedEmail = command.email?.trim().toLowerCase() || null;
+    const normalizedPhone = PhoneNumber.parse(
+      command.phone,
+      command.phoneCountryCode,
+    ).e164;
+    const normalizedEmail = Email.createOptional(command.email)?.value ?? null;
 
     if (await this.userRepo.findByPhone(normalizedPhone)) {
       throw new ConflictDomainException(

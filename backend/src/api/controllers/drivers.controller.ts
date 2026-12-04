@@ -73,10 +73,13 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
     summary:
-      'Lista conductores (BRANCH_ADMIN queda filtrado automáticamente a su sucursal)',
+      'Lista y busca conductores con paginación por cursor (DTO liviano, sin Signed URLs de CI)',
   })
-  @ApiOkResponse({ description: 'Lista de conductores con Signed URLs de documentos.' })
-  @ApiBadRequestResponse({ description: 'Filtros de consulta inválidos.' })
+  @ApiOkResponse({
+    description:
+      'Respuesta paginada por cursor ({ data: DriverListItemView[], pagination: { limit, nextCursor, hasMore } }).',
+  })
+  @ApiBadRequestResponse({ description: 'Filtros o cursor de paginación inválidos.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
   list(@CurrentUser() actor: User, @Query() query: ListDriversQueryDto) {
@@ -87,9 +90,9 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN, UserRole.DRIVER)
   @ApiOperation({
     summary:
-      'Obtiene ficha de conductor incluyendo Signed URLs temporales para CI anverso y reverso',
+      'Obtiene ficha completa del conductor ({ user, profile } sin campos repetidos) con Signed URLs de CI y estado de cuota diaria (dailyQuotaPaidUntil)',
   })
-  @ApiOkResponse({ description: 'Ficha administrativa/personal del conductor.' })
+  @ApiOkResponse({ description: 'Ficha administrativa/personal completa del conductor.' })
   @ApiBadRequestResponse({ description: 'El parámetro id no es un UUID válido.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre este conductor o sucursal.' })
@@ -100,13 +103,16 @@ export class DriversController {
 
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
-  @ApiOperation({ summary: 'Actualiza datos personales y CI del conductor' })
-  @ApiOkResponse({ description: 'Datos del conductor actualizados.' })
+  @ApiOperation({
+    summary:
+      'Actualiza datos administrativos del conductor (nombre, correo, celular, CI, dirección, afiliación y sucursal para ADMIN)',
+  })
+  @ApiOkResponse({ description: 'Ficha completa del conductor actualizada.' })
   @ApiBadRequestResponse({ description: 'UUID o campos inválidos.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin permisos sobre este conductor o sucursal.' })
-  @ApiNotFoundResponse({ description: 'Conductor no encontrado.' })
-  @ApiConflictResponse({ description: 'Celular o CI ya registrado en otra cuenta.' })
+  @ApiNotFoundResponse({ description: 'Conductor o sucursal no encontrado.' })
+  @ApiConflictResponse({ description: 'Correo, celular o CI ya registrado en otra cuenta.' })
   update(
     @CurrentUser() actor: User,
     @Param('id', ParseUUIDPipe) id: string,

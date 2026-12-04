@@ -10,8 +10,6 @@ import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
 import { PassengerProfileRepositoryPort } from '../../../domain/ports/passenger-profile-repository.port';
 
 export interface DriverProfileView {
-  userId: string;
-  branchId: string;
   birthDate: string;
   ciNumber: string;
   ciComplement: string | null;
@@ -48,6 +46,8 @@ export interface UserSummaryView {
   fullName: string;
   email: string | null;
   phone: string;
+  phoneCountryCode: string;
+  phoneNumber: string;
   avatarUrl: string | null;
   status: string;
   lastLoginAt: string | null;
@@ -70,6 +70,46 @@ export interface DriverDetailView {
   profile: DriverProfileView;
 }
 
+export interface DriverListItemView {
+  id: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  ciNumber: string;
+  ciComplement: string | null;
+  ciIssuedDept: string;
+  verificationStatus: string;
+  status: string;
+}
+
+export interface CursorPaginationMeta {
+  limit: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface PaginatedDriversView {
+  data: DriverListItemView[];
+  pagination: CursorPaginationMeta;
+}
+
+export function toDriverListItemView(
+  user: User,
+  profile: DriverProfile,
+): DriverListItemView {
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    avatarUrl: user.avatarUrl,
+    ciNumber: profile.ciNumber,
+    ciComplement: profile.ciComplement,
+    ciIssuedDept: profile.ciIssuedDept,
+    verificationStatus: profile.verificationStatus,
+    status: user.status,
+  };
+}
+
 export function toUserSummaryView(user: User): UserSummaryView {
   return {
     id: user.id,
@@ -80,6 +120,8 @@ export function toUserSummaryView(user: User): UserSummaryView {
     fullName: user.fullName,
     email: user.email,
     phone: user.phone,
+    phoneCountryCode: user.phoneCountryCode,
+    phoneNumber: user.phoneNumber,
     avatarUrl: user.avatarUrl,
     status: user.status,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
@@ -97,8 +139,6 @@ export function toDriverProfileView(
     : profile.ciNumber;
 
   return {
-    userId: profile.userId,
-    branchId: profile.branchId,
     birthDate: profile.birthDate.toISOString().slice(0, 10),
     ciNumber: profile.ciNumber,
     ciComplement: profile.ciComplement,

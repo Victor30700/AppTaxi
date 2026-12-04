@@ -8,7 +8,8 @@ import {
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
-import { normalizePhoneNumber } from '../../../domain/value-objects/bolivian-ci.vo';
+import { Email } from '../../../domain/value-objects/email.vo';
+import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import { toUserSummaryView, UserSummaryView } from '../auth/auth-views';
 
 export interface CreateBranchAdminCommand {
@@ -16,6 +17,7 @@ export interface CreateBranchAdminCommand {
   firstName: string;
   lastName: string;
   email: string;
+  phoneCountryCode?: string;
   phone: string;
   password: string;
 }
@@ -42,8 +44,11 @@ export class CreateBranchAdminUseCase {
       throw new EntityNotFoundException('Sucursal', command.branchId);
     }
 
-    const normalizedEmail = command.email.trim().toLowerCase();
-    const normalizedPhone = normalizePhoneNumber(command.phone);
+    const normalizedEmail = Email.create(command.email).value;
+    const normalizedPhone = PhoneNumber.parse(
+      command.phone,
+      command.phoneCountryCode,
+    ).e164;
 
     if (await this.userRepo.findByEmail(normalizedEmail)) {
       throw new ConflictDomainException(

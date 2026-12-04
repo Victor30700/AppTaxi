@@ -8,6 +8,7 @@ import { PartnerAffiliateType } from '../../../domain/enums/fleet.enum';
 import {
   CreateMobileUnitInput,
   MobileUnitFilter,
+  MobileUnitListRecord,
   MobileUnitRepositoryPort,
   UpdateMobileUnitInput,
 } from '../../../domain/ports/mobile-unit-repository.port';
@@ -29,6 +30,17 @@ interface MobileTypeRow {
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
+}
+
+interface MobileUnitListRow {
+  id: string;
+  mobile_number: string;
+  driver_first_name: string;
+  driver_last_name: string;
+  vehicle_plate: string;
+  group_code: string;
+  group_name: string;
+  created_at: Date;
 }
 
 interface MobileUnitRow {
@@ -56,9 +68,13 @@ interface MobileUnitRow {
   mobile_type_name: string;
   driver_is_owner: boolean;
   owner_partner_id: string | null;
+  owner_driver_id: string | null;
   partner_first_name: string | null;
   partner_last_name: string | null;
   partner_phone: string | null;
+  owner_driver_first_name: string | null;
+  owner_driver_last_name: string | null;
+  owner_driver_phone: string | null;
   entry_date: Date;
   affiliate_type: PartnerAffiliateType;
   is_active: boolean;
@@ -116,15 +132,22 @@ function mapMobileUnitRow(row: MobileUnitRow): MobileUnit {
     mobileTypeName: row.mobile_type_name,
     driverIsOwner: row.driver_is_owner,
     ownerPartnerId: row.owner_partner_id,
+    ownerDriverId: row.owner_driver_id,
     ownerFirstName: row.driver_is_owner
       ? row.driver_first_name
-      : (row.partner_first_name ?? ''),
+      : row.owner_driver_id
+        ? (row.owner_driver_first_name ?? '')
+        : (row.partner_first_name ?? ''),
     ownerLastName: row.driver_is_owner
       ? row.driver_last_name
-      : (row.partner_last_name ?? ''),
+      : row.owner_driver_id
+        ? (row.owner_driver_last_name ?? '')
+        : (row.partner_last_name ?? ''),
     ownerPhone: row.driver_is_owner
       ? row.driver_phone
-      : (row.partner_phone ?? ''),
+      : row.owner_driver_id
+        ? (row.owner_driver_phone ?? '')
+        : (row.partner_phone ?? ''),
     entryDate: new Date(row.entry_date),
     affiliateType: row.affiliate_type,
     isActive: row.is_active,
@@ -160,7 +183,10 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         mt.name AS mobile_type_name,
         p.first_name AS partner_first_name,
         p.last_name AS partner_last_name,
-        p.phone AS partner_phone
+        p.phone AS partner_phone,
+        od.first_name AS owner_driver_first_name,
+        od.last_name AS owner_driver_last_name,
+        od.phone AS owner_driver_phone
       FROM ${this.db.table('mobile_units')} mu
       INNER JOIN ${this.db.table('users')} u ON u.id = mu.driver_id
       INNER JOIN ${this.db.table('driver_profiles')} dp ON dp.user_id = mu.driver_id
@@ -170,6 +196,7 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       INNER JOIN ${this.db.table('mobile_groups')} mg ON mg.id = mu.group_id
       INNER JOIN ${this.db.table('mobile_types')} mt ON mt.id = mu.mobile_type_id
       LEFT JOIN ${this.db.table('partners')} p ON p.id = mu.owner_partner_id
+      LEFT JOIN ${this.db.table('users')} od ON od.id = mu.owner_driver_id
     `;
   }
 
@@ -300,7 +327,7 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
     return res.rows.map((r) => r.mobile_number);
   }
 
-  async findAll(filter: MobileUnitFilter): Promise<MobileUnit[]> {
+  async findAll(filter: MobileUnitFilter): Promise<MobileUnitListRecord[]> {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
@@ -324,7 +351,15 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       params.push(`%${filter.search}%`);
       const p = `$${params.length}`;
       conditions.push(
-        `(mu.mobile_number ILIKE ${p} OR v.plate ILIKE ${p} OR u.first_name ILIKE ${p} OR u.last_name ILIKE ${p} OR (u.first_name || ' ' || u.last_name) ILIKE ${p} OR dp.ci_number ILIKE ${p})`,
+        `(mu.mobile_number ILIKE ${p} OR v.plate ILIKE ${p} OR dp.ci_number ILIKE ${p})`,
+      );
+    }
+    if (filter.cursor) {
+      params.push(filter.cursor.createdAt.toISOString(), filter.cursor.id);
+      const createdAtParam = `$${params.length - 1}`;
+      const idParam = `$${params.length}`;
+      conditions.push(
+        `(mu.created_at, mu.id) < (${createdAtParam}::timestamptz, ${idParam}::uuid)`,
       );
     }
 
@@ -332,15 +367,43 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     let limitClause = '';
     if (filter.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 100));
+      params.push(Math.min(filter.limit, 101));
       limitClause = `LIMIT $${params.length}`;
     }
 
-    const res = await this.db.query<MobileUnitRow>(
-      `${this.baseSelectSql()} ${whereClause} ORDER BY mu.created_at DESC ${limitClause}`,
+    const res = await this.db.query<MobileUnitListRow>(
+      `
+      SELECT
+        mu.id,
+        mu.mobile_number,
+        u.first_name AS driver_first_name,
+        u.last_name AS driver_last_name,
+        v.plate AS vehicle_plate,
+        mg.code AS group_code,
+        mg.name AS group_name,
+        mu.created_at
+      FROM ${this.db.table('mobile_units')} mu
+      INNER JOIN ${this.db.table('users')} u ON u.id = mu.driver_id
+      INNER JOIN ${this.db.table('driver_profiles')} dp ON dp.user_id = mu.driver_id
+      INNER JOIN ${this.db.table('vehicles')} v ON v.id = mu.vehicle_id
+      INNER JOIN ${this.db.table('mobile_groups')} mg ON mg.id = mu.group_id
+      ${whereClause}
+      ORDER BY mu.created_at DESC, mu.id DESC
+      ${limitClause}
+      `,
       params,
     );
-    return res.rows.map(mapMobileUnitRow);
+
+    return res.rows.map((row) => ({
+      id: row.id,
+      mobileNumber: row.mobile_number,
+      firstName: row.driver_first_name,
+      lastName: row.driver_last_name,
+      plate: row.vehicle_plate,
+      groupCode: row.group_code,
+      groupName: row.group_name,
+      createdAt: new Date(row.created_at),
+    }));
   }
 
   async create(input: CreateMobileUnitInput): Promise<MobileUnit> {
@@ -352,9 +415,9 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         `
         INSERT INTO ${this.db.table('mobile_units')} (
           branch_id, mobile_number, driver_id, vehicle_id, group_id, mobile_type_id,
-          driver_is_owner, owner_partner_id, entry_date, affiliate_type
+          driver_is_owner, owner_partner_id, owner_driver_id, entry_date, affiliate_type
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id
         `,
         [
@@ -366,6 +429,7 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
           input.mobileTypeId,
           input.driverIsOwner,
           input.ownerPartnerId,
+          input.ownerDriverId,
           input.entryDate.toISOString().slice(0, 10),
           input.affiliateType,
         ],
@@ -430,6 +494,10 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       if (input.ownerPartnerId !== undefined) {
         params.push(input.ownerPartnerId);
         sets.push(`owner_partner_id = $${params.length}`);
+      }
+      if (input.ownerDriverId !== undefined) {
+        params.push(input.ownerDriverId);
+        sets.push(`owner_driver_id = $${params.length}`);
       }
       if (input.entryDate !== undefined) {
         params.push(input.entryDate.toISOString().slice(0, 10));

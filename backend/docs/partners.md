@@ -20,6 +20,7 @@ Endpoints del **Panel Admin** para registrar y buscar socios o inquilinos propie
   "branchId": "uuid",
   "firstName": "Roberto",
   "lastName": "Vargas Torrico",
+  "phoneCountryCode": "+591",
   "phone": "71544332",
   "entryDate": "2024-03-15",
   "affiliateType": "SOCIO"
@@ -28,7 +29,8 @@ Endpoints del **Panel Admin** para registrar y buscar socios o inquilinos propie
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
 - `firstName` (`string`, requerido).
 - `lastName` (`string`, requerido).
-- `phone` (`string`, requerido, único por sucursal).
+- `phoneCountryCode` (`string`, opcional, default `"+591"`).
+- `phone` (`string`, requerido, único por sucursal; para `+591`, 8 dígitos iniciando en `5`, `6` o `7`).
 - `entryDate` (`YYYY-MM-DD`, requerido): fecha de ingreso.
 - `affiliateType` (`"SOCIO" | "INQUILINO"`, requerido).
 
@@ -41,6 +43,8 @@ Endpoints del **Panel Admin** para registrar y buscar socios o inquilinos propie
   "lastName": "Vargas Torrico",
   "fullName": "Roberto Vargas Torrico",
   "phone": "+59171544332",
+  "phoneCountryCode": "+591",
+  "phoneNumber": "71544332",
   "entryDate": "2024-03-15",
   "affiliateType": "SOCIO",
   "isActive": true,
@@ -61,7 +65,7 @@ Endpoints del **Panel Admin** para registrar y buscar socios o inquilinos propie
 
 ---
 
-## 2. Listar y buscar socios (autocomplete)
+## 2. Listar y buscar socios (paginación por cursor y autocomplete)
 
 - **Método y ruta:** `GET /api/v1/partners`
 - **Quién puede usarlo:** `ADMIN` (ve todos o filtra por `branchId`) y `BRANCH_ADMIN` (siempre filtrado a su sucursal).
@@ -72,18 +76,44 @@ Endpoints del **Panel Admin** para registrar y buscar socios o inquilinos propie
   - `affiliateType` (`"SOCIO" | "INQUILINO"`).
   - `isActive` (`boolean`).
   - `search` (`string`): busca por nombre, apellido, nombre completo o celular.
-  - `limit` (`integer`, `1..100`): límite máximo para el buscador.
+  - `limit` (`integer`, `1..100`, default `25`): cantidad de registros por página (recomendado: `25`, `50` o `100`).
+  - `cursor` (`string`): token opaco Base64URL devuelto en `pagination.nextCursor` para pedir la siguiente página.
 
 ### Body
 No requiere.
 
 ### Respuesta (`200 OK`)
-Arreglo de objetos `PartnerView` (misma estructura que `POST /api/v1/partners`).
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "branchId": "uuid",
+      "firstName": "Roberto",
+      "lastName": "Vargas Torrico",
+      "fullName": "Roberto Vargas Torrico",
+      "phone": "+59171544332",
+      "phoneCountryCode": "+591",
+      "phoneNumber": "71544332",
+      "entryDate": "2024-03-15",
+      "affiliateType": "SOCIO",
+      "isActive": true,
+      "createdAt": "2026-11-30T21:00:00.000Z",
+      "updatedAt": "2026-11-30T21:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "nextCursor": "eyJjcmVhdGVkQXQiOiIyMDI2LTExLTMwVDIxOjAwOjAwLjAwMFoiLCJpZCI6InV1aWQifQ",
+    "hasMore": true
+  }
+}
+```
 
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` | Filtros inválidos. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Filtros o `cursor` inválidos. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Rol no permitido. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
@@ -132,6 +162,7 @@ Todos los campos son opcionales:
 {
   "firstName": "Roberto",
   "lastName": "Vargas Torrico",
+  "phoneCountryCode": "+591",
   "phone": "71544339",
   "entryDate": "2024-03-15",
   "affiliateType": "INQUILINO",

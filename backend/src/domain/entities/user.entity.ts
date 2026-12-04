@@ -1,5 +1,7 @@
 import { UserRole, UserStatus } from '../enums/user-role.enum';
 import { ValidationDomainException } from '../exceptions/domain.exception';
+import { Email } from '../value-objects/email.vo';
+import { PhoneNumber } from '../value-objects/phone-number.vo';
 
 export interface UserProps {
   id: string;
@@ -24,6 +26,8 @@ export class User {
   readonly lastName: string;
   readonly email: string | null;
   readonly phone: string;
+  readonly phoneCountryCode: string;
+  readonly phoneNumber: string;
   readonly avatarUrl: string | null;
   readonly status: UserStatus;
   readonly lastLoginAt: Date | null;
@@ -32,13 +36,17 @@ export class User {
 
   constructor(props: UserProps) {
     User.assertRoleBranchInvariant(props.role, props.branchId);
+    const validatedEmail = Email.createOptional(props.email);
+    const validatedPhone = PhoneNumber.parse(props.phone);
     this.id = props.id;
     this.role = props.role;
     this.branchId = props.branchId;
-    this.firstName = props.firstName;
-    this.lastName = props.lastName;
-    this.email = props.email;
-    this.phone = props.phone;
+    this.firstName = props.firstName.trim();
+    this.lastName = props.lastName.trim();
+    this.email = validatedEmail ? validatedEmail.value : null;
+    this.phone = validatedPhone.e164;
+    this.phoneCountryCode = validatedPhone.countryCode;
+    this.phoneNumber = validatedPhone.nationalNumber;
     this.avatarUrl = props.avatarUrl;
     this.status = props.status;
     this.lastLoginAt = props.lastLoginAt;

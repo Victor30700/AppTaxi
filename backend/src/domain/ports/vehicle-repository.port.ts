@@ -22,6 +22,11 @@ export interface UpdateVehicleInput {
   status?: VehicleStatus;
 }
 
+export interface VehicleCursor {
+  createdAt: Date;
+  id: string;
+}
+
 export interface VehicleFilter {
   branchId?: string;
   status?: VehicleStatus;
@@ -29,6 +34,7 @@ export interface VehicleFilter {
   brandId?: string;
   modelId?: string;
   search?: string;
+  cursor?: VehicleCursor;
   limit?: number;
 }
 

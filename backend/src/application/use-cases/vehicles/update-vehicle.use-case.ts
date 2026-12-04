@@ -6,7 +6,6 @@ import {
   ConflictDomainException,
   EntityNotFoundException,
   ForbiddenBranchScopeException,
-  ValidationDomainException,
 } from '../../../domain/exceptions/domain.exception';
 import { VehicleCatalogRepositoryPort } from '../../../domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
@@ -17,7 +16,6 @@ import {
 import { toVehicleView, VehicleView } from './vehicle-views';
 
 export interface UpdateVehicleCommand {
-  brandId?: string;
   modelId?: string;
   plate?: string;
   year?: number;
@@ -50,23 +48,13 @@ export class UpdateVehicleUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
-    const nextBrandId = command.brandId ?? existing.brandId;
-    const nextModelId = command.modelId ?? existing.modelId;
-
-    if (command.brandId !== undefined || command.modelId !== undefined) {
-      const brand = await this.catalogRepo.findBrandById(nextBrandId);
-      if (!brand) {
-        throw new EntityNotFoundException('Marca de vehículo', nextBrandId);
-      }
-      const model = await this.catalogRepo.findModelById(nextModelId);
+    let derivedBrandId: string | undefined;
+    if (command.modelId !== undefined) {
+      const model = await this.catalogRepo.findModelById(command.modelId);
       if (!model) {
-        throw new EntityNotFoundException('Modelo de vehículo', nextModelId);
+        throw new EntityNotFoundException('Modelo de vehículo', command.modelId);
       }
-      if (model.brandId !== brand.id) {
-        throw new ValidationDomainException(
-          `El modelo "${model.name}" no pertenece a la marca "${brand.name}".`,
-        );
-      }
+      derivedBrandId = model.brandId;
     }
 
     if (command.year !== undefined) {
@@ -87,7 +75,7 @@ export class UpdateVehicleUseCase {
     }
 
     const updated = await this.vehicleRepo.update(vehicleId, {
-      brandId: command.brandId,
+      brandId: derivedBrandId,
       modelId: command.modelId,
       plate: normalizedPlate,
       year: command.year,

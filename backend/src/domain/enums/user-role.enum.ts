@@ -28,19 +28,31 @@ export enum TariffStrategy {
   TAXIMETER = 'TAXIMETER',
 }
 
+export enum BoliviaDepartment {
+  LP = 'LP',
+  CB = 'CB',
+  SC = 'SC',
+  OR = 'OR',
+  PT = 'PT',
+  TJ = 'TJ',
+  CH = 'CH',
+  BE = 'BE',
+  PD = 'PD',
+}
+
 export const BOLIVIA_DEPARTMENT_CODES = [
-  'LP',
-  'CB',
-  'SC',
-  'OR',
-  'PT',
-  'TJ',
-  'CH',
-  'BE',
-  'PD',
+  BoliviaDepartment.LP,
+  BoliviaDepartment.CB,
+  BoliviaDepartment.SC,
+  BoliviaDepartment.OR,
+  BoliviaDepartment.PT,
+  BoliviaDepartment.TJ,
+  BoliviaDepartment.CH,
+  BoliviaDepartment.BE,
+  BoliviaDepartment.PD,
 ] as const;
 
-export type ExpedidoCode = (typeof BOLIVIA_DEPARTMENT_CODES)[number];
+export type ExpedidoCode = BoliviaDepartment | (typeof BOLIVIA_DEPARTMENT_CODES)[number];
 
 export enum AffiliateType {
   SOCIO_TITULAR = 'SOCIO_TITULAR',

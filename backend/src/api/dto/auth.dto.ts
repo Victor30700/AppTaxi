@@ -5,18 +5,31 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { PaymentMethod } from '../../domain/enums/user-role.enum';
 
 export class LoginDto {
   @ApiProperty({
-    description: 'Correo electrónico o número de celular (+591 o 8 dígitos)',
+    description: 'Correo electrónico o número de celular (nacional o E.164)',
     example: 'admin@taxiapp.bo',
   })
   @IsString()
   @IsNotEmpty()
   identifier!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Código telefónico de país cuando identifier es un celular nacional (default "+591")',
+    example: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
 
   @ApiProperty({ example: 'AdminTaxi2026*' })
   @IsString()
@@ -35,8 +48,20 @@ export class RegisterPassengerDto {
   @IsNotEmpty()
   lastName!: string;
 
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (default "+591" para Bolivia)',
+    example: '+591',
+    default: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
   @ApiProperty({
-    description: 'Celular boliviano (8 dígitos) o E.164',
+    description: 'Número celular nacional (en Bolivia +591: 8 dígitos iniciando en 5, 6 o 7)',
     example: '70012345',
   })
   @IsString()
@@ -62,6 +87,18 @@ export class RegisterPassengerDto {
   @IsOptional()
   @IsString()
   emergencyContactName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país del contacto de emergencia (default "+591")',
+    example: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message:
+      'emergencyContactPhoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  emergencyContactPhoneCountryCode?: string;
 
   @ApiPropertyOptional({ example: '71500002' })
   @IsOptional()

@@ -21,6 +21,7 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
   "firstName": "Carlos",
   "lastName": "Quispe Flores",
   "email": "admin.lp@taxiapp.bo",
+  "phoneCountryCode": "+591",
   "phone": "71500001",
   "password": "AdminSucursal2026*"
 }
@@ -29,7 +30,8 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
 - `firstName` (`string`, requerido).
 - `lastName` (`string`, requerido).
 - `email` (`string`, requerido, único).
-- `phone` (`string`, requerido, único): 8 dígitos o E.164 (`+591...`).
+- `phoneCountryCode` (`string`, opcional, default `"+591"`).
+- `phone` (`string`, requerido, único): para Bolivia (`+591`), 8 dígitos iniciando en `5`, `6` o `7`.
 - `password` (`string`, requerido, mínimo 6 caracteres).
 
 ### Respuesta (`201 Created`)
@@ -43,6 +45,8 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
   "fullName": "Carlos Quispe Flores",
   "email": "admin.lp@taxiapp.bo",
   "phone": "+59171500001",
+  "phoneCountryCode": "+591",
+  "phoneNumber": "71500001",
   "avatarUrl": null,
   "status": "ACTIVE",
   "lastLoginAt": null,
@@ -75,11 +79,13 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
 {
   "firstName": "Carlos",
   "lastName": "Quispe",
+  "phoneCountryCode": "+591",
   "phone": "71500009"
 }
 ```
 - `firstName` (`string`, opcional).
 - `lastName` (`string`, opcional).
+- `phoneCountryCode` (`string`, opcional, default `"+591"`, enviar junto con `phone`).
 - `phone` (`string`, opcional, único): se sincroniza en PostgreSQL y en Supabase Auth (`auth.users`).
 
 ### Respuesta (`200 OK`)

@@ -4,6 +4,7 @@ import {
   MobileUnit,
 } from '../../../domain/entities/mobile-unit.entity';
 import { PartnerAffiliateType } from '../../../domain/enums/fleet.enum';
+import { MobileUnitListRecord } from '../../../domain/ports/mobile-unit-repository.port';
 
 export interface MobileGroupView {
   id: string;
@@ -51,7 +52,9 @@ export interface MobileUnitView {
   };
   owner: {
     driverIsOwner: boolean;
+    ownerType: 'DRIVER' | 'PARTNER';
     partnerId: string | null;
+    ownerDriverId: string | null;
     firstName: string;
     lastName: string;
     fullName: string;
@@ -62,6 +65,41 @@ export interface MobileUnitView {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MobileUnitListItemView {
+  id: string;
+  mobileNumber: string;
+  firstName: string;
+  lastName: string;
+  plate: string;
+  groupCode: string;
+  groupName: string;
+}
+
+export interface MobileUnitCursorPaginationMeta {
+  limit: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface PaginatedMobileUnitsView {
+  data: MobileUnitListItemView[];
+  pagination: MobileUnitCursorPaginationMeta;
+}
+
+export function toMobileUnitListItemView(
+  record: MobileUnitListRecord,
+): MobileUnitListItemView {
+  return {
+    id: record.id,
+    mobileNumber: record.mobileNumber,
+    firstName: record.firstName,
+    lastName: record.lastName,
+    plate: record.plate,
+    groupCode: record.groupCode,
+    groupName: record.groupName,
+  };
 }
 
 export function toMobileGroupView(group: MobileGroup): MobileGroupView {
@@ -115,7 +153,12 @@ export function toMobileUnitView(unit: MobileUnit): MobileUnitView {
     },
     owner: {
       driverIsOwner: unit.driverIsOwner,
+      ownerType:
+        unit.driverIsOwner || unit.ownerDriverId !== null
+          ? 'DRIVER'
+          : 'PARTNER',
       partnerId: unit.ownerPartnerId,
+      ownerDriverId: unit.driverIsOwner ? unit.driverId : unit.ownerDriverId,
       firstName: unit.ownerFirstName,
       lastName: unit.ownerLastName,
       fullName: `${unit.ownerFirstName} ${unit.ownerLastName}`.trim(),

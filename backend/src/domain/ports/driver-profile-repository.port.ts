@@ -25,6 +25,7 @@ export interface CreateDriverProfileInput {
 }
 
 export interface UpdateDriverProfileInput {
+  branchId?: string;
   birthDate?: Date;
   ciNumber?: string;
   ciComplement?: string | null;
@@ -35,11 +36,17 @@ export interface UpdateDriverProfileInput {
   affiliateType?: AffiliateType;
 }
 
+export interface DriverCursor {
+  createdAt: Date;
+  id: string;
+}
+
 export interface DriverFilter {
   branchId?: string | null;
   verificationStatus?: VerificationStatus;
   onlyAvailable?: boolean;
   search?: string;
+  cursor?: DriverCursor;
   limit?: number;
 }
 

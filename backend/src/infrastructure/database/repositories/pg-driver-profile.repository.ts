@@ -176,17 +176,25 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
         `(u.first_name ILIKE ${p} OR u.last_name ILIKE ${p} OR (u.first_name || ' ' || u.last_name) ILIKE ${p} OR dp.ci_number ILIKE ${p} OR u.phone ILIKE ${p})`,
       );
     }
+    if (filter?.cursor) {
+      params.push(filter.cursor.createdAt.toISOString(), filter.cursor.id);
+      const createdAtParam = `$${params.length - 1}`;
+      const idParam = `$${params.length}`;
+      conditions.push(
+        `(dp.created_at, dp.user_id) < (${createdAtParam}::timestamptz, ${idParam}::uuid)`,
+      );
+    }
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     let limitClause = '';
     if (filter?.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 100));
+      params.push(Math.min(filter.limit, 101));
       limitClause = `LIMIT $${params.length}`;
     }
 
     const res = await this.db.query<JoinedDriverRow>(
-      `${this.baseSelectSql()} ${whereClause} ORDER BY dp.created_at DESC ${limitClause}`,
+      `${this.baseSelectSql()} ${whereClause} ORDER BY dp.created_at DESC, dp.user_id DESC ${limitClause}`,
       params,
     );
     return res.rows.map(mapJoinedDriverRow);
@@ -225,6 +233,10 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
     const sets: string[] = [];
     const params: unknown[] = [];
 
+    if (input.branchId !== undefined) {
+      params.push(input.branchId);
+      sets.push(`branch_id = $${params.length}`);
+    }
     if (input.birthDate !== undefined) {
       params.push(input.birthDate.toISOString().slice(0, 10));
       sets.push(`birth_date = $${params.length}`);
