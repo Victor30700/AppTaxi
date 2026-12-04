@@ -272,6 +272,7 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
     id: string,
     tag: VehiclePhotoTag,
     photoUrl: string,
+    previousTagPhotoUrl: string | null = null,
   ): Promise<Vehicle> {
     await this.db.query(
       `
@@ -290,8 +291,23 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
       );
     } else {
       await this.db.query(
-        `UPDATE ${this.db.table('vehicles')} SET photo_url = COALESCE(photo_url, $1) WHERE id = $2`,
-        [photoUrl, id],
+        `
+        UPDATE ${this.db.table('vehicles')} v
+        SET photo_url = COALESCE(
+          (
+            SELECT vp.photo_url
+            FROM ${this.db.table('vehicle_photos')} vp
+            WHERE vp.vehicle_id = v.id AND vp.tag = 'FRONT'
+            LIMIT 1
+          ),
+          CASE
+            WHEN v.photo_url IS NULL OR ($2::text IS NOT NULL AND v.photo_url = $2::text) THEN $1
+            ELSE v.photo_url
+          END
+        )
+        WHERE v.id = $3
+        `,
+        [photoUrl, previousTagPhotoUrl, id],
       );
     }
 

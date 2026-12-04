@@ -48,6 +48,7 @@ export abstract class VehicleRepositoryPort {
     id: string,
     tag: VehiclePhotoTag,
     photoUrl: string,
+    previousTagPhotoUrl?: string | null,
   ): Promise<Vehicle>;
   abstract setAssigned(id: string, isAssigned: boolean): Promise<Vehicle>;
 }
