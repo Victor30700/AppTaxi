@@ -1,4 +1,5 @@
 import { PartnerAffiliateType } from '../enums/fleet.enum';
+import { PhoneNumber } from '../value-objects/phone-number.vo';
 
 export interface PartnerProps {
   id: string;
@@ -19,6 +20,8 @@ export class Partner {
   readonly firstName: string;
   readonly lastName: string;
   readonly phone: string;
+  readonly phoneCountryCode: string;
+  readonly phoneNumber: string;
   readonly entryDate: Date;
   readonly affiliateType: PartnerAffiliateType;
   readonly isActive: boolean;
@@ -26,11 +29,14 @@ export class Partner {
   readonly updatedAt: Date;
 
   constructor(props: PartnerProps) {
+    const validatedPhone = PhoneNumber.parse(props.phone);
     this.id = props.id;
     this.branchId = props.branchId;
-    this.firstName = props.firstName;
-    this.lastName = props.lastName;
-    this.phone = props.phone;
+    this.firstName = props.firstName.trim();
+    this.lastName = props.lastName.trim();
+    this.phone = validatedPhone.e164;
+    this.phoneCountryCode = validatedPhone.countryCode;
+    this.phoneNumber = validatedPhone.nationalNumber;
     this.entryDate = props.entryDate;
     this.affiliateType = props.affiliateType;
     this.isActive = props.isActive;

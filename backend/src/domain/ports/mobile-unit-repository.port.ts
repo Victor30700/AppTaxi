@@ -14,6 +14,7 @@ export interface CreateMobileUnitInput {
   mobileTypeId: string;
   driverIsOwner: boolean;
   ownerPartnerId: string | null;
+  ownerDriverId: string | null;
   entryDate: Date;
   affiliateType: PartnerAffiliateType;
 }
@@ -26,9 +27,26 @@ export interface UpdateMobileUnitInput {
   mobileTypeId?: string;
   driverIsOwner?: boolean;
   ownerPartnerId?: string | null;
+  ownerDriverId?: string | null;
   entryDate?: Date;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
+}
+
+export interface MobileUnitCursor {
+  createdAt: Date;
+  id: string;
+}
+
+export interface MobileUnitListRecord {
+  id: string;
+  mobileNumber: string;
+  firstName: string;
+  lastName: string;
+  plate: string;
+  groupCode: string;
+  groupName: string;
+  createdAt: Date;
 }
 
 export interface MobileUnitFilter {
@@ -37,6 +55,7 @@ export interface MobileUnitFilter {
   mobileTypeId?: string;
   isActive?: boolean;
   search?: string;
+  cursor?: MobileUnitCursor;
   limit?: number;
 }
 
@@ -62,7 +81,7 @@ export abstract class MobileUnitRepositoryPort {
   abstract findActiveByDriverId(driverId: string): Promise<MobileUnit | null>;
   abstract findActiveByVehicleId(vehicleId: string): Promise<MobileUnit | null>;
   abstract findActiveNumbersByBranch(branchId: string): Promise<string[]>;
-  abstract findAll(filter: MobileUnitFilter): Promise<MobileUnit[]>;
+  abstract findAll(filter: MobileUnitFilter): Promise<MobileUnitListRecord[]>;
   abstract create(input: CreateMobileUnitInput): Promise<MobileUnit>;
   abstract update(
     id: string,

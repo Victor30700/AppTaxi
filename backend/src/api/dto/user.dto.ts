@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { UserStatus } from '../../domain/enums/user-role.enum';
@@ -29,7 +30,22 @@ export class CreateBranchAdminDto {
   @IsEmail()
   email!: string;
 
-  @ApiProperty({ example: '71500001' })
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (default "+591" para Bolivia)',
+    example: '+591',
+    default: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
+  @ApiProperty({
+    description: 'Número celular nacional (en Bolivia +591: 8 dígitos iniciando en 5, 6 o 7)',
+    example: '71500001',
+  })
   @IsString()
   @IsNotEmpty()
   phone!: string;
@@ -53,7 +69,21 @@ export class UpdateOwnProfileDto {
   @IsNotEmpty()
   lastName?: string;
 
-  @ApiPropertyOptional({ example: '71500009' })
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (enviar junto con phone; default "+591")',
+    example: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Número celular nacional (en Bolivia +591: 8 dígitos iniciando en 5, 6 o 7)',
+    example: '71500009',
+  })
   @IsOptional()
   @IsString()
   @IsNotEmpty()

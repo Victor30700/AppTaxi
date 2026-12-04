@@ -193,6 +193,7 @@ No requiere.
   "mobileTypeId": "uuid",
   "driverIsOwner": true,
   "ownerPartnerId": null,
+  "ownerDriverId": null,
   "entryDate": "2026-11-30",
   "affiliateType": "SOCIO"
 }
@@ -203,8 +204,9 @@ No requiere.
 - `vehicleId` (`uuid`, requerido): vehículo `ACTIVE` y `isAssigned = false` (al crearse se marca automáticamente `isAssigned = true`).
 - `groupId` (`uuid`, requerido): ID de `mobile_groups`.
 - `mobileTypeId` (`uuid`, requerido): ID único de `mobile_types`.
-- `driverIsOwner` (`boolean`, requerido): `true` si el propietario es el mismo conductor; `false` si pertenece a un socio.
-- `ownerPartnerId` (`uuid | null`): obligatorio cuando `driverIsOwner = false`, omitido/`null` cuando `driverIsOwner = true`.
+- `driverIsOwner` (`boolean`, requerido): `true` si el propietario es el mismo conductor; `false` si pertenece a otra persona (socio externo o bien otro conductor ya registrado).
+- `ownerPartnerId` (`uuid | null`): ID de socio externo (`partners.id`) cuando `driverIsOwner = false` y el propietario NO es conductor. Mutuamente excluyente con `ownerDriverId`.
+- `ownerDriverId` (`uuid | null`): ID de conductor propietario (`users.id`) cuando `driverIsOwner = false` y el propietario es otro conductor ya registrado en la misma sucursal (sin necesidad de duplicarlo en `partners`). Mutuamente excluyente con `ownerPartnerId`.
 - `entryDate` (`YYYY-MM-DD`, requerido): fecha de ingreso.
 - `affiliateType` (`"SOCIO" | "INQUILINO"`, requerido).
 
@@ -242,7 +244,9 @@ No requiere.
   },
   "owner": {
     "driverIsOwner": true,
+    "ownerType": "DRIVER",
     "partnerId": null,
+    "ownerDriverId": "uuid",
     "firstName": "Juan Pablo",
     "lastName": "Mamani Condori",
     "fullName": "Juan Pablo Mamani Condori",
@@ -259,7 +263,7 @@ No requiere.
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Datos inválidos, conductor/vehículo inactivo o de otra sucursal, o falta `ownerPartnerId` cuando `driverIsOwner = false`. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Datos inválidos, conductor/vehículo inactivo o de otra sucursal, falta `ownerPartnerId` o `ownerDriverId` cuando `driverIsOwner = false`, o se enviaron ambos a la vez. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin permisos sobre la sucursal. |
 | `404` | `NOT_FOUND` | Sucursal, conductor, vehículo, grupo, tipo de móvil o socio no encontrado. |
@@ -268,7 +272,7 @@ No requiere.
 
 ---
 
-## 7. Listar y buscar móviles
+## 7. Listar y buscar móviles (paginación por cursor)
 
 - **Método y ruta:** `GET /api/v1/mobile-units`
 - **Quién puede usarlo:** `ADMIN` (ve todos o filtra por `branchId`) y `BRANCH_ADMIN` (siempre filtrado a su sucursal).
@@ -279,19 +283,40 @@ No requiere.
   - `groupId` (`uuid`).
   - `mobileTypeId` (`uuid`).
   - `isActive` (`boolean`).
-  - `search` (`string`): busca por número de móvil, placa, nombre o CI del conductor.
-  - `limit` (`integer`, `1..100`).
+  - `search` (`string`): busca únicamente por **número de móvil**, **placa** o **CI del conductor** (respaldado por índices `pg_trgm`).
+  - `limit` (`integer`, `1..100`, default `25`): cantidad de registros por página (recomendado: `25`, `50` o `100`).
+  - `cursor` (`string`): token opaco Base64URL devuelto en `pagination.nextCursor` para pedir la siguiente página.
 
 ### Body
 No requiere.
 
 ### Respuesta (`200 OK`)
-Arreglo de objetos `MobileUnitView` (misma estructura que `POST /api/v1/mobile-units`).
+DTO liviano optimizado para tabla (para ficha completa usar `GET /api/v1/mobile-units/:id`):
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "mobileNumber": "15",
+      "firstName": "Juan Pablo",
+      "lastName": "Mamani Condori",
+      "plate": "2458-XYZ",
+      "groupCode": "A",
+      "groupName": "Grupo A"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "nextCursor": "eyJjcmVhdGVkQXQiOiIyMDI2LTExLTMwVDIxOjAwOjAwLjAwMFoiLCJpZCI6InV1aWQifQ",
+    "hasMore": true
+  }
+}
+```
 
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` | Filtros inválidos. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Filtros o `cursor` inválidos. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Rol no permitido. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
@@ -345,6 +370,7 @@ Todos los campos son opcionales:
   "mobileTypeId": "uuid",
   "driverIsOwner": false,
   "ownerPartnerId": "uuid",
+  "ownerDriverId": null,
   "entryDate": "2026-11-30",
   "affiliateType": "INQUILINO",
   "isActive": false

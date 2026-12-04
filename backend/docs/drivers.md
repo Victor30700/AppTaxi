@@ -2,7 +2,7 @@
 
 Base URL: `/api/v1/drivers`
 
-Endpoints del **Panel Admin** para alta, consulta, edición y verificación documental de conductores.
+Endpoints del **Panel Admin** para alta, listado paginado por cursor, búsqueda por nombre/CI, detalle, edición y verificación documental de conductores.
 
 ---
 
@@ -21,6 +21,7 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
   "firstName": "Juan Pablo",
   "lastName": "Mamani Condori",
   "email": "juan.conductor@taxiapp.bo",
+  "phoneCountryCode": "+591",
   "phone": "72011223",
   "password": "Conductor2026*",
   "birthDate": "1992-05-14",
@@ -34,13 +35,14 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
 - `firstName` (`string`, requerido).
 - `lastName` (`string`, requerido).
-- `email` (`string`, opcional, único).
-- `phone` (`string`, requerido, único).
+- `email` (`string`, opcional, único, validado en entidad `User`).
+- `phoneCountryCode` (`string`, opcional, default `"+591"`).
+- `phone` (`string`, requerido, único): para Bolivia (`+591`) exige **8 dígitos comenzando con `5`, `6` o `7`** (validado en entidad/modelo `PhoneNumber`).
 - `password` (`string`, requerido, mínimo 6 caracteres).
 - `birthDate` (`YYYY-MM-DD`, requerido, mayor o igual a 18 años).
-- `ciNumber` (`string`, requerido).
-- `ciComplement` (`string`, opcional).
-- `ciIssuedDept` (`"LP" | "CB" | "SC" | "OR" | "PT" | "TJ" | "CH" | "BE" | "PD"`, requerido).
+- `ciNumber` (`string`, requerido, 4–15 dígitos).
+- `ciComplement` (`string`, opcional, hasta 6 caracteres alfanuméricos).
+- `ciIssuedDept` (`enum BoliviaDepartment`: `"LP" | "CB" | "SC" | "OR" | "PT" | "TJ" | "CH" | "BE" | "PD"`, requerido).
 - `address` (`string`, requerido).
 - `affiliateType` (`"SOCIO_TITULAR" | "INQUILINO" | "ASALARIADO"`, opcional, default `"SOCIO_TITULAR"`).
 
@@ -56,14 +58,14 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
     "fullName": "Juan Pablo Mamani Condori",
     "email": "juan.conductor@taxiapp.bo",
     "phone": "+59172011223",
+    "phoneCountryCode": "+591",
+    "phoneNumber": "72011223",
     "avatarUrl": null,
     "status": "ACTIVE",
     "lastLoginAt": null,
     "createdAt": "2026-11-30T16:00:00.000Z"
   },
   "profile": {
-    "userId": "uuid",
-    "branchId": "uuid",
     "birthDate": "1992-05-14",
     "ciNumber": "8345120",
     "ciComplement": "1A",
@@ -82,11 +84,12 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
   }
 }
 ```
+- `dailyQuotaPaidUntil` (`ISO-8601 | null`): fecha y hora hasta la cual el conductor tiene pagada su **cuota diaria / hoja de ruta** en la empresa o sindicato para poder recibir viajes. Si es `null` o venció, no está al día con su cuota diaria.
 
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Datos inválidos, menor de 18 años, formato de CI o celular incorrecto. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Datos inválidos, menor de 18 años, formato de correo, CI o celular incorrecto. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin rol permitido, `ADMIN` sin `branchId`, o `BRANCH_ADMIN` intentando registrar en otra sucursal. |
 | `404` | `NOT_FOUND` | Sucursal no encontrada. |
@@ -95,7 +98,7 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
 
 ---
 
-## 2. Listar conductores
+## 2. Listar y buscar conductores (paginación por cursor)
 
 - **Método y ruta:** `GET /api/v1/drivers`
 - **Quién puede usarlo:** `ADMIN` (ve todos o filtra por `branchId`) y `BRANCH_ADMIN` (siempre filtrado a su propia sucursal).
@@ -105,19 +108,42 @@ Endpoints del **Panel Admin** para alta, consulta, edición y verificación docu
   - `branchId` (`uuid`): solo aplica para `ADMIN`.
   - `verificationStatus` (`"PENDING" | "APPROVED" | "REJECTED"`).
   - `onlyAvailable` (`boolean`): si es `true`, devuelve únicamente conductores `ACTIVE` sin móvil activo asignado.
-  - `search` (`string`): busca por nombre, apellido, nombre completo, número de CI o celular (ideal para buscador/autocomplete).
-  - `limit` (`integer`, `1..100`): límite máximo de resultados.
+  - `search` (`string`): busca por nombre, apellido, nombre completo, número de CI o celular (respaldado por índices `pg_trgm`). Al cambiar `search`, el frontend debe omitir `cursor` para iniciar desde la primera página.
+  - `limit` (`integer`, `1..100`, default `25`): cantidad de registros por página (recomendado en tabla: `25`, `50` o `100`).
+  - `cursor` (`string`): token opaco Base64URL devuelto en `pagination.nextCursor` para pedir la siguiente página.
 
 ### Body
 No requiere.
 
 ### Respuesta (`200 OK`)
-Arreglo de objetos `{ user, profile }` (misma estructura que `POST /api/v1/drivers`, con `ciFrontUrl` y `ciBackUrl` firmadas por 5 minutos si ya fueron subidas).
+DTO liviano optimizado para tabla y buscador (no genera Signed URLs de CI):
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "firstName": "Juan Pablo",
+      "lastName": "Mamani Condori",
+      "avatarUrl": "https://... | null",
+      "ciNumber": "8345120",
+      "ciComplement": "1A",
+      "ciIssuedDept": "LP",
+      "verificationStatus": "APPROVED",
+      "status": "ACTIVE"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "nextCursor": "eyJjcmVhdGVkQXQiOiIyMDI2LTExLTMwVDE2OjAwOjAwLjAwMFoiLCJpZCI6InV1aWQifQ",
+    "hasMore": true
+  }
+}
+```
 
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` | Query params con formato inválido. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Query params con formato inválido o `cursor` corrupto. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Rol no autorizado. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
@@ -137,7 +163,7 @@ Arreglo de objetos `{ user, profile }` (misma estructura que `POST /api/v1/drive
 No requiere.
 
 ### Respuesta (`200 OK`)
-Objeto `{ user, profile }` con `ciFrontUrl` y `ciBackUrl` firmadas temporalmente (300 s).
+Objeto `{ user, profile }` (misma estructura que `POST /api/v1/drivers`, sin repetir `userId` ni `branchId` dentro de `profile`), con `ciFrontUrl` y `ciBackUrl` firmadas temporalmente por 300 segundos y `dailyQuotaPaidUntil` (vigencia de cuota diaria pagada).
 
 ### Errores
 | HTTP | `code` | Motivo |
@@ -153,7 +179,7 @@ Objeto `{ user, profile }` con `ciFrontUrl` y `ciBackUrl` firmadas temporalmente
 ## 4. Actualizar conductor
 
 - **Método y ruta:** `PATCH /api/v1/drivers/:id`
-- **Quién puede usarlo:** `ADMIN` (cualquiera) y `BRANCH_ADMIN` (solo de su sucursal).
+- **Quién puede usarlo:** `ADMIN` (cualquiera, además puede cambiar `branchId`) y `BRANCH_ADMIN` (solo de su sucursal).
 - **Headers:**
   - `Authorization: Bearer <accessToken>`
   - `Content-Type: application/json`
@@ -164,8 +190,11 @@ Objeto `{ user, profile }` con `ciFrontUrl` y `ciBackUrl` firmadas temporalmente
 Todos los campos son opcionales:
 ```json
 {
+  "branchId": "uuid",
   "firstName": "Juan Pablo",
   "lastName": "Mamani Condori",
+  "email": "juan.conductor@taxiapp.bo",
+  "phoneCountryCode": "+591",
   "phone": "72011224",
   "birthDate": "1992-05-14",
   "ciNumber": "8345120",
@@ -175,7 +204,9 @@ Todos los campos son opcionales:
   "affiliateType": "SOCIO_TITULAR"
 }
 ```
-*(Si se envía `phone`, también se sincroniza en Supabase Auth `auth.users`.)*
+- Si se envía `phone` (con o sin `phoneCountryCode`), se sincroniza en PostgreSQL y en Supabase Auth (`auth.users`).
+- Si se envía `email`, se valida y sincroniza en PostgreSQL y en Supabase Auth (`auth.users`).
+- Si se envía `branchId` (solo `ADMIN`), traslada al conductor a la sucursal destino y actualiza `app_metadata` en Supabase Auth.
 
 ### Respuesta (`200 OK`)
 Objeto `{ user, profile }` actualizado.
@@ -183,11 +214,11 @@ Objeto `{ user, profile }` actualizado.
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `:id` inválido, datos incorrectos, menor de 18 años o CI inválido. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `:id` inválido, datos incorrectos, menor de 18 años, correo/CI/celular inválido o `phoneCountryCode` sin `phone`. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
-| `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin permisos sobre esa sucursal o rol no permitido. |
-| `404` | `NOT_FOUND` | Conductor no encontrado. |
-| `409` | `CONFLICT` | Celular o CI ya pertenece a otra cuenta. |
+| `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin permisos sobre esa sucursal, `BRANCH_ADMIN` intentando cambiar `branchId` o rol no permitido. |
+| `404` | `NOT_FOUND` | Conductor o sucursal destino no encontrado. |
+| `409` | `CONFLICT` | Correo, celular o CI ya pertenece a otra cuenta. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
 
 ---

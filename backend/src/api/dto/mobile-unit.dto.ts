@@ -98,7 +98,8 @@ export class CreateMobileUnitDto {
 
   @ApiProperty({
     example: true,
-    description: 'true si el conductor es el propietario; false si pertenece a un socio',
+    description:
+      'true si el conductor es el propietario; false si pertenece a un socio externo (ownerPartnerId) o a otro conductor registrado (ownerDriverId)',
   })
   @IsBoolean()
   driverIsOwner!: boolean;
@@ -106,11 +107,22 @@ export class CreateMobileUnitDto {
   @ApiPropertyOptional({
     format: 'uuid',
     nullable: true,
-    description: 'Requerido cuando driverIsOwner es false (ID de partners)',
+    description:
+      'ID de socio externo (partners.id) cuando driverIsOwner=false y el dueño NO es conductor. Mutuamente excluyente con ownerDriverId.',
   })
   @IsOptional()
   @IsUUID()
   ownerPartnerId?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'ID de conductor propietario (users.id) cuando driverIsOwner=false y el dueño es otro conductor registrado. Mutuamente excluyente con ownerPartnerId.',
+  })
+  @IsOptional()
+  @IsUUID()
+  ownerDriverId?: string | null;
 
   @ApiProperty({ example: '2026-11-30', description: 'Fecha de ingreso (YYYY-MM-DD)' })
   @IsDateString()
@@ -153,10 +165,23 @@ export class UpdateMobileUnitDto {
   @IsBoolean()
   driverIsOwner?: boolean;
 
-  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID de socio externo propietario (partners.id). Mutuamente excluyente con ownerDriverId.',
+  })
   @IsOptional()
   @IsUUID()
   ownerPartnerId?: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'ID de conductor propietario (users.id). Mutuamente excluyente con ownerPartnerId.',
+  })
+  @IsOptional()
+  @IsUUID()
+  ownerDriverId?: string | null;
 
   @ApiPropertyOptional({ example: '2026-11-30' })
   @IsOptional()
@@ -204,14 +229,28 @@ export class ListMobileUnitsQueryDto {
   isActive?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Búsqueda por número de móvil, placa, nombre o CI del conductor',
+    description: 'Búsqueda únicamente por número de móvil, placa o CI del conductor',
     example: '15',
   })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ example: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25)',
+    example: 25,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

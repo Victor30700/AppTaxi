@@ -1,4 +1,9 @@
-import { ExpedidoCode, TariffStrategy } from '../enums/user-role.enum';
+import {
+  BOLIVIA_DEPARTMENT_CODES,
+  ExpedidoCode,
+  TariffStrategy,
+} from '../enums/user-role.enum';
+import { ValidationDomainException } from '../exceptions/domain.exception';
 
 export interface BranchProps {
   id: string;
@@ -20,9 +25,15 @@ export class Branch {
   readonly updatedAt: Date;
 
   constructor(props: BranchProps) {
+    const normalizedDept = props.departmentCode.trim().toUpperCase() as ExpedidoCode;
+    if (!BOLIVIA_DEPARTMENT_CODES.includes(normalizedDept)) {
+      throw new ValidationDomainException(
+        `Código de departamento boliviano inválido: "${props.departmentCode}".`,
+      );
+    }
     this.id = props.id;
-    this.departmentCode = props.departmentCode;
-    this.name = props.name;
+    this.departmentCode = normalizedDept;
+    this.name = props.name.trim();
     this.tariffStrategy = props.tariffStrategy;
     this.isActive = props.isActive;
     this.createdAt = props.createdAt;

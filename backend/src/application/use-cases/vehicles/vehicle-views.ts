@@ -58,6 +58,43 @@ export function toVehicleModelView(model: VehicleModel): VehicleModelView {
   };
 }
 
+export interface VehicleListItemView {
+  id: string;
+  plate: string;
+  brandName: string;
+  modelName: string;
+  year: number;
+  color: string;
+  photoUrl: string | null;
+  status: string;
+  isAssigned: boolean;
+}
+
+export interface VehicleCursorPaginationMeta {
+  limit: number;
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface PaginatedVehiclesView {
+  data: VehicleListItemView[];
+  pagination: VehicleCursorPaginationMeta;
+}
+
+export function toVehicleListItemView(vehicle: Vehicle): VehicleListItemView {
+  return {
+    id: vehicle.id,
+    plate: vehicle.plate,
+    brandName: vehicle.brandName,
+    modelName: vehicle.modelName,
+    year: vehicle.year,
+    color: vehicle.color,
+    photoUrl: vehicle.photoUrl,
+    status: vehicle.status,
+    isAssigned: vehicle.isAssigned,
+  };
+}
+
 export function toVehicleView(vehicle: Vehicle): VehicleView {
   return {
     id: vehicle.id,

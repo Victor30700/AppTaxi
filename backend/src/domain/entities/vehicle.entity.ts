@@ -1,6 +1,7 @@
 import { VehiclePhotoTag } from '../enums/fleet.enum';
 import { VehicleStatus } from '../enums/vehicle-status.enum';
 import { ValidationDomainException } from '../exceptions/domain.exception';
+import { normalizeVehiclePlate } from '../value-objects/vehicle-plate.vo';
 
 export interface VehiclePhoto {
   tag: VehiclePhotoTag;
@@ -44,15 +45,17 @@ export class Vehicle {
   readonly updatedAt: Date;
 
   constructor(props: VehicleProps) {
+    Vehicle.assertValidYear(props.year);
+    const validatedPlate = normalizeVehiclePlate(props.plate);
     this.id = props.id;
     this.branchId = props.branchId;
     this.brandId = props.brandId;
     this.brandName = props.brandName;
     this.modelId = props.modelId;
     this.modelName = props.modelName;
-    this.plate = props.plate;
+    this.plate = validatedPlate;
     this.year = props.year;
-    this.color = props.color;
+    this.color = props.color.trim();
     this.photoUrl = props.photoUrl;
     this.photos = props.photos;
     this.status = props.status;

@@ -7,10 +7,12 @@ import {
   ValidationDomainException,
 } from '../../../domain/exceptions/domain.exception';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
+import { ImageOptimizerPort } from '../../../domain/ports/image-optimizer.port';
 import {
   MediaStoragePort,
   UploadFileInput,
 } from '../../../domain/ports/media-storage.port';
+import { MobileUnitRepositoryPort } from '../../../domain/ports/mobile-unit-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
 
@@ -38,6 +40,7 @@ export class UploadProfileAvatarUseCase {
   constructor(
     private readonly userRepo: UserRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
+    private readonly imageOptimizer: ImageOptimizerPort,
   ) {}
 
   async execute(
@@ -63,7 +66,11 @@ export class UploadProfileAvatarUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
-    const avatarUrl = await this.mediaStorage.uploadAvatar(targetUserId, file);
+    const optimized = await this.imageOptimizer.optimize(file, 'AVATAR');
+    const avatarUrl = await this.mediaStorage.uploadAvatar(
+      targetUserId,
+      optimized,
+    );
     await this.userRepo.updateOwnProfile(targetUserId, { avatarUrl });
 
     return { avatarUrl };
@@ -74,6 +81,7 @@ export class UploadDriverDocumentUseCase {
   constructor(
     private readonly driverRepo: DriverProfileRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
+    private readonly imageOptimizer: ImageOptimizerPort,
   ) {}
 
   async execute(
@@ -99,11 +107,12 @@ export class UploadDriverDocumentUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
+    const optimized = await this.imageOptimizer.optimize(file, 'DOCUMENT_OCR');
     const path = await this.mediaStorage.uploadDriverDocument(
       driver.profile.branchId,
       driverUserId,
       side,
-      file,
+      optimized,
     );
 
     await this.driverRepo.updateDocumentPaths(
@@ -119,7 +128,9 @@ export class UploadDriverDocumentUseCase {
 export class UploadVehiclePhotoUseCase {
   constructor(
     private readonly vehicleRepo: VehicleRepositoryPort,
+    private readonly mobileUnitRepo: MobileUnitRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
+    private readonly imageOptimizer: ImageOptimizerPort,
   ) {}
 
   async execute(
@@ -140,15 +151,29 @@ export class UploadVehiclePhotoUseCase {
       actor.role === UserRole.BRANCH_ADMIN &&
       vehicle.branchId === actor.branchId;
 
-    if (!isGlobalAdmin && !isSameBranchAdmin) {
-      throw new ForbiddenBranchScopeException();
+    let isAssignedDriver = false;
+    if (actor.role === UserRole.DRIVER) {
+      const activeMobile = await this.mobileUnitRepo.findActiveByDriverId(
+        actor.id,
+      );
+      isAssignedDriver = activeMobile?.vehicleId === vehicleId;
     }
 
+    if (!isGlobalAdmin && !isSameBranchAdmin && !isAssignedDriver) {
+      throw new ForbiddenBranchScopeException(
+        actor.role === UserRole.DRIVER
+          ? 'Solo puedes subir fotos del vehículo asignado a tu móvil activo.'
+          : undefined,
+      );
+    }
+
+    const preset = tag === VehiclePhotoTag.PLATE ? 'DOCUMENT_OCR' : 'VEHICLE';
+    const optimized = await this.imageOptimizer.optimize(file, preset);
     const photoUrl = await this.mediaStorage.uploadVehiclePhoto(
       vehicle.branchId,
       vehicleId,
       tag,
-      file,
+      optimized,
     );
     await this.vehicleRepo.upsertPhoto(vehicleId, tag, photoUrl);
 

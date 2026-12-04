@@ -27,12 +27,13 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
   }
 
   private resolveExtension(file: UploadFileInput): string {
+    if (file.mimeType === 'image/webp') return '.webp';
+    if (file.mimeType === 'image/png') return '.png';
+    if (file.mimeType === 'image/jpeg') return '.jpg';
     const ext = path.extname(file.originalName).toLowerCase();
     if (ext === '.jpg' || ext === '.jpeg' || ext === '.png' || ext === '.webp') {
       return ext;
     }
-    if (file.mimeType === 'image/png') return '.png';
-    if (file.mimeType === 'image/webp') return '.webp';
     return '.jpg';
   }
 

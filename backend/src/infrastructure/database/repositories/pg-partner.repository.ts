@@ -85,17 +85,25 @@ export class PgPartnerRepository extends PartnerRepositoryPort {
         `(first_name ILIKE ${p} OR last_name ILIKE ${p} OR (first_name || ' ' || last_name) ILIKE ${p} OR phone ILIKE ${p})`,
       );
     }
+    if (filter.cursor) {
+      params.push(filter.cursor.createdAt.toISOString(), filter.cursor.id);
+      const createdAtParam = `$${params.length - 1}`;
+      const idParam = `$${params.length}`;
+      conditions.push(
+        `(created_at, id) < (${createdAtParam}::timestamptz, ${idParam}::uuid)`,
+      );
+    }
 
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     let limitClause = '';
     if (filter.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 100));
+      params.push(Math.min(filter.limit, 101));
       limitClause = `LIMIT $${params.length}`;
     }
 
     const res = await this.db.query<PartnerRow>(
-      `SELECT * FROM ${this.db.table('partners')} ${whereClause} ORDER BY created_at DESC ${limitClause}`,
+      `SELECT * FROM ${this.db.table('partners')} ${whereClause} ORDER BY created_at DESC, id DESC ${limitClause}`,
       params,
     );
     return res.rows.map(mapPartnerRow);

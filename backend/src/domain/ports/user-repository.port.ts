@@ -20,6 +20,11 @@ export interface UpdateOwnUserInput {
   avatarUrl?: string | null;
 }
 
+export interface UpdateUserByAdminInput extends UpdateOwnUserInput {
+  email?: string | null;
+  branchId?: string | null;
+}
+
 export abstract class UserRepositoryPort {
   abstract findById(id: string): Promise<User | null>;
   abstract findByEmail(email: string): Promise<User | null>;
@@ -28,6 +33,10 @@ export abstract class UserRepositoryPort {
   abstract updateOwnProfile(
     userId: string,
     input: UpdateOwnUserInput,
+  ): Promise<User>;
+  abstract updateByAdmin(
+    userId: string,
+    input: UpdateUserByAdminInput,
   ): Promise<User>;
   abstract updateStatus(userId: string, status: UserStatus): Promise<User>;
   abstract touchLastLogin(userId: string): Promise<void>;

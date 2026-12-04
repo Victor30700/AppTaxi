@@ -5,7 +5,6 @@ import {
   ConflictDomainException,
   EntityNotFoundException,
   ForbiddenBranchScopeException,
-  ValidationDomainException,
 } from '../../../domain/exceptions/domain.exception';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { VehicleCatalogRepositoryPort } from '../../../domain/ports/vehicle-catalog-repository.port';
@@ -18,7 +17,6 @@ import { toVehicleView, VehicleView } from './vehicle-views';
 
 export interface RegisterVehicleCommand {
   branchId?: string;
-  brandId: string;
   modelId: string;
   plate: string;
   year: number;
@@ -60,19 +58,9 @@ export class RegisterVehicleUseCase {
       throw new EntityNotFoundException('Sucursal', targetBranchId);
     }
 
-    const brand = await this.catalogRepo.findBrandById(command.brandId);
-    if (!brand) {
-      throw new EntityNotFoundException('Marca de vehículo', command.brandId);
-    }
-
     const model = await this.catalogRepo.findModelById(command.modelId);
     if (!model) {
       throw new EntityNotFoundException('Modelo de vehículo', command.modelId);
-    }
-    if (model.brandId !== brand.id) {
-      throw new ValidationDomainException(
-        `El modelo "${model.name}" no pertenece a la marca "${brand.name}".`,
-      );
     }
 
     Vehicle.assertValidYear(command.year);
@@ -88,7 +76,7 @@ export class RegisterVehicleUseCase {
 
     const created = await this.vehicleRepo.create({
       branchId: targetBranchId,
-      brandId: brand.id,
+      brandId: model.brandId,
       modelId: model.id,
       plate: normalizedPlate,
       year: command.year,

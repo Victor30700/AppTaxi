@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -34,7 +35,22 @@ export class RegisterPartnerDto {
   @IsNotEmpty()
   lastName!: string;
 
-  @ApiProperty({ example: '71544332' })
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (default "+591" para Bolivia)',
+    example: '+591',
+    default: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
+
+  @ApiProperty({
+    description: 'Número celular nacional (en Bolivia +591: 8 dígitos iniciando en 5, 6 o 7)',
+    example: '71544332',
+  })
   @IsString()
   @IsNotEmpty()
   phone!: string;
@@ -60,6 +76,17 @@ export class UpdatePartnerDto {
   @IsString()
   @IsNotEmpty()
   lastName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Código telefónico de país (enviar junto con phone; default "+591")',
+    example: '+591',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[1-9][0-9]{0,3}$/, {
+    message: 'phoneCountryCode debe tener formato internacional válido (ej. +591).',
+  })
+  phoneCountryCode?: string;
 
   @ApiPropertyOptional({ example: '71544339' })
   @IsOptional()
@@ -112,7 +139,21 @@ export class ListPartnersQueryDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ example: 15, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25)',
+    example: 25,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

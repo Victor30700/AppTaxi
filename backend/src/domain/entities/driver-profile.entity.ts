@@ -4,6 +4,7 @@ import {
   VerificationStatus,
 } from '../enums/user-role.enum';
 import { ValidationDomainException } from '../exceptions/domain.exception';
+import { BolivianCi } from '../value-objects/bolivian-ci.vo';
 
 export interface DriverProfileProps {
   userId: string;
@@ -47,13 +48,19 @@ export class DriverProfile {
   readonly updatedAt: Date;
 
   constructor(props: DriverProfileProps) {
+    DriverProfile.assertAdult(props.birthDate);
+    const validatedCi = BolivianCi.create(
+      props.ciNumber,
+      props.ciIssuedDept,
+      props.ciComplement,
+    );
     this.userId = props.userId;
     this.branchId = props.branchId;
     this.birthDate = props.birthDate;
-    this.ciNumber = props.ciNumber;
-    this.ciComplement = props.ciComplement;
-    this.ciIssuedDept = props.ciIssuedDept;
-    this.address = props.address;
+    this.ciNumber = validatedCi.ciNumber;
+    this.ciComplement = validatedCi.ciComplement;
+    this.ciIssuedDept = validatedCi.ciIssuedDept;
+    this.address = props.address.trim();
     this.ciFrontPath = props.ciFrontPath;
     this.ciBackPath = props.ciBackPath;
     this.affiliateType = props.affiliateType;

@@ -2,7 +2,7 @@
 
 Base URL: `/api/v1`
 
-Endpoints del **Panel Admin** para gestionar el catálogo global de marcas y modelos (`vehicle-brands`, `vehicle-models`) y el registro/consulta de vehículos por sucursal (`vehicles`), incluyendo filtro de disponibilidad (`onlyAvailable=true`) para emparejar vehículos sin asignar con conductores/móviles.
+Endpoints del **Panel Admin** para gestionar el catálogo global de marcas y modelos (`vehicle-brands`, `vehicle-models`) y el registro/consulta paginada de vehículos por sucursal (`vehicles`), incluyendo filtro de disponibilidad (`onlyAvailable=true`) y búsqueda por placa.
 
 ---
 
@@ -100,7 +100,7 @@ No requiere.
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` | `brandId` no es un UUID válido. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `brandId` no es un UUID válido. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` | Rol no permitido. |
 | `404` | `NOT_FOUND` | La marca indicada en `brandId` no existe. |
@@ -161,7 +161,6 @@ No requiere.
 ```json
 {
   "branchId": "uuid",
-  "brandId": "uuid",
   "modelId": "uuid",
   "plate": "2458-XYZ",
   "year": 2021,
@@ -169,8 +168,7 @@ No requiere.
 }
 ```
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
-- `brandId` (`uuid`, requerido).
-- `modelId` (`uuid`, requerido, debe pertenecer a `brandId`).
+- `modelId` (`uuid`, requerido): el backend deduce y asigna automáticamente la marca (`brandId`) asociada a ese modelo.
 - `plate` (`string`, requerido, única normalizada sin espacios/guiones).
 - `year` (`integer`, requerido, entre `1950` y el año actual + 1).
 - `color` (`string`, requerido).
@@ -212,16 +210,16 @@ No requiere.
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Campos inválidos, año fuera de rango, placa inválida o `modelId` no pertenece a `brandId`. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Campos inválidos, año fuera de rango o placa inválida. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin rol permitido, `ADMIN` sin `branchId` o `BRANCH_ADMIN` intentando registrar en otra sucursal. |
-| `404` | `NOT_FOUND` | Sucursal, marca o modelo no encontrado. |
+| `404` | `NOT_FOUND` | Sucursal o modelo no encontrado. |
 | `409` | `CONFLICT` | Ya existe un vehículo registrado con esa placa. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
 
 ---
 
-## 6. Listar vehículos
+## 6. Listar y buscar vehículos por placa (paginación por cursor)
 
 - **Método y ruta:** `GET /api/v1/vehicles`
 - **Quién puede usarlo:** `ADMIN` (ve todos o filtra por `branchId`) y `BRANCH_ADMIN` (siempre filtrado a su propia sucursal).
@@ -233,19 +231,42 @@ No requiere.
   - `status` (`"ACTIVE" | "INACTIVE" | "MAINTENANCE"`): ignorado si `onlyAvailable=true`.
   - `brandId` (`uuid`).
   - `modelId` (`uuid`).
-  - `search` (`string`): busca por placa, marca, modelo o color (ideal para buscador/autocomplete).
-  - `limit` (`integer`, `1..100`): límite máximo de resultados para el buscador.
+  - `search` (`string`): busca únicamente por **placa** (`plate`, respaldado por índice `pg_trgm`).
+  - `limit` (`integer`, `1..100`, default `25`): cantidad de registros por página (recomendado: `25`, `50` o `100`).
+  - `cursor` (`string`): token opaco Base64URL devuelto en `pagination.nextCursor` para pedir la siguiente página.
 
 ### Body
 No requiere.
 
 ### Respuesta (`200 OK`)
-Arreglo de objetos `VehicleView` (misma estructura que `POST /api/v1/vehicles`).
+DTO liviano optimizado para tabla y buscador (no incluye el arreglo `photos[]`; solo la portada `photoUrl`):
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "plate": "2458-XYZ",
+      "brandName": "Toyota",
+      "modelName": "Corolla",
+      "year": 2021,
+      "color": "Blanco Perla",
+      "photoUrl": "https://... | null",
+      "status": "ACTIVE",
+      "isAssigned": false
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "nextCursor": "eyJjcmVhdGVkQXQiOiIyMDI2LTExLTMwVDE3OjAwOjAwLjAwMFoiLCJpZCI6InV1aWQifQ",
+    "hasMore": true
+  }
+}
+```
 
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` | Parámetros de consulta inválidos. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Parámetros de consulta o `cursor` inválidos. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Rol no permitido. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
@@ -265,7 +286,7 @@ Arreglo de objetos `VehicleView` (misma estructura que `POST /api/v1/vehicles`).
 No requiere.
 
 ### Respuesta (`200 OK`)
-Objeto `VehicleView`.
+Objeto `VehicleView` completo (incluyendo `branchId`, `brandId`, `modelId` y todas las fotos etiquetadas en `photos[]`).
 
 ### Errores
 | HTTP | `code` | Motivo |
@@ -292,7 +313,6 @@ Objeto `VehicleView`.
 Todos los campos son opcionales:
 ```json
 {
-  "brandId": "uuid",
   "modelId": "uuid",
   "plate": "2458-XYZ",
   "year": 2022,
@@ -300,6 +320,7 @@ Todos los campos son opcionales:
   "status": "MAINTENANCE"
 }
 ```
+*(Si se envía `modelId`, actualiza automáticamente `brandId` según la marca del nuevo modelo.)*
 
 ### Respuesta (`200 OK`)
 Objeto `VehicleView` actualizado.
@@ -307,9 +328,9 @@ Objeto `VehicleView` actualizado.
 ### Errores
 | HTTP | `code` | Motivo |
 | :--- | :--- | :--- |
-| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `:id` inválido, año/placa inválidos o `modelId` no pertenece a `brandId`. |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `:id` inválido o año/placa inválidos. |
 | `401` | `UNAUTHORIZED` | Token faltante o inválido. |
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin permisos sobre esa sucursal o rol no permitido. |
-| `404` | `NOT_FOUND` | Vehículo, marca o modelo no encontrado. |
+| `404` | `NOT_FOUND` | Vehículo o modelo no encontrado. |
 | `409` | `CONFLICT` | Ya existe otro vehículo con esa placa. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |

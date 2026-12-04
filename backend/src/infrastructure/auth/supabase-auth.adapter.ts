@@ -156,6 +156,27 @@ export class SupabaseAuthAdapter extends AuthGatewayPort {
     }
   }
 
+  async updateAuthUserEmail(userId: string, email: string): Promise<void> {
+    const admin = this.db.getSupabaseAdmin();
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      email,
+      email_confirm: true,
+    });
+    if (error) {
+      const msg = error.message ?? 'Error actualizando correo en Supabase Auth.';
+      if (
+        msg.toLowerCase().includes('already') ||
+        msg.toLowerCase().includes('registered') ||
+        msg.toLowerCase().includes('exists')
+      ) {
+        throw new ConflictDomainException(
+          'Ese correo electrónico ya está registrado en el proveedor de identidad.',
+        );
+      }
+      throw new Error(`Error actualizando correo en Supabase Auth: ${msg}`);
+    }
+  }
+
   async updateAuthUserMetadata(
     userId: string,
     metadata: { role: UserRole; branchId: string | null },

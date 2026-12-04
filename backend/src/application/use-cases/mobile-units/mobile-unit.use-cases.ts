@@ -10,10 +10,57 @@ import {
 } from '../../../domain/exceptions/domain.exception';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
-import { MobileUnitRepositoryPort } from '../../../domain/ports/mobile-unit-repository.port';
+import {
+  MobileUnitCursor,
+  MobileUnitRepositoryPort,
+} from '../../../domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from '../../../domain/ports/partner-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
-import { MobileUnitView, toMobileUnitView } from './mobile-unit-views';
+import {
+  MobileUnitView,
+  PaginatedMobileUnitsView,
+  toMobileUnitListItemView,
+  toMobileUnitView,
+} from './mobile-unit-views';
+
+const DEFAULT_LIMIT = 25;
+const MAX_LIMIT = 100;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function encodeMobileUnitCursor(createdAt: Date, id: string): string {
+  return Buffer.from(
+    JSON.stringify({ createdAt: createdAt.toISOString(), id }),
+    'utf8',
+  ).toString('base64url');
+}
+
+function decodeMobileUnitCursor(rawCursor: string): MobileUnitCursor {
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(rawCursor.trim(), 'base64url').toString('utf8'),
+    ) as { createdAt?: unknown; id?: unknown };
+
+    if (
+      typeof decoded.createdAt !== 'string' ||
+      typeof decoded.id !== 'string' ||
+      !UUID_REGEX.test(decoded.id)
+    ) {
+      throw new Error('Malformed cursor payload');
+    }
+
+    const createdAt = new Date(decoded.createdAt);
+    if (Number.isNaN(createdAt.getTime())) {
+      throw new Error('Invalid cursor date');
+    }
+
+    return { createdAt, id: decoded.id };
+  } catch {
+    throw new ValidationDomainException(
+      'El token cursor de paginación es inválido o está corrupto.',
+    );
+  }
+}
 
 function normalizeMobileNumber(raw: string): string {
   const cleaned = raw.trim().toUpperCase();
@@ -34,6 +81,7 @@ export interface CreateMobileUnitCommand {
   mobileTypeId: string;
   driverIsOwner: boolean;
   ownerPartnerId?: string | null;
+  ownerDriverId?: string | null;
   entryDate: string;
   affiliateType: PartnerAffiliateType;
 }
@@ -142,23 +190,62 @@ export class CreateMobileUnitUseCase {
       throw new EntityNotFoundException('Tipo de móvil', command.mobileTypeId);
     }
 
+    let resolvedDriverIsOwner = command.driverIsOwner;
     let ownerPartnerId: string | null = null;
+    let ownerDriverId: string | null = null;
+
     if (!command.driverIsOwner) {
-      if (!command.ownerPartnerId) {
+      const hasPartner = Boolean(command.ownerPartnerId);
+      const hasOwnerDriver = Boolean(command.ownerDriverId);
+
+      if (hasPartner && hasOwnerDriver) {
         throw new ValidationDomainException(
-          'Debes seleccionar un socio propietario (ownerPartnerId) cuando driverIsOwner es false.',
+          'Envía únicamente ownerPartnerId (socio externo) o ownerDriverId (conductor propietario), no ambos a la vez.',
         );
       }
-      const partner = await this.partnerRepo.findById(command.ownerPartnerId);
-      if (!partner || !partner.isActive) {
-        throw new EntityNotFoundException('Socio', command.ownerPartnerId);
-      }
-      if (partner.branchId !== targetBranchId) {
+      if (!hasPartner && !hasOwnerDriver) {
         throw new ValidationDomainException(
-          'El socio seleccionado no pertenece a esta sucursal.',
+          'Cuando driverIsOwner es false debes enviar ownerPartnerId (socio externo) o ownerDriverId (conductor propietario).',
         );
       }
-      ownerPartnerId = partner.id;
+
+      if (command.ownerPartnerId) {
+        const partner = await this.partnerRepo.findById(command.ownerPartnerId);
+        if (!partner || !partner.isActive) {
+          throw new EntityNotFoundException('Socio', command.ownerPartnerId);
+        }
+        if (partner.branchId !== targetBranchId) {
+          throw new ValidationDomainException(
+            'El socio seleccionado no pertenece a esta sucursal.',
+          );
+        }
+        ownerPartnerId = partner.id;
+      } else if (command.ownerDriverId) {
+        if (command.ownerDriverId === driver.user.id) {
+          resolvedDriverIsOwner = true;
+        } else {
+          const ownerDriver = await this.driverRepo.findByUserId(
+            command.ownerDriverId,
+          );
+          if (!ownerDriver) {
+            throw new EntityNotFoundException(
+              'Conductor propietario',
+              command.ownerDriverId,
+            );
+          }
+          if (!ownerDriver.user.isActive()) {
+            throw new ValidationDomainException(
+              'El conductor propietario seleccionado no se encuentra activo.',
+            );
+          }
+          if (ownerDriver.profile.branchId !== targetBranchId) {
+            throw new ValidationDomainException(
+              'El conductor propietario seleccionado no pertenece a esta sucursal.',
+            );
+          }
+          ownerDriverId = ownerDriver.user.id;
+        }
+      }
     }
 
     const entryDate = new Date(command.entryDate);
@@ -173,8 +260,9 @@ export class CreateMobileUnitUseCase {
       vehicleId: vehicle.id,
       groupId: group.id,
       mobileTypeId: mobileType.id,
-      driverIsOwner: command.driverIsOwner,
+      driverIsOwner: resolvedDriverIsOwner,
       ownerPartnerId,
+      ownerDriverId,
       entryDate,
       affiliateType: command.affiliateType,
     });
@@ -189,6 +277,7 @@ export interface ListMobileUnitsQuery {
   mobileTypeId?: string;
   isActive?: boolean;
   search?: string;
+  cursor?: string;
   limit?: number;
 }
 
@@ -198,7 +287,7 @@ export class ListMobileUnitsUseCase {
   async execute(
     actor: User,
     query: ListMobileUnitsQuery,
-  ): Promise<MobileUnitView[]> {
+  ): Promise<PaginatedMobileUnitsView> {
     let scopedBranchId: string | undefined;
     if (actor.role === UserRole.ADMIN) {
       scopedBranchId = query.branchId;
@@ -208,16 +297,37 @@ export class ListMobileUnitsUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
-    const units = await this.mobileUnitRepo.findAll({
+    const limit = Math.min(Math.max(query.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const decodedCursor = query.cursor?.trim()
+      ? decodeMobileUnitCursor(query.cursor)
+      : undefined;
+
+    const rows = await this.mobileUnitRepo.findAll({
       branchId: scopedBranchId,
       groupId: query.groupId,
       mobileTypeId: query.mobileTypeId,
       isActive: query.isActive,
       search: query.search?.trim() || undefined,
-      limit: query.limit,
+      cursor: decodedCursor,
+      limit: limit + 1,
     });
 
-    return units.map(toMobileUnitView);
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const lastRow = pageRows[pageRows.length - 1];
+    const nextCursor =
+      hasMore && lastRow
+        ? encodeMobileUnitCursor(lastRow.createdAt, lastRow.id)
+        : null;
+
+    return {
+      data: pageRows.map(toMobileUnitListItemView),
+      pagination: {
+        limit,
+        nextCursor,
+        hasMore,
+      },
+    };
   }
 }
 
@@ -249,6 +359,7 @@ export interface UpdateMobileUnitCommand {
   mobileTypeId?: string;
   driverIsOwner?: boolean;
   ownerPartnerId?: string | null;
+  ownerDriverId?: string | null;
   entryDate?: string;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
@@ -366,28 +477,73 @@ export class UpdateMobileUnitUseCase {
       }
     }
 
-    const nextDriverIsOwner = command.driverIsOwner ?? existing.driverIsOwner;
-    let nextOwnerPartnerId =
-      command.ownerPartnerId !== undefined
-        ? command.ownerPartnerId
-        : existing.ownerPartnerId;
+    if (command.ownerPartnerId && command.ownerDriverId) {
+      throw new ValidationDomainException(
+        'Envía únicamente ownerPartnerId (socio externo) o ownerDriverId (conductor propietario), no ambos a la vez.',
+      );
+    }
+
+    let nextDriverIsOwner = command.driverIsOwner ?? existing.driverIsOwner;
+    let nextOwnerPartnerId = existing.ownerPartnerId;
+    let nextOwnerDriverId = existing.ownerDriverId;
+
+    if (command.ownerPartnerId !== undefined) {
+      nextOwnerPartnerId = command.ownerPartnerId;
+      if (command.ownerPartnerId) {
+        nextOwnerDriverId = null;
+      }
+    }
+    if (command.ownerDriverId !== undefined) {
+      nextOwnerDriverId = command.ownerDriverId;
+      if (command.ownerDriverId) {
+        nextOwnerPartnerId = null;
+      }
+    }
 
     if (nextDriverIsOwner) {
       nextOwnerPartnerId = null;
+      nextOwnerDriverId = null;
     } else {
-      if (!nextOwnerPartnerId) {
+      if (!nextOwnerPartnerId && !nextOwnerDriverId) {
         throw new ValidationDomainException(
-          'Debes indicar ownerPartnerId cuando driverIsOwner es false.',
+          'Cuando driverIsOwner es false debes enviar ownerPartnerId (socio externo) o ownerDriverId (conductor propietario).',
         );
       }
-      const partner = await this.partnerRepo.findById(nextOwnerPartnerId);
-      if (!partner || !partner.isActive) {
-        throw new EntityNotFoundException('Socio', nextOwnerPartnerId);
-      }
-      if (partner.branchId !== existing.branchId) {
-        throw new ValidationDomainException(
-          'El socio propietario no pertenece a la sucursal del móvil.',
-        );
+      if (nextOwnerPartnerId) {
+        const partner = await this.partnerRepo.findById(nextOwnerPartnerId);
+        if (!partner || !partner.isActive) {
+          throw new EntityNotFoundException('Socio', nextOwnerPartnerId);
+        }
+        if (partner.branchId !== existing.branchId) {
+          throw new ValidationDomainException(
+            'El socio propietario no pertenece a la sucursal del móvil.',
+          );
+        }
+      } else if (nextOwnerDriverId) {
+        if (nextOwnerDriverId === nextDriverId) {
+          nextDriverIsOwner = true;
+          nextOwnerDriverId = null;
+          nextOwnerPartnerId = null;
+        } else {
+          const ownerDriver =
+            await this.driverRepo.findByUserId(nextOwnerDriverId);
+          if (!ownerDriver) {
+            throw new EntityNotFoundException(
+              'Conductor propietario',
+              nextOwnerDriverId,
+            );
+          }
+          if (!ownerDriver.user.isActive()) {
+            throw new ValidationDomainException(
+              'El conductor propietario seleccionado no se encuentra activo.',
+            );
+          }
+          if (ownerDriver.profile.branchId !== existing.branchId) {
+            throw new ValidationDomainException(
+              'El conductor propietario no pertenece a la sucursal del móvil.',
+            );
+          }
+        }
       }
     }
 
@@ -402,13 +558,15 @@ export class UpdateMobileUnitUseCase {
     const updated = await this.mobileUnitRepo.update(
       mobileUnitId,
       {
-        mobileNumber: command.mobileNumber !== undefined ? nextMobileNumber : undefined,
+        mobileNumber:
+          command.mobileNumber !== undefined ? nextMobileNumber : undefined,
         driverId: command.driverId,
         vehicleId: command.vehicleId,
         groupId: command.groupId,
         mobileTypeId: command.mobileTypeId,
         driverIsOwner: nextDriverIsOwner,
         ownerPartnerId: nextOwnerPartnerId,
+        ownerDriverId: nextOwnerDriverId,
         entryDate: parsedEntryDate,
         affiliateType: command.affiliateType,
         isActive: command.isActive,

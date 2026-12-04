@@ -5,7 +5,8 @@ import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profil
 import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
 import { PassengerProfileRepositoryPort } from '../../../domain/ports/passenger-profile-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
-import { normalizePhoneNumber } from '../../../domain/value-objects/bolivian-ci.vo';
+import { Email } from '../../../domain/value-objects/email.vo';
+import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import {
   assembleCurrentUserView,
   AuthenticatedSessionView,
@@ -13,6 +14,7 @@ import {
 
 export interface LoginCommand {
   identifier: string;
+  phoneCountryCode?: string;
   password: string;
 }
 
@@ -32,12 +34,16 @@ export class LoginUseCase {
 
     let authResult: { userId: string; tokens: import('../../../domain/ports/auth-gateway.port').AuthTokens };
     if (isEmail) {
+      const normalizedEmail = Email.create(trimmedIdentifier).value;
       authResult = await this.authGateway.signInWithEmail(
-        trimmedIdentifier.toLowerCase(),
+        normalizedEmail,
         command.password,
       );
     } else {
-      const normalizedPhone = normalizePhoneNumber(trimmedIdentifier);
+      const normalizedPhone = PhoneNumber.parse(
+        trimmedIdentifier,
+        command.phoneCountryCode,
+      ).e164;
       try {
         authResult = await this.authGateway.signInWithPhone(
           normalizedPhone,
