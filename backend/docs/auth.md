@@ -21,7 +21,7 @@ Base URL: `/api/v1/auth`
 ```
 - `identifier` (`string`, requerido): correo electrónico o celular (8 dígitos bolivianos comenzando en `5`, `6` o `7`, o formato E.164 `+591...`).
 - `phoneCountryCode` (`string`, opcional, default `"+591"`): prefijo telefónico cuando `identifier` es un número nacional.
-- `password` (`string`, requerido, mínimo 6 caracteres).
+- `password` (`string`, requerido, mínimo 6 caracteres, debe incluir letras y números).
 
 ### Respuesta (`200 OK`)
 ```json
@@ -45,6 +45,7 @@ Base URL: `/api/v1/auth`
     "phoneNumber": "70000000",
     "avatarUrl": "string | null",
     "status": "ACTIVE",
+    "mustChangePassword": false,
     "lastLoginAt": "2026-11-30T16:00:00.000Z",
     "createdAt": "2026-11-17T20:00:00.000Z"
   },
@@ -98,7 +99,7 @@ Base URL: `/api/v1/auth`
 - `phoneCountryCode` (`string`, opcional, default `"+591"`)
 - `phone` (`string`, requerido, único): para Bolivia (`+591`), 8 dígitos iniciando en `5`, `6` o `7`
 - `email` (`string`, opcional, único): formato de correo válido
-- `password` (`string`, requerido, mínimo 6 caracteres)
+- `password` (`string`, requerido, mínimo 6 caracteres, debe incluir letras y números)
 - `defaultPaymentMethod` (`"CASH" | "QR"`, opcional, default `"CASH"`, preferencia por defecto del pasajero)
 - `emergencyContactName` (`string`, opcional)
 - `emergencyContactPhoneCountryCode` (`string`, opcional, default `"+591"`)
@@ -126,6 +127,7 @@ Base URL: `/api/v1/auth`
     "phoneNumber": "70012345",
     "avatarUrl": null,
     "status": "ACTIVE",
+    "mustChangePassword": false,
     "lastLoginAt": null,
     "createdAt": "2026-11-30T16:00:00.000Z"
   },
@@ -207,6 +209,7 @@ No requiere.
     "phoneNumber": "70000000",
     "avatarUrl": "string | null",
     "status": "ACTIVE",
+    "mustChangePassword": false,
     "lastLoginAt": "2026-11-30T16:00:00.000Z",
     "createdAt": "2026-11-17T20:00:00.000Z"
   },
@@ -222,3 +225,111 @@ No requiere.
 | `401` | `UNAUTHORIZED` | Falta el header `Authorization`, JWT inválido/expirado o cuenta no activa. |
 | `404` | `NOT_FOUND` | Usuario no encontrado en la base de datos. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+
+---
+
+## 5. Cambiar contraseña (usuario autenticado)
+
+- **Método y ruta:** `PATCH /api/v1/auth/password`
+- **Acceso:** Autenticado (todos los roles: `ADMIN`, `BRANCH_ADMIN`, `DRIVER`, `PASSENGER`). Usa el usuario del JWT.
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "currentPassword": "TempPass123",
+  "newPassword": "MiClave2026"
+}
+```
+- `currentPassword` (`string`, requerido): contraseña actual del usuario.
+- `newPassword` (`string`, requerido): mínimo 6 caracteres, debe incluir al menos una letra y un número, y ser distinta a `currentPassword`.
+
+### Respuesta (`200 OK`)
+Actualiza la contraseña en Supabase Auth, marca `mustChangePassword = false` y devuelve nuevos tokens para mantener la sesión activa:
+```json
+{
+  "message": "Contraseña actualizada correctamente.",
+  "tokens": {
+    "accessToken": "eyJhbGciOi...",
+    "refreshToken": "v1.MR...",
+    "expiresIn": 3600,
+    "tokenType": "bearer"
+  }
+}
+```
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | `newPassword` no cumple formato (mín. 6 caracteres con letras y números) o es igual a `currentPassword`. |
+| `401` | `UNAUTHORIZED` | Token inválido o `currentPassword` incorrecta. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno o en Supabase Auth. |
+
+---
+
+## 6. Solicitar código de recuperación de contraseña (OTP por correo)
+
+- **Método y ruta:** `POST /api/v1/auth/forgot-password`
+- **Acceso:** Público
+- **Headers:**
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "email": "conductor@taxiapp.bo"
+}
+```
+- `email` (`string`, requerido): correo electrónico registrado.
+
+### Respuesta (`200 OK`)
+Si el correo existe y la cuenta está activa, genera un código OTP de 6 dígitos (almacenado hasheado en `taxiapp.password_reset_codes`), invalida códigos anteriores y lo envía vía Brevo con vigencia de **60 segundos** (`PASSWORD_RESET_OTP_TTL_SECONDS`, default `60`). Siempre responde con mensaje genérico para no exponer correos registrados:
+```json
+{
+  "message": "Si el correo electrónico está registrado, enviamos un código de verificación de 6 dígitos.",
+  "expiresInSeconds": 60
+}
+```
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Correo electrónico faltante o formato inválido. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error al enviar correo con Brevo o error interno. |
+
+---
+
+## 7. Restablecer contraseña con código OTP
+
+- **Método y ruta:** `POST /api/v1/auth/reset-password`
+- **Acceso:** Público
+- **Headers:**
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "email": "conductor@taxiapp.bo",
+  "code": "482910",
+  "newPassword": "MiClave2026"
+}
+```
+- `email` (`string`, requerido).
+- `code` (`string`, requerido): código OTP de exactamente 6 dígitos numéricos (un solo uso, máx. 5 intentos, vigente 60 segundos).
+- `newPassword` (`string`, requerido): mínimo 6 caracteres con al menos una letra y un número.
+
+### Respuesta (`200 OK`)
+Actualiza la contraseña en Supabase Auth, invalida el OTP y marca `mustChangePassword = false`:
+```json
+{
+  "message": "Contraseña restablecida correctamente. Ya puedes iniciar sesión con tu nueva contraseña."
+}
+```
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Código inválido, expirado, intentos agotados o `newPassword` no cumple formato. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno o en Supabase Auth. |

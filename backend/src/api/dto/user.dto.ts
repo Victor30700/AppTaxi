@@ -7,7 +7,6 @@ import {
   IsString,
   IsUUID,
   Matches,
-  MinLength,
 } from 'class-validator';
 import { UserStatus } from '../../domain/enums/user-role.enum';
 
@@ -26,7 +25,11 @@ export class CreateBranchAdminDto {
   @IsNotEmpty()
   lastName!: string;
 
-  @ApiProperty({ example: 'admin.lp@taxiapp.bo' })
+  @ApiProperty({
+    description:
+      'Correo electrónico obligatorio; allí se enviará la contraseña temporal autogenerada',
+    example: 'admin.lp@taxiapp.bo',
+  })
   @IsEmail()
   email!: string;
 
@@ -49,11 +52,6 @@ export class CreateBranchAdminDto {
   @IsString()
   @IsNotEmpty()
   phone!: string;
-
-  @ApiProperty({ minLength: 6, example: 'AdminSucursal2026*' })
-  @IsString()
-  @MinLength(6)
-  password!: string;
 }
 
 export class UpdateOwnProfileDto {

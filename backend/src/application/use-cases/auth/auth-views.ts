@@ -50,6 +50,7 @@ export interface UserSummaryView {
   phoneNumber: string;
   avatarUrl: string | null;
   status: string;
+  mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -124,6 +125,7 @@ export function toUserSummaryView(user: User): UserSummaryView {
     phoneNumber: user.phoneNumber,
     avatarUrl: user.avatarUrl,
     status: user.status,
+    mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     createdAt: user.createdAt.toISOString(),
   };
