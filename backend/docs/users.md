@@ -22,17 +22,15 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
   "lastName": "Quispe Flores",
   "email": "admin.lp@taxiapp.bo",
   "phoneCountryCode": "+591",
-  "phone": "71500001",
-  "password": "AdminSucursal2026*"
+  "phone": "71500001"
 }
 ```
 - `branchId` (`uuid`, requerido): sucursal asignada.
 - `firstName` (`string`, requerido).
 - `lastName` (`string`, requerido).
-- `email` (`string`, requerido, único).
+- `email` (`string`, requerido, único): el servidor genera automáticamente una contraseña temporal, marca `mustChangePassword = true` y envía las credenciales a este correo vía Brevo.
 - `phoneCountryCode` (`string`, opcional, default `"+591"`).
 - `phone` (`string`, requerido, único): para Bolivia (`+591`), 8 dígitos iniciando en `5`, `6` o `7`.
-- `password` (`string`, requerido, mínimo 6 caracteres).
 
 ### Respuesta (`201 Created`)
 ```json
@@ -49,6 +47,7 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
   "phoneNumber": "71500001",
   "avatarUrl": null,
   "status": "ACTIVE",
+  "mustChangePassword": true,
   "lastLoginAt": null,
   "createdAt": "2026-11-30T16:00:00.000Z"
 }
@@ -62,7 +61,7 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | El usuario no tiene rol `ADMIN`. |
 | `404` | `NOT_FOUND` | La sucursal (`branchId`) no existe. |
 | `409` | `CONFLICT` | Correo o celular ya registrado. |
-| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error al enviar correo con Brevo (se revierte la creación automáticamente) o error interno. |
 
 ---
 
@@ -89,7 +88,7 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
 - `phone` (`string`, opcional, único): se sincroniza en PostgreSQL y en Supabase Auth (`auth.users`).
 
 ### Respuesta (`200 OK`)
-Devuelve el objeto `UserSummaryView` actualizado (`id`, `role`, `branchId`, `firstName`, `lastName`, `fullName`, `email`, `phone`, `avatarUrl`, `status`, `lastLoginAt`, `createdAt`).
+Devuelve el objeto `UserSummaryView` actualizado (`id`, `role`, `branchId`, `firstName`, `lastName`, `fullName`, `email`, `phone`, `phoneCountryCode`, `phoneNumber`, `avatarUrl`, `status`, `mustChangePassword`, `lastLoginAt`, `createdAt`).
 
 ### Errores
 | HTTP | `code` | Motivo |

@@ -11,6 +11,7 @@ import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { PassengerProfileRepositoryPort } from '../../../domain/ports/passenger-profile-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
 import { Email } from '../../../domain/value-objects/email.vo';
+import { Password } from '../../../domain/value-objects/password.vo';
 import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import {
   AuthenticatedSessionView,
@@ -41,6 +42,7 @@ export class RegisterPassengerUseCase {
   async execute(
     command: RegisterPassengerCommand,
   ): Promise<AuthenticatedSessionView> {
+    Password.validate(command.password);
     const normalizedPhone = PhoneNumber.parse(
       command.phone,
       command.phoneCountryCode,
@@ -81,6 +83,7 @@ export class RegisterPassengerUseCase {
         email: normalizedEmail,
         phone: normalizedPhone,
         status: UserStatus.ACTIVE,
+        mustChangePassword: false,
       });
 
       const passengerProfile = await this.passengerRepo.create({
@@ -131,6 +134,7 @@ export class RegisterPassengerUseCase {
         passengerProfile: toPassengerProfileView(passengerProfile),
       };
     } catch (error) {
+      await this.userRepo.deleteById(userId).catch(() => undefined);
       await this.authGateway.deleteAuthUser(userId).catch(() => undefined);
       throw error;
     }

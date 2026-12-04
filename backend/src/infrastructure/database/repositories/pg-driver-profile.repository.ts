@@ -48,6 +48,7 @@ interface JoinedDriverRow extends DriverProfileRow {
   u_phone: string;
   u_avatar_url: string | null;
   u_status: UserStatus;
+  u_must_change_password: boolean;
   u_last_login_at: Date | null;
   u_created_at: Date;
   u_updated_at: Date;
@@ -90,6 +91,7 @@ function mapJoinedDriverRow(row: JoinedDriverRow): DriverWithUser {
       phone: row.u_phone,
       avatar_url: row.u_avatar_url,
       status: row.u_status,
+      must_change_password: row.u_must_change_password,
       last_login_at: row.u_last_login_at,
       created_at: row.u_created_at,
       updated_at: row.u_updated_at,
@@ -117,6 +119,7 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
         u.phone AS u_phone,
         u.avatar_url AS u_avatar_url,
         u.status AS u_status,
+        u.must_change_password AS u_must_change_password,
         u.last_login_at AS u_last_login_at,
         u.created_at AS u_created_at,
         u.updated_at AS u_updated_at

@@ -177,6 +177,21 @@ export class SupabaseAuthAdapter extends AuthGatewayPort {
     }
   }
 
+  async updateAuthUserPassword(
+    userId: string,
+    newPassword: string,
+  ): Promise<void> {
+    const admin = this.db.getSupabaseAdmin();
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      password: newPassword,
+    });
+    if (error) {
+      throw new Error(
+        `Error actualizando contraseña en Supabase Auth: ${error.message}`,
+      );
+    }
+  }
+
   async updateAuthUserMetadata(
     userId: string,
     metadata: { role: UserRole; branchId: string | null },

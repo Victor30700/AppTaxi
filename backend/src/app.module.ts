@@ -13,10 +13,13 @@ import { VehiclesController } from './api/controllers/vehicles.controller';
 import { AllExceptionsFilter } from './api/filters/all-exceptions.filter';
 import { RolesGuard } from './api/guards/roles.guard';
 import { SupabaseAuthGuard } from './api/guards/supabase-auth.guard';
+import { ChangePasswordUseCase } from './application/use-cases/auth/change-password.use-case';
+import { ForgotPasswordUseCase } from './application/use-cases/auth/forgot-password.use-case';
 import { GetCurrentUserUseCase } from './application/use-cases/auth/get-current-user.use-case';
 import { LoginUseCase } from './application/use-cases/auth/login.use-case';
 import { RefreshTokenUseCase } from './application/use-cases/auth/refresh-token.use-case';
 import { RegisterPassengerUseCase } from './application/use-cases/auth/register-passenger.use-case';
+import { ResetPasswordUseCase } from './application/use-cases/auth/reset-password.use-case';
 import { CreateBranchUseCase } from './application/use-cases/branches/create-branch.use-case';
 import { ListBranchesUseCase } from './application/use-cases/branches/list-branches.use-case';
 import { GetDriverDetailUseCase } from './application/use-cases/drivers/get-driver-detail.use-case';
@@ -66,11 +69,13 @@ import {
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
+import { EmailSenderPort } from './domain/ports/email-sender.port';
 import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
 import { PassengerProfileRepositoryPort } from './domain/ports/passenger-profile-repository.port';
+import { PasswordResetRepositoryPort } from './domain/ports/password-reset-repository.port';
 import { UserRepositoryPort } from './domain/ports/user-repository.port';
 import { VehicleCatalogRepositoryPort } from './domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from './domain/ports/vehicle-repository.port';
@@ -81,9 +86,11 @@ import { PgDriverProfileRepository } from './infrastructure/database/repositorie
 import { PgMobileUnitRepository } from './infrastructure/database/repositories/pg-mobile-unit.repository';
 import { PgPartnerRepository } from './infrastructure/database/repositories/pg-partner.repository';
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
+import { PgPasswordResetRepository } from './infrastructure/database/repositories/pg-password-reset.repository';
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
+import { BrevoEmailAdapter } from './infrastructure/email/brevo-email.adapter';
 import { SharpImageOptimizerAdapter } from './infrastructure/media/sharp-image-optimizer.adapter';
 import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storage.adapter';
 
@@ -132,6 +139,11 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
+    {
+      provide: PasswordResetRepositoryPort,
+      useClass: PgPasswordResetRepository,
+    },
+    { provide: EmailSenderPort, useClass: BrevoEmailAdapter },
 
     // Casos de Uso (application)
     {
@@ -219,6 +231,38 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       ],
     },
     {
+      provide: ChangePasswordUseCase,
+      useFactory: (auth: AuthGatewayPort, users: UserRepositoryPort) =>
+        new ChangePasswordUseCase(auth, users),
+      inject: [AuthGatewayPort, UserRepositoryPort],
+    },
+    {
+      provide: ForgotPasswordUseCase,
+      useFactory: (
+        users: UserRepositoryPort,
+        passwordResets: PasswordResetRepositoryPort,
+        emailSender: EmailSenderPort,
+      ) => new ForgotPasswordUseCase(users, passwordResets, emailSender),
+      inject: [
+        UserRepositoryPort,
+        PasswordResetRepositoryPort,
+        EmailSenderPort,
+      ],
+    },
+    {
+      provide: ResetPasswordUseCase,
+      useFactory: (
+        auth: AuthGatewayPort,
+        users: UserRepositoryPort,
+        passwordResets: PasswordResetRepositoryPort,
+      ) => new ResetPasswordUseCase(auth, users, passwordResets),
+      inject: [
+        AuthGatewayPort,
+        UserRepositoryPort,
+        PasswordResetRepositoryPort,
+      ],
+    },
+    {
       provide: CreateBranchUseCase,
       useFactory: (branches: BranchRepositoryPort) =>
         new CreateBranchUseCase(branches),
@@ -236,8 +280,14 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         auth: AuthGatewayPort,
         users: UserRepositoryPort,
         branches: BranchRepositoryPort,
-      ) => new CreateBranchAdminUseCase(auth, users, branches),
-      inject: [AuthGatewayPort, UserRepositoryPort, BranchRepositoryPort],
+        emailSender: EmailSenderPort,
+      ) => new CreateBranchAdminUseCase(auth, users, branches, emailSender),
+      inject: [
+        AuthGatewayPort,
+        UserRepositoryPort,
+        BranchRepositoryPort,
+        EmailSenderPort,
+      ],
     },
     {
       provide: UpdateOwnProfileUseCase,
@@ -259,14 +309,23 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         branches: BranchRepositoryPort,
         drivers: DriverProfileRepositoryPort,
         storage: MediaStoragePort,
+        emailSender: EmailSenderPort,
       ) =>
-        new RegisterDriverUseCase(auth, users, branches, drivers, storage),
+        new RegisterDriverUseCase(
+          auth,
+          users,
+          branches,
+          drivers,
+          storage,
+          emailSender,
+        ),
       inject: [
         AuthGatewayPort,
         UserRepositoryPort,
         BranchRepositoryPort,
         DriverProfileRepositoryPort,
         MediaStoragePort,
+        EmailSenderPort,
       ],
     },
     {

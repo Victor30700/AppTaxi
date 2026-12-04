@@ -11,6 +11,7 @@ export interface CreateUserRecordInput {
   phone: string;
   avatarUrl?: string | null;
   status?: UserStatus;
+  mustChangePassword?: boolean;
 }
 
 export interface UpdateOwnUserInput {
@@ -39,5 +40,10 @@ export abstract class UserRepositoryPort {
     input: UpdateUserByAdminInput,
   ): Promise<User>;
   abstract updateStatus(userId: string, status: UserStatus): Promise<User>;
+  abstract setMustChangePassword(
+    userId: string,
+    mustChange: boolean,
+  ): Promise<void>;
+  abstract deleteById(userId: string): Promise<void>;
   abstract touchLastLogin(userId: string): Promise<void>;
 }

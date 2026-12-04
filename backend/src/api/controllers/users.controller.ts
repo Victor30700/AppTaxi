@@ -39,9 +39,13 @@ export class UsersController {
   @Post('branch-admins')
   @Roles(UserRole.ADMIN)
   @ApiOperation({
-    summary: 'Crea una cuenta BRANCH_ADMIN asignada a una sucursal (solo ADMIN)',
+    summary:
+      'Crea una cuenta BRANCH_ADMIN asignada a una sucursal, genera contraseña temporal y la envía por correo (solo ADMIN)',
   })
-  @ApiCreatedResponse({ description: 'Administrador regional creado correctamente.' })
+  @ApiCreatedResponse({
+    description:
+      'Administrador regional creado (mustChangePassword=true) y credenciales temporales enviadas al correo.',
+  })
   @ApiBadRequestResponse({ description: 'Datos inválidos o formato incorrecto.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })

@@ -13,6 +13,7 @@ export interface UserProps {
   phone: string;
   avatarUrl: string | null;
   status: UserStatus;
+  mustChangePassword?: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +31,7 @@ export class User {
   readonly phoneNumber: string;
   readonly avatarUrl: string | null;
   readonly status: UserStatus;
+  readonly mustChangePassword: boolean;
   readonly lastLoginAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -49,6 +51,7 @@ export class User {
     this.phoneNumber = validatedPhone.nationalNumber;
     this.avatarUrl = props.avatarUrl;
     this.status = props.status;
+    this.mustChangePassword = props.mustChangePassword ?? false;
     this.lastLoginAt = props.lastLoginAt;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

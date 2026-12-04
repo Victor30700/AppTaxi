@@ -19,6 +19,7 @@ export interface UserRow {
   phone: string;
   avatar_url: string | null;
   status: UserStatus;
+  must_change_password?: boolean;
   last_login_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -35,6 +36,7 @@ export function mapUserRow(row: UserRow): User {
     phone: row.phone,
     avatarUrl: row.avatar_url,
     status: row.status,
+    mustChangePassword: Boolean(row.must_change_password),
     lastLoginAt: row.last_login_at ? new Date(row.last_login_at) : null,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
@@ -75,9 +77,9 @@ export class PgUserRepository extends UserRepositoryPort {
     const res = await this.db.query<UserRow>(
       `
       INSERT INTO ${this.db.table('users')} (
-        id, role, branch_id, first_name, last_name, email, phone, avatar_url, status
+        id, role, branch_id, first_name, last_name, email, phone, avatar_url, status, must_change_password
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING *
       `,
       [
@@ -90,6 +92,7 @@ export class PgUserRepository extends UserRepositoryPort {
         input.phone,
         input.avatarUrl ?? null,
         input.status ?? UserStatus.ACTIVE,
+        input.mustChangePassword ?? false,
       ],
     );
     return mapUserRow(res.rows[0]);
@@ -166,6 +169,23 @@ export class PgUserRepository extends UserRepositoryPort {
       [status, userId],
     );
     return mapUserRow(res.rows[0]);
+  }
+
+  async setMustChangePassword(
+    userId: string,
+    mustChange: boolean,
+  ): Promise<void> {
+    await this.db.query(
+      `UPDATE ${this.db.table('users')} SET must_change_password = $1 WHERE id = $2`,
+      [mustChange, userId],
+    );
+  }
+
+  async deleteById(userId: string): Promise<void> {
+    await this.db.query(
+      `DELETE FROM ${this.db.table('users')} WHERE id = $1`,
+      [userId],
+    );
   }
 
   async touchLastLogin(userId: string): Promise<void> {
