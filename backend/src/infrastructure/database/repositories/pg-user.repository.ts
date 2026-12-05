@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { User } from '../../../domain/entities/user.entity';
 import { UserRole, UserStatus } from '../../../domain/enums/user-role.enum';
 import {
+  BranchAdminFilter,
+  BranchAdminWithBranch,
   CreateUserRecordInput,
   UpdateOwnUserInput,
   UpdateUserByAdminInput,
@@ -23,6 +25,11 @@ export interface UserRow {
   last_login_at: Date | null;
   created_at: Date;
   updated_at: Date;
+}
+
+interface BranchAdminJoinedRow extends UserRow {
+  branch_name: string;
+  branch_department_code: string;
 }
 
 export function mapUserRow(row: UserRow): User {
@@ -71,6 +78,63 @@ export class PgUserRepository extends UserRepositoryPort {
       [phone],
     );
     return res.rows[0] ? mapUserRow(res.rows[0]) : null;
+  }
+
+  async findBranchAdmins(
+    filter?: BranchAdminFilter,
+  ): Promise<BranchAdminWithBranch[]> {
+    const conditions: string[] = [`u.role = $1`];
+    const params: unknown[] = [UserRole.BRANCH_ADMIN];
+
+    if (filter?.branchId) {
+      params.push(filter.branchId);
+      conditions.push(`u.branch_id = $${params.length}`);
+    }
+    if (filter?.status) {
+      params.push(filter.status);
+      conditions.push(`u.status = $${params.length}`);
+    }
+    if (filter?.search) {
+      const term = `%${filter.search}%`;
+      params.push(term);
+      const p = `$${params.length}`;
+      conditions.push(
+        `(u.first_name ILIKE ${p} OR u.last_name ILIKE ${p} OR (u.first_name || ' ' || u.last_name) ILIKE ${p} OR COALESCE(u.email, '') ILIKE ${p} OR u.phone ILIKE ${p})`,
+      );
+    }
+    if (filter?.cursor) {
+      params.push(filter.cursor.createdAt.toISOString(), filter.cursor.id);
+      const createdAtParam = `$${params.length - 1}`;
+      const idParam = `$${params.length}`;
+      conditions.push(`(u.created_at, u.id) < (${createdAtParam}::timestamptz, ${idParam}::uuid)`);
+    }
+
+    let limitClause = '';
+    if (filter?.limit && filter.limit > 0) {
+      params.push(Math.min(filter.limit, 101));
+      limitClause = `LIMIT $${params.length}`;
+    }
+
+    const res = await this.db.query<BranchAdminJoinedRow>(
+      `
+      SELECT
+        u.*,
+        b.name AS branch_name,
+        b.department_code AS branch_department_code
+      FROM ${this.db.table('users')} u
+      INNER JOIN ${this.db.table('branches')} b ON b.id = u.branch_id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY u.created_at DESC, u.id DESC
+      ${limitClause}
+      `,
+      params,
+    );
+
+    return res.rows.map((row) => ({
+      user: mapUserRow(row),
+      branchName: row.branch_name,
+      branchDepartmentCode: row.branch_department_code,
+    }));
   }
 
   async create(input: CreateUserRecordInput): Promise<User> {
