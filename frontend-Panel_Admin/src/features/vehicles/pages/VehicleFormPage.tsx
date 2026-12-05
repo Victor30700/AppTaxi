@@ -3,13 +3,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   CarFront,
+  Check,
   Loader2,
   Palette,
   Plus,
   Save,
+  X,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -21,9 +22,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DropdownSelect,
+  FormPageTemplate,
   Input,
-  Select,
-} from '../../../components/ui';
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
@@ -35,29 +37,36 @@ import {
   type CreateVehicleFormValues,
   type UpdateVehicleFormValues,
 } from '../../../lib/validators';
-import type { VehicleStatus } from '../../../types/vehicle.types';
+import type {
+  VehicleBrandView,
+  VehicleModelView,
+  VehicleStatus,
+} from '../../../types/vehicle.types';
 import { vehiclesApi } from '../api/vehicles.api';
-import { VehicleCatalogModal } from '../components/VehicleCatalogModal';
 
 const VEHICLE_STATUS_CHOICES: Array<{
   value: VehicleStatus;
   label: string;
   description: string;
+  dotClass: string;
 }> = [
   {
     value: 'ACTIVE',
     label: 'Activo',
     description: 'Habilitado para operar o asignarse a un móvil',
+    dotClass: 'bg-[var(--accent-mint)]',
   },
   {
     value: 'MAINTENANCE',
     label: 'Mantenimiento',
     description: 'Fuera de servicio temporal por taller',
+    dotClass: 'bg-[var(--accent-lime)]',
   },
   {
     value: 'INACTIVE',
     label: 'Inactivo',
     description: 'Vehículo dado de baja o pausado',
+    dotClass: 'bg-[var(--text-tertiary)]',
   },
 ];
 
@@ -67,15 +76,26 @@ export function VehicleFormPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { user, branch: userBranch } = useAuth();
+  const { user } = useAuth();
   const { branches, selectedBranchId } = useBranch();
   const isGlobalAdmin = user?.role === 'ADMIN';
 
   const [serverError, setServerError] = useState<string | null>(null);
-  const [catalogOpen, setCatalogOpen] = useState(false);
+
+  // Alta rápida inline de Marca
+  const [addingBrand, setAddingBrand] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandInlineError, setBrandInlineError] = useState<string | null>(null);
+
+  // Alta rápida inline de Modelo
+  const [addingModel, setAddingModel] = useState(false);
+  const [newModelName, setNewModelName] = useState('');
+  const [savingModel, setSavingModel] = useState(false);
+  const [modelInlineError, setModelInlineError] = useState<string | null>(null);
 
   const activeBranches = branches.filter((b) => b.isActive);
-  const defaultBranchId =
+  const effectiveBranchId =
     selectedBranchId && activeBranches.some((b) => b.id === selectedBranchId)
       ? selectedBranchId
       : (activeBranches[0]?.id ?? '');
@@ -90,7 +110,7 @@ export function VehicleFormPage() {
   const createForm = useForm<CreateVehicleFormValues>({
     resolver: zodResolver(createVehicleSchema),
     defaultValues: {
-      branchId: defaultBranchId,
+      branchId: effectiveBranchId,
       brandId: '',
       modelId: '',
       plate: '',
@@ -112,10 +132,10 @@ export function VehicleFormPage() {
   });
 
   useEffect(() => {
-    if (!isEdit && isGlobalAdmin && defaultBranchId && !createForm.getValues('branchId')) {
-      createForm.setValue('branchId', defaultBranchId);
+    if (!isEdit && isGlobalAdmin && effectiveBranchId) {
+      createForm.setValue('branchId', effectiveBranchId);
     }
-  }, [isEdit, isGlobalAdmin, defaultBranchId, createForm]);
+  }, [isEdit, isGlobalAdmin, effectiveBranchId, createForm]);
 
   useEffect(() => {
     if (isEdit && existingVehicle) {
@@ -133,6 +153,9 @@ export function VehicleFormPage() {
   const currentBrandId = isEdit
     ? editForm.watch('brandId')
     : createForm.watch('brandId');
+  const currentModelId = isEdit
+    ? editForm.watch('modelId')
+    : createForm.watch('modelId');
   const currentStatus = isEdit ? editForm.watch('status') : 'ACTIVE';
 
   const { data: brands = [], isLoading: loadingBrands } = useQuery({
@@ -148,7 +171,12 @@ export function VehicleFormPage() {
     staleTime: 1000 * 60 * 5,
   });
 
+  const selectedBrandObj = brands.find((b) => b.id === currentBrandId) ?? null;
+
   const handleBrandChange = (nextBrandId: string) => {
+    setAddingModel(false);
+    setNewModelName('');
+    setModelInlineError(null);
     if (isEdit) {
       editForm.setValue('brandId', nextBrandId, { shouldValidate: true });
       editForm.setValue('modelId', '', { shouldValidate: false });
@@ -158,19 +186,109 @@ export function VehicleFormPage() {
     }
   };
 
+  const handleModelChange = (nextModelId: string) => {
+    if (isEdit) {
+      editForm.setValue('modelId', nextModelId, { shouldValidate: true });
+    } else {
+      createForm.setValue('modelId', nextModelId, { shouldValidate: true });
+    }
+  };
+
+  const handleSaveInlineBrand = async () => {
+    const trimmed = newBrandName.trim();
+    if (trimmed.length < 2) {
+      setBrandInlineError('Ingresa al menos 2 caracteres.');
+      return;
+    }
+    setBrandInlineError(null);
+    setSavingBrand(true);
+    try {
+      const created = await vehiclesApi.createBrand({ name: trimmed });
+      queryClient.setQueryData<VehicleBrandView[]>(
+        ['vehicle-brands'],
+        (prev = []) => {
+          const exists = prev.some((b) => b.id === created.id);
+          return exists
+            ? prev
+            : [...prev, created].sort((a, b) => a.name.localeCompare(b.name));
+        },
+      );
+      await queryClient.invalidateQueries({ queryKey: ['vehicle-brands'] });
+      handleBrandChange(created.id);
+      setNewBrandName('');
+      setAddingBrand(false);
+      toast.success(`Marca "${created.name}" agregada y seleccionada.`);
+    } catch (error) {
+      setBrandInlineError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo agregar la marca.',
+      );
+    } finally {
+      setSavingBrand(false);
+    }
+  };
+
+  const handleSaveInlineModel = async () => {
+    if (!currentBrandId) {
+      setModelInlineError('Selecciona una marca primero.');
+      return;
+    }
+    const trimmed = newModelName.trim();
+    if (trimmed.length < 1) {
+      setModelInlineError('Ingresa el nombre del modelo.');
+      return;
+    }
+    setModelInlineError(null);
+    setSavingModel(true);
+    try {
+      const created = await vehiclesApi.createModel({
+        brandId: currentBrandId,
+        name: trimmed,
+      });
+      queryClient.setQueryData<VehicleModelView[]>(
+        ['vehicle-models', currentBrandId],
+        (prev = []) => {
+          const exists = prev.some((m) => m.id === created.id);
+          return exists
+            ? prev
+            : [...prev, created].sort((a, b) => a.name.localeCompare(b.name));
+        },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: ['vehicle-models', currentBrandId],
+      });
+      handleModelChange(created.id);
+      setNewModelName('');
+      setAddingModel(false);
+      toast.success(`Modelo "${created.name}" agregado y seleccionado.`);
+    } catch (error) {
+      setModelInlineError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo agregar el modelo.',
+      );
+    } finally {
+      setSavingModel(false);
+    }
+  };
+
   const handleCreate = async (values: CreateVehicleFormValues) => {
     setServerError(null);
-    if (isGlobalAdmin && !values.branchId) {
-      createForm.setError('branchId', {
-        type: 'manual',
-        message: 'Selecciona la sucursal del vehículo.',
-      });
+    const branchToSend = isGlobalAdmin
+      ? values.branchId || effectiveBranchId
+      : undefined;
+
+    if (isGlobalAdmin && !branchToSend) {
+      setServerError(
+        'No hay una sucursal activa disponible para registrar el vehículo.',
+      );
       return;
     }
 
     try {
       const created = await vehiclesApi.createVehicle({
-        branchId: isGlobalAdmin ? values.branchId : undefined,
+        branchId: branchToSend,
         modelId: values.modelId,
         plate: values.plate,
         year: values.year,
@@ -178,7 +296,7 @@ export function VehicleFormPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       toast.success(
-        `Vehículo ${created.plate} registrado. Ahora puedes cargar sus 6 fotos.`,
+        `Vehículo ${created.plate} registrado. Ahora puedes cargar sus fotos.`,
       );
       navigate(`/vehicles/${created.id}`, { replace: true });
     } catch (error) {
@@ -206,7 +324,7 @@ export function VehicleFormPage() {
         queryClient.invalidateQueries({ queryKey: ['vehicle', id] }),
       ]);
       toast.success(`Vehículo ${updated.plate} actualizado.`);
-      navigate(`/vehicles/${id}`, { replace: true });
+      navigate('/vehicles', { replace: true });
     } catch (error) {
       setServerError(
         error instanceof ApiError
@@ -219,7 +337,7 @@ export function VehicleFormPage() {
   if (isEdit && loadingVehicle) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--text-primary)]" />
         <span>Cargando datos del vehículo...</span>
       </div>
     );
@@ -228,11 +346,6 @@ export function VehicleFormPage() {
   const isSubmitting = isEdit
     ? editForm.formState.isSubmitting
     : createForm.formState.isSubmitting;
-
-  const branchOptions = activeBranches.map((branch) => ({
-    value: branch.id,
-    label: `${branch.departmentCode} — ${branch.name}`,
-  }));
 
   const brandOptions = brands.map((brand) => ({
     value: brand.id,
@@ -245,35 +358,21 @@ export function VehicleFormPage() {
   }));
 
   return (
-    <div className="mx-auto flex max-w-[860px] flex-col gap-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to={isEdit && id ? `/vehicles/${id}` : '/vehicles'}>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-            >
-              Volver
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-              {isEdit ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {isEdit
-                ? 'Actualiza placa, catálogo marca/modelo, color o estado operativo.'
-                : 'Al guardar pasarás directo a la galería para subir las 6 fotos etiquetadas.'}
-            </p>
-          </div>
-        </div>
-      </div>
+    <FormPageTemplate
+      backTo="/vehicles"
+      backLabel="Volver a vehículos"
+      title={isEdit ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
+      description={
+        isEdit
+          ? 'Actualiza la marca, modelo, placa, color o estado operativo del vehículo.'
+          : 'Completa los datos del vehículo. Al guardar podrás subir sus 6 fotos.'
+      }
+    >
 
       {serverError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3.5 text-[13.5px] text-[var(--status-danger-text)] backdrop-blur-md"
+          className="flex items-start gap-2.5 rounded-[16px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3.5 text-[13.5px] text-[var(--status-danger-text)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{serverError}</span>
@@ -291,104 +390,227 @@ export function VehicleFormPage() {
       >
         <Card>
           <CardHeader>
-            <CardTitle>Identificación y catálogo (Marca → Modelo)</CardTitle>
+            <CardTitle>Datos del vehículo</CardTitle>
             <CardDescription>
-              Elige la marca para filtrar sus modelos o agrega una nueva marca/modelo al vuelo.
+              Selecciona marca y modelo o usa el botón + para agregar uno nuevo al instante.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4 pt-4">
-            {!isEdit &&
-              (isGlobalAdmin ? (
-                <Select
-                  label="Sucursal"
-                  placeholder="Selecciona una sucursal"
-                  options={branchOptions}
-                  error={createForm.formState.errors.branchId?.message}
-                  {...createForm.register('branchId')}
-                />
-              ) : (
-                <Input
-                  label="Sucursal"
-                  readOnly
-                  value={
-                    userBranch
-                      ? `${userBranch.name} (${userBranch.departmentCode})`
-                      : 'Tu sucursal actual'
-                  }
-                />
-              ))}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="flex items-end gap-2">
-                <Select
-                  label="Marca"
-                  placeholder={
-                    loadingBrands ? 'Cargando marcas...' : 'Selecciona una marca'
-                  }
-                  disabled={loadingBrands}
-                  options={brandOptions}
-                  containerClassName="flex-1"
-                  value={currentBrandId}
-                  onChange={(e) => handleBrandChange(e.target.value)}
-                  error={
-                    isEdit
-                      ? editForm.formState.errors.brandId?.message
-                      : createForm.formState.errors.brandId?.message
-                  }
-                />
-                <Button
-                  variant="secondary"
-                  title="Crear nueva marca o modelo"
-                  aria-label="Gestionar marcas y modelos"
-                  onClick={() => setCatalogOpen(true)}
-                  className="h-[44px] w-[44px] shrink-0 px-0"
-                  leftIcon={<Plus className="h-4 w-4" />}
-                >
-                  <span className="sr-only">Nueva marca</span>
-                </Button>
+          <CardContent className="flex flex-col gap-5 pt-4">
+            {/* Marca y Modelo con select personalizado + alta rápida inline */}
+            <div className="grid gap-5 sm:grid-cols-2">
+              {/* Marca */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-end gap-2">
+                  <DropdownSelect
+                    label="Marca"
+                    placeholder={
+                      loadingBrands ? 'Cargando marcas...' : 'Selecciona una marca'
+                    }
+                    searchPlaceholder="Buscar marca..."
+                    emptyMessage="No hay marcas que coincidan"
+                    searchable
+                    disabled={loadingBrands}
+                    isLoading={loadingBrands}
+                    options={brandOptions}
+                    value={currentBrandId}
+                    onChange={handleBrandChange}
+                    containerClassName="flex-1"
+                    error={
+                      isEdit
+                        ? editForm.formState.errors.brandId?.message
+                        : createForm.formState.errors.brandId?.message
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingBrand((prev) => !prev);
+                      setBrandInlineError(null);
+                      setNewBrandName('');
+                    }}
+                    title="Añadir nueva marca"
+                    aria-label="Añadir nueva marca"
+                    aria-expanded={addingBrand}
+                    className={cn(
+                      'flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border transition-all active:scale-95 cursor-pointer',
+                      addingBrand
+                        ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]'
+                        : 'border-[var(--border-input)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]',
+                    )}
+                  >
+                    {addingBrand ? (
+                      <X className="h-4 w-4" strokeWidth={2.1} />
+                    ) : (
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    )}
+                  </button>
+                </div>
+
+                {addingBrand && (
+                  <div className="flex flex-col gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+                    <span className="text-[12px] font-semibold text-[var(--text-primary)]">
+                      Nueva marca
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newBrandName}
+                        onChange={(e) => {
+                          setNewBrandName(e.target.value);
+                          if (brandInlineError) setBrandInlineError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveInlineBrand();
+                          } else if (e.key === 'Escape') {
+                            setAddingBrand(false);
+                          }
+                        }}
+                        placeholder="Ej. Toyota, Suzuki..."
+                        autoFocus
+                        className="h-10 flex-1 rounded-[10px] border border-[var(--border-input)] bg-[var(--bg-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--action-primary-bg)] focus:outline-none"
+                      />
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        isLoading={savingBrand}
+                        onClick={() => void handleSaveInlineBrand()}
+                        leftIcon={<Check className="h-3.5 w-3.5" />}
+                      >
+                        Guardar
+                      </Button>
+                    </div>
+                    {brandInlineError && (
+                      <p
+                        role="alert"
+                        className="text-[11.5px] font-medium text-[var(--status-danger-text)]"
+                      >
+                        {brandInlineError}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-end gap-2">
-                <Select
-                  label="Modelo"
-                  placeholder={
-                    !currentBrandId
-                      ? 'Elige una marca primero'
-                      : loadingModels
-                        ? 'Cargando modelos...'
-                        : 'Selecciona un modelo'
-                  }
-                  disabled={!currentBrandId || loadingModels}
-                  options={modelOptions}
-                  containerClassName="flex-1"
-                  error={
-                    isEdit
-                      ? editForm.formState.errors.modelId?.message
-                      : createForm.formState.errors.modelId?.message
-                  }
-                  {...(isEdit
-                    ? editForm.register('modelId')
-                    : createForm.register('modelId'))}
-                />
-                <Button
-                  variant="secondary"
-                  disabled={!currentBrandId}
-                  title="Agregar nuevo modelo a esta marca"
-                  aria-label="Agregar nuevo modelo"
-                  onClick={() => setCatalogOpen(true)}
-                  className="h-[44px] w-[44px] shrink-0 px-0"
-                  leftIcon={<Plus className="h-4 w-4" />}
-                >
-                  <span className="sr-only">Nuevo modelo</span>
-                </Button>
+              {/* Modelo */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-end gap-2">
+                  <DropdownSelect
+                    label="Modelo"
+                    placeholder={
+                      !currentBrandId
+                        ? 'Elige una marca primero'
+                        : loadingModels
+                          ? 'Cargando modelos...'
+                          : 'Selecciona un modelo'
+                    }
+                    searchPlaceholder="Buscar modelo..."
+                    emptyMessage="Sin modelos para esta marca"
+                    searchable
+                    disabled={!currentBrandId || loadingModels}
+                    isLoading={loadingModels}
+                    options={modelOptions}
+                    value={currentModelId}
+                    onChange={handleModelChange}
+                    containerClassName="flex-1"
+                    error={
+                      isEdit
+                        ? editForm.formState.errors.modelId?.message
+                        : createForm.formState.errors.modelId?.message
+                    }
+                  />
+
+                  <button
+                    type="button"
+                    disabled={!currentBrandId}
+                    onClick={() => {
+                      setAddingModel((prev) => !prev);
+                      setModelInlineError(null);
+                      setNewModelName('');
+                    }}
+                    title={
+                      selectedBrandObj
+                        ? `Añadir modelo a ${selectedBrandObj.name}`
+                        : 'Selecciona una marca primero'
+                    }
+                    aria-label="Añadir nuevo modelo"
+                    aria-expanded={addingModel}
+                    className={cn(
+                      'flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border transition-all active:scale-95',
+                      !currentBrandId
+                        ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)] opacity-50'
+                        : addingModel
+                          ? 'cursor-pointer border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]'
+                          : 'cursor-pointer border-[var(--border-input)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]',
+                    )}
+                  >
+                    {addingModel ? (
+                      <X className="h-4 w-4" strokeWidth={2.1} />
+                    ) : (
+                      <Plus className="h-4 w-4" strokeWidth={2.2} />
+                    )}
+                  </button>
+                </div>
+
+                {addingModel && currentBrandId && (
+                  <div className="flex flex-col gap-2 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
+                    <span className="text-[12px] font-semibold text-[var(--text-primary)]">
+                      Nuevo modelo para {selectedBrandObj?.name ?? 'esta marca'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newModelName}
+                        onChange={(e) => {
+                          setNewModelName(e.target.value);
+                          if (modelInlineError) setModelInlineError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleSaveInlineModel();
+                          } else if (e.key === 'Escape') {
+                            setAddingModel(false);
+                          }
+                        }}
+                        placeholder="Ej. Corolla, Swift..."
+                        autoFocus
+                        className="h-10 flex-1 rounded-[10px] border border-[var(--border-input)] bg-[var(--bg-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--action-primary-bg)] focus:outline-none"
+                      />
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        isLoading={savingModel}
+                        onClick={() => void handleSaveInlineModel()}
+                        leftIcon={<Check className="h-3.5 w-3.5" />}
+                      >
+                        Guardar
+                      </Button>
+                    </div>
+                    {modelInlineError && (
+                      <p
+                        role="alert"
+                        className="text-[11.5px] font-medium text-[var(--status-danger-text)]"
+                      >
+                        {modelInlineError}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
+            {/* Placa, Año y Color */}
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
                 label="Placa"
                 placeholder="2458-XYZ"
-                hint="Única (normalizada sin espacios)."
+                hint="Placa única del vehículo."
                 className="tabular-nums uppercase"
                 leftIcon={<CarFront className="h-4 w-4" strokeWidth={1.75} />}
                 error={
@@ -435,7 +657,7 @@ export function VehicleFormPage() {
             </div>
 
             {isEdit && (
-              <div className="flex flex-col gap-1.5 pt-1">
+              <div className="flex flex-col gap-2 pt-1">
                 <span className="text-[13px] font-medium text-[var(--text-primary)]">
                   Estado operativo
                 </span>
@@ -452,13 +674,16 @@ export function VehicleFormPage() {
                           })
                         }
                         className={cn(
-                          'flex flex-col items-start gap-0.5 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                          'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                           isSelected
-                            ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/12 shadow-[0_0_0_1px_var(--brand-yellow)]'
-                            : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--glass-border-strong)]',
+                            ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] ring-1 ring-[var(--action-primary-bg)]'
+                            : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]',
                         )}
                       >
-                        <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                          <span
+                            className={cn('h-2 w-2 rounded-full', opt.dotClass)}
+                          />
                           {opt.label}
                         </span>
                         <span className="text-[11.5px] leading-snug text-[var(--text-secondary)]">
@@ -474,7 +699,7 @@ export function VehicleFormPage() {
         </Card>
 
         <div className="flex items-center justify-end gap-3">
-          <Link to={isEdit && id ? `/vehicles/${id}` : '/vehicles'}>
+          <Link to="/vehicles">
             <Button variant="secondary" disabled={isSubmitting}>
               Cancelar
             </Button>
@@ -490,22 +715,6 @@ export function VehicleFormPage() {
           </Button>
         </div>
       </form>
-
-      <VehicleCatalogModal
-        open={catalogOpen}
-        onClose={() => setCatalogOpen(false)}
-        initialBrandId={currentBrandId || null}
-        onBrandCreated={(brand) => handleBrandChange(brand.id)}
-        onModelCreated={(model) => {
-          if (isEdit) {
-            editForm.setValue('brandId', model.brandId, { shouldValidate: true });
-            editForm.setValue('modelId', model.id, { shouldValidate: true });
-          } else {
-            createForm.setValue('brandId', model.brandId, { shouldValidate: true });
-            createForm.setValue('modelId', model.id, { shouldValidate: true });
-          }
-        }}
-      />
-    </div>
+    </FormPageTemplate>
   );
 }

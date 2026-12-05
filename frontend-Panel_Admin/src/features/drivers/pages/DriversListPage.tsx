@@ -14,15 +14,14 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
+  AccentPill,
+  Avatar,
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   CursorPaginationBar,
-} from '../../../components/ui';
+  FilterPills,
+  ListPageTemplate,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
@@ -32,7 +31,6 @@ import {
   formatDriverCi,
   formatStatusLabel,
   formatVerificationStatus,
-  getInitials,
 } from '../../../lib/formatters';
 import type { VerificationStatus } from '../../../types/driver.types';
 import {
@@ -121,143 +119,126 @@ export function DriversListPage() {
     : 'Todas las sucursales';
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-            Conductores
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Directorio y verificación documental · Alcance:{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
+    <ListPageTemplate
+      title="Conductores"
+      description={
+        <>
+          Directorio y verificación documental ·{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
         <Link to="/drivers/new">
           <Button
             variant="primary"
-            leftIcon={<Plus className="h-4 w-4" strokeWidth={2.1} />}
+            size="md"
+            leftIcon={<Plus className="h-4 w-4" strokeWidth={2.2} />}
           >
             Nuevo conductor
           </Button>
         </Link>
-      </section>
-
-      {/* KPIs reales de la página actual */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Conductores listados
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+      }
+      kpis={
+        <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="periwinkle">Total</AccentPill>
+              <Users className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
                 {drivers.length}
               </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                en página {pageNumber}
-              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Página {pageNumber}
+              </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Verificados (CI aprobado)
-            </p>
-            <div className="mt-2 flex items-baseline gap-2.5">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="mint">Aprobados</AccentPill>
+              <CheckCircle2 className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
                 {approvedCount}
               </span>
-              <Badge variant="success">
-                <CheckCircle2 className="h-3 w-3" /> Aprobados
-              </Badge>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                CI verificado
+              </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card variant={pendingCount > 0 ? 'warm' : 'glass'}>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Pendientes de revisión
-            </p>
-            <div className="mt-2 flex items-baseline gap-2.5">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="lime">Por revisar</AccentPill>
+              <Clock className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
                 {pendingCount}
               </span>
-              <Badge variant="warning">
-                <Clock className="h-3 w-3" /> Por revisar
-              </Badge>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Pendientes de revisión
+              </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Cuentas activas
-            </p>
-            <div className="mt-2 flex items-baseline gap-2.5">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="lavender">Activas</AccentPill>
+              <UserCheck className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
                 {activeAccountCount}
               </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                habilitadas en Auth
-              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Cuentas habilitadas
+              </p>
             </div>
-          </CardContent>
-        </Card>
-      </section>
+          </div>
+        </section>
+      }
+      className="gap-5 pb-8 sm:gap-6"
+    >
 
-      {/* Filtros + Tabla Apple Glass */}
-      <Card>
-        <CardHeader className="gap-4">
+      {/* Filtros + Listado */}
+      <section className="bento-card overflow-hidden rounded-[26px] p-5 sm:p-6">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Listado de conductores</CardTitle>
-              <CardDescription>
-                Filtra por estado documental, disponibilidad o busca por nombre, CI o celular.
-              </CardDescription>
+              <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                Listado de conductores
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Filtra por estado documental o busca por nombre, CI o celular.
+              </p>
             </div>
             {isFetching && !isLoading && (
               <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand-yellow)]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-periwinkle)]" />
                 Actualizando...
               </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {STATUS_TABS.map((tab) => {
-                const isActive = verificationFilter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setVerificationFilter(tab.value)}
-                    className={cn(
-                      'rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
-                      isActive
-                        ? 'bg-[var(--brand-yellow)] text-[var(--brand-yellow-ink)] shadow-[var(--brand-yellow-glow)]'
-                        : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterPills
+              ariaLabel="Filtrar conductores por verificación"
+              options={STATUS_TABS}
+              value={verificationFilter}
+              onChange={setVerificationFilter}
+            />
 
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-full sm:w-64">
                 <Search
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]"
-                  strokeWidth={1.75}
+                  strokeWidth={1.85}
                 />
                 <input
                   type="search"
@@ -265,7 +246,7 @@ export function DriversListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Nombre, CI o celular..."
                   aria-label="Buscar conductores"
-                  className="glass-pill h-10 w-full rounded-full pl-10 pr-4 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                  className="h-10 w-full rounded-full border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:outline-none focus:ring-4 focus:ring-[var(--focus-ring)]"
                 />
               </div>
 
@@ -276,8 +257,8 @@ export function DriversListPage() {
                 className={cn(
                   'inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
                   onlyAvailable
-                    ? 'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]'
-                    : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                    ? 'border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                 )}
               >
                 <UserCheck className="h-3.5 w-3.5" />
@@ -285,12 +266,12 @@ export function DriversListPage() {
               </button>
             </div>
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="pt-4">
+        <div className="mt-5">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2.5 py-14 text-sm text-[var(--text-secondary)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-yellow)]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-periwinkle)]" />
               <span>Cargando conductores...</span>
             </div>
           ) : drivers.length === 0 ? (
@@ -314,10 +295,85 @@ export function DriversListPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] border-collapse text-left">
+              {/* Vista móvil en tarjetas */}
+              <div className="flex flex-col gap-3 sm:hidden">
+                {drivers.map((driver) => {
+                  const fullName =
+                    `${driver.firstName} ${driver.lastName}`.trim();
+                  const ciFormatted = formatDriverCi(
+                    driver.ciNumber,
+                    driver.ciComplement,
+                    driver.ciIssuedDept,
+                  );
+                  const verifyVariant =
+                    driver.verificationStatus === 'APPROVED'
+                      ? 'success'
+                      : driver.verificationStatus === 'PENDING'
+                        ? 'warning'
+                        : 'danger';
+                  const accountVariant =
+                    driver.status === 'ACTIVE'
+                      ? 'success'
+                      : driver.status === 'PENDING_VERIFICATION'
+                        ? 'warning'
+                        : 'danger';
+
+                  return (
+                    <div
+                      key={driver.id}
+                      className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] p-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar src={driver.avatarUrl} name={fullName} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                            {fullName}
+                          </p>
+                          <p className="tabular-nums text-xs text-[var(--text-secondary)]">
+                            CI {ciFormatted}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <Badge variant={verifyVariant}>
+                          {formatVerificationStatus(driver.verificationStatus)}
+                        </Badge>
+                        <Badge variant={accountVariant}>
+                          {formatStatusLabel(driver.status)}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-end gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+                        <Link to={`/drivers/${driver.id}`}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Eye className="h-3.5 w-3.5" />}
+                          >
+                            Revisar
+                          </Button>
+                        </Link>
+                        <Link to={`/drivers/${driver.id}/edit`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                          >
+                            Editar
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Vista escritorio/tablet en tabla */}
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full min-w-[680px] border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                    <tr className="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       <th className="py-3 pr-4">Conductor</th>
                       <th className="px-4 py-3">CI / Expedido</th>
                       <th className="px-4 py-3">Verificación</th>
@@ -352,36 +408,23 @@ export function DriversListPage() {
                       return (
                         <tr
                           key={driver.id}
-                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
+                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/60"
                         >
                           <td className="py-3.5 pr-4">
                             <Link
                               to={`/drivers/${driver.id}`}
                               className="flex items-center gap-3"
                             >
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--glass-border-strong)] bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
-                                {driver.avatarUrl ? (
-                                  <img
-                                    src={driver.avatarUrl}
-                                    alt={fullName}
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  getInitials(fullName)
-                                )}
-                              </div>
+                              <Avatar src={driver.avatarUrl} name={fullName} size="md" />
                               <div className="min-w-0">
-                                <p className="truncate font-semibold text-[var(--text-primary)] group-hover:text-[var(--brand-yellow)] transition-colors">
+                                <p className="truncate font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-periwinkle)]">
                                   {fullName}
-                                </p>
-                                <p className="text-[11.5px] text-[var(--text-tertiary)]">
-                                  Ver ficha completa para CI, celular y cuota
                                 </p>
                               </div>
                             </Link>
                           </td>
 
-                          <td className="tabular-nums px-4 py-3.5 font-semibold text-[var(--text-primary)]">
+                          <td className="tabular-nums px-4 py-3.5 font-medium text-[var(--text-secondary)]">
                             {ciFormatted}
                           </td>
 
@@ -460,8 +503,8 @@ export function DriversListPage() {
               />
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <UserStatusDialog
         open={Boolean(statusTargetUser)}
@@ -471,6 +514,6 @@ export function DriversListPage() {
           void queryClient.invalidateQueries({ queryKey: ['drivers'] });
         }}
       />
-    </div>
+    </ListPageTemplate>
   );
 }

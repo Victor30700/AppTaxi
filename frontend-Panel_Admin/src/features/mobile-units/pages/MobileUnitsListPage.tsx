@@ -20,15 +20,17 @@ import {
   CardHeader,
   CardTitle,
   CursorPaginationBar,
-  Select,
-} from '../../../components/ui';
+  DropdownSelect,
+  FilterPills,
+  KpiStatCard,
+  ListPageTemplate,
+  UnitBadge,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
-import { cn } from '../../../lib/cn';
 import { mobileUnitsApi } from '../api/mobile-units.api';
-import { MobileCatalogsModal } from '../components/MobileCatalogsModal';
 
 const ACTIVE_TABS: Array<{ value: 'ALL' | 'ACTIVE' | 'INACTIVE'; label: string }> =
   [
@@ -49,7 +51,6 @@ export function MobileUnitsListPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 300);
-  const [catalogsOpen, setCatalogsOpen] = useState(false);
 
   const effectiveBranchParam = isGlobalAdmin ? selectedBranchId : undefined;
   const isActiveParam =
@@ -102,6 +103,7 @@ export function MobileUnitsListPage() {
         limit,
       }),
     staleTime: 60_000,
+    placeholderData: (prev) => prev,
   });
 
   const mobileUnits = response?.data ?? [];
@@ -114,164 +116,146 @@ export function MobileUnitsListPage() {
     : 'Todas las sucursales';
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-            Móviles
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Emparejamiento operativo Conductor + Vehículo + Propietario · Alcance:{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+    <ListPageTemplate
+      title="Móviles"
+      description={
+        <>
+          Emparejamiento operativo Conductor, Vehículo y Propietario ·{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
+        <Link to="/mobile-units/new">
           <Button
-            variant="secondary"
-            leftIcon={<Layers className="h-4 w-4" strokeWidth={1.85} />}
-            onClick={() => setCatalogsOpen(true)}
+            variant="primary"
+            leftIcon={<Plus className="h-4 w-4" strokeWidth={2.1} />}
           >
-            Grupos y tipos
+            Nuevo móvil
           </Button>
-          <Link to="/mobile-units/new">
-            <Button
-              variant="primary"
-              leftIcon={<Plus className="h-4 w-4" strokeWidth={2.1} />}
-            >
-              Nuevo móvil
-            </Button>
-          </Link>
-        </div>
-      </section>
-
-      {/* KPIs reales de la vista */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Móviles en página
-            </p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {mobileUnits.length}
+        </Link>
+      }
+      kpis={
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiStatCard
+            label="Móviles en página"
+            value={mobileUnits.length}
+            sublabel={`página ${pageNumber}`}
+            topRight={
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
+                <Radio className="h-4 w-4" />
               </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                página {pageNumber}
+            }
+          />
+
+          <Card variant="warm">
+            <CardContent className="p-5">
+              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Filtro operativo
+              </p>
+              <div className="mt-3.5 flex items-baseline gap-2.5">
+                <Badge
+                  variant={
+                    activeFilter === 'ACTIVE'
+                      ? 'success'
+                      : activeFilter === 'INACTIVE'
+                        ? 'neutral'
+                        : 'info'
+                  }
+                >
+                  {activeFilter === 'ALL'
+                    ? 'Todos los móviles'
+                    : activeFilter === 'ACTIVE'
+                      ? 'Solo activos'
+                      : 'Solo inactivos'}
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+
+          <KpiStatCard
+            label="Grupos representados"
+            value={uniqueGroupsInView}
+            topRight={
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
+                <Layers className="h-4 w-4" />
               </span>
-            </div>
-          </CardContent>
-        </Card>
+            }
+          />
 
-        <Card variant="warm">
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Filtro operativo
-            </p>
-            <div className="mt-2 flex items-baseline gap-2.5">
-              <Badge
-                variant={
-                  activeFilter === 'ACTIVE'
-                    ? 'success'
-                    : activeFilter === 'INACTIVE'
-                      ? 'neutral'
-                      : 'brand'
-                }
-              >
-                {activeFilter === 'ALL'
-                  ? 'Todos'
-                  : activeFilter === 'ACTIVE'
-                    ? 'Activos'
-                    : 'Inactivos'}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardContent className="p-5">
+              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Catálogos activos
+              </p>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
+                  {groups.length} grupos
+                </span>
+                <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
+                  {types.length} tipos
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      }
+    >
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Grupos representados
-            </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {uniqueGroupsInView}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Catálogos activos
-            </p>
-            <p className="tabular-nums mt-2 text-[15px] font-semibold text-[var(--text-primary)]">
-              {groups.length} grupos · {types.length} tipos
-            </p>
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* Filtros + Tabla */}
+      {/* Filtros + Listado */}
       <Card>
         <CardHeader className="gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle>Listado de unidades móviles</CardTitle>
               <CardDescription>
-                Filtra por estado, grupo, tipo de móvil o busca por número de móvil, placa o CI del conductor.
+                Filtra por estado, grupo, tipo o busca por número de móvil, placa o CI.
               </CardDescription>
             </div>
             {isFetching && !isLoading && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand-yellow)]" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Actualizando...
               </span>
             )}
           </div>
 
           <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {ACTIVE_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.value)}
-                  className={cn(
-                    'rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
-                    activeFilter === tab.value
-                      ? 'bg-[var(--brand-yellow)] text-[var(--brand-yellow-ink)] shadow-[var(--brand-yellow-glow)]'
-                      : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <FilterPills
+              ariaLabel="Filtrar móviles por estado"
+              options={ACTIVE_TABS}
+              value={activeFilter}
+              onChange={setActiveFilter}
+            />
 
             <div className="grid gap-3 md:grid-cols-3">
-              <Select
-                aria-label="Filtrar por grupo"
+              <DropdownSelect
+                ariaLabel="Filtrar por grupo"
                 placeholder="Todos los grupos"
+                clearable
+                clearLabel="Todos los grupos"
                 value={groupFilter}
-                onChange={(e) => setGroupFilter(e.target.value)}
+                onChange={setGroupFilter}
                 options={groups.map((g) => ({ value: g.id, label: g.name }))}
+                triggerClassName="h-[42px]"
               />
 
-              <Select
-                aria-label="Filtrar por tipo de móvil"
+              <DropdownSelect
+                ariaLabel="Filtrar por tipo de móvil"
                 placeholder="Todos los tipos"
+                clearable
+                clearLabel="Todos los tipos"
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
+                onChange={setTypeFilter}
                 options={types.map((t) => ({ value: t.id, label: t.name }))}
+                triggerClassName="h-[42px]"
               />
 
               <div className="relative flex items-center">
                 <Search
                   className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-tertiary)]"
-                  strokeWidth={1.75}
+                  strokeWidth={1.8}
                 />
                 <input
                   type="search"
@@ -279,7 +263,7 @@ export function MobileUnitsListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Nro. móvil, placa o CI..."
                   aria-label="Buscar móviles"
-                  className="glass-pill h-[44px] w-full rounded-[12px] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                  className="h-[42px] w-full rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
               </div>
             </div>
@@ -289,14 +273,14 @@ export function MobileUnitsListPage() {
         <CardContent className="pt-4">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2.5 py-14 text-sm text-[var(--text-secondary)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-yellow)]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--text-primary)]" />
               <span>Cargando móviles...</span>
             </div>
           ) : mobileUnits.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-[18px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] py-14 text-center px-4">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-tertiary)]">
                 <Radio className="h-5 w-5" />
-              </div>
+              </span>
               <div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
                   No se encontraron móviles
@@ -313,18 +297,74 @@ export function MobileUnitsListPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] border-collapse text-left">
+              {/* Vista móvil */}
+              <div className="flex flex-col gap-3 md:hidden">
+                {mobileUnits.map((unit) => {
+                  const driverName = `${unit.firstName} ${unit.lastName}`.trim();
+                  return (
+                    <div
+                      key={unit.id}
+                      className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <Link
+                          to={`/mobile-units/${unit.id}`}
+                          className="flex items-center gap-3 min-w-0"
+                        >
+                          <UnitBadge unitNumber={unit.mobileNumber} className="h-10 rounded-[12px]" />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[var(--text-primary)]">
+                              {driverName}
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+                              <CarFront className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+                              {unit.plate}
+                            </p>
+                          </div>
+                        </Link>
+                        <Badge variant="neutral" showDot={false}>
+                          {unit.groupName}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1.5 border-t border-[var(--border-row)] pt-3">
+                        <Link to={`/mobile-units/${unit.id}`}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Eye className="h-3.5 w-3.5" />}
+                          >
+                            Ficha
+                          </Button>
+                        </Link>
+                        <Link to={`/mobile-units/${unit.id}/edit`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                          >
+                            Editar
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Vista escritorio */}
+              <div className="hidden overflow-x-auto rounded-[18px] border border-[var(--border-subtle)] md:block">
+                <table className="w-full min-w-[660px] border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                      <th className="py-3 pr-4">Móvil</th>
+                    <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                      <th className="px-4 py-3">Móvil</th>
                       <th className="px-4 py-3">Conductor</th>
                       <th className="px-4 py-3">Placa</th>
                       <th className="px-4 py-3">Grupo</th>
-                      <th className="py-3 pl-4 text-right">Acciones</th>
+                      <th className="px-4 py-3 text-right">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">
+                  <tbody className="divide-y divide-[var(--border-row)] bg-[var(--bg-surface)] text-[13.5px]">
                     {mobileUnits.map((unit) => {
                       const driverName =
                         `${unit.firstName} ${unit.lastName}`.trim();
@@ -332,23 +372,21 @@ export function MobileUnitsListPage() {
                       return (
                         <tr
                           key={unit.id}
-                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/70"
+                          className="group transition-colors hover:bg-[var(--bg-surface-muted)]/60"
                         >
-                          <td className="py-3.5 pr-4">
+                          <td className="px-4 py-3.5">
                             <Link
                               to={`/mobile-units/${unit.id}`}
                               className="inline-flex items-center"
                             >
-                              <span className="tabular-nums inline-flex h-9 min-w-[52px] items-center justify-center rounded-[10px] bg-[var(--brand-yellow)] px-2.5 text-sm font-extrabold text-[#111311] shadow-[var(--brand-yellow-glow)]">
-                                #{unit.mobileNumber}
-                              </span>
+                              <UnitBadge unitNumber={unit.mobileNumber} />
                             </Link>
                           </td>
 
                           <td className="px-4 py-3.5">
                             <Link
                               to={`/mobile-units/${unit.id}`}
-                              className="font-semibold text-[var(--text-primary)] transition-colors hover:text-[var(--brand-yellow)]"
+                              className="font-semibold text-[var(--text-primary)] group-hover:underline"
                             >
                               {driverName}
                             </Link>
@@ -367,7 +405,7 @@ export function MobileUnitsListPage() {
                             </Badge>
                           </td>
 
-                          <td className="py-3.5 pl-4 text-right">
+                          <td className="px-4 py-3.5 text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <Link to={`/mobile-units/${unit.id}`}>
                                 <Button
@@ -410,11 +448,6 @@ export function MobileUnitsListPage() {
           )}
         </CardContent>
       </Card>
-
-      <MobileCatalogsModal
-        open={catalogsOpen}
-        onClose={() => setCatalogsOpen(false)}
-      />
-    </div>
+    </ListPageTemplate>
   );
 }

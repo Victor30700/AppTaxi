@@ -35,6 +35,7 @@ mobile/.flutter-plugins-dependencies
 
 #agents
 .agents
+.playwright-cli/
 
 #postman
 postman

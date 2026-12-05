@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="apptaxi-favicon-title">
+  <title id="apptaxi-favicon-title">AppTaxi</title>
+  <rect width="64" height="64" rx="18" fill="#0B0B0D" />
+  <!-- Geometric mobility route & stylized A monogram -->
+  <path
+    d="M19 46L29.2 21.5C30.3 18.8 33.7 18.8 34.8 21.5L45 46"
+    stroke="#FFFFFF"
+    stroke-width="5.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Dynamic lane crossbar -->
+  <path
+    d="M25.5 36.5H38.5"
+    stroke="#FFFFFF"
+    stroke-width="4.5"
+    stroke-linecap="round"
+  />
+  <!-- Electric lime GPS beacon node -->
+  <circle cx="32" cy="14.5" r="4.5" fill="#D4F066" />
+</svg>

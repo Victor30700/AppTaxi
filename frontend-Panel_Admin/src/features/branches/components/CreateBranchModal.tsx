@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Building2, Gauge, MapPin } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, Modal, Select } from '../../../components/ui';
+import { Button, DropdownSelect, Input, Modal } from '../../../ui';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
 import {
@@ -130,17 +130,21 @@ export function CreateBranchModal({
           </div>
         )}
 
-        <Select
+        <DropdownSelect
           label="Departamento"
-          placeholder={
-            loadingDepartments
-              ? 'Cargando departamentos...'
-              : 'Selecciona un departamento'
+          placeholder="Selecciona un departamento"
+          searchPlaceholder="Buscar departamento..."
+          value={selectedCode ?? ''}
+          onChange={(nextCode) =>
+            setValue('departmentCode', nextCode as DepartmentCode, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
           }
+          isLoading={loadingDepartments}
           disabled={loadingDepartments}
           options={departmentOptions}
           error={errors.departmentCode?.message}
-          {...register('departmentCode')}
         />
 
         <Input
@@ -164,20 +168,22 @@ export function CreateBranchModal({
               type="button"
               onClick={() => setValue('tariffStrategy', 'TAXIMETER')}
               className={cn(
-                'flex flex-col items-start gap-1 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                'flex flex-col items-start gap-1.5 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                 tariffStrategy === 'TAXIMETER'
-                  ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/12 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--brand-yellow)]'
-                  : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                  ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] ring-1 ring-[var(--action-primary-bg)]'
+                  : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
               )}
             >
-              <Gauge
+              <span
                 className={cn(
-                  'h-4 w-4',
+                  'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                   tariffStrategy === 'TAXIMETER'
-                    ? 'text-[var(--brand-yellow)]'
-                    : 'text-[var(--text-tertiary)]',
+                    ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]'
+                    : 'bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]',
                 )}
-              />
+              >
+                <Gauge className="h-4 w-4" />
+              </span>
               <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
                 Taxímetro
               </span>
@@ -190,20 +196,22 @@ export function CreateBranchModal({
               type="button"
               onClick={() => setValue('tariffStrategy', 'ZONE')}
               className={cn(
-                'flex flex-col items-start gap-1 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                'flex flex-col items-start gap-1.5 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                 tariffStrategy === 'ZONE'
-                  ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/12 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--brand-yellow)]'
-                  : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                  ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] ring-1 ring-[var(--action-primary-bg)]'
+                  : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
               )}
             >
-              <MapPin
+              <span
                 className={cn(
-                  'h-4 w-4',
+                  'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                   tariffStrategy === 'ZONE'
-                    ? 'text-[var(--brand-yellow)]'
-                    : 'text-[var(--text-tertiary)]',
+                    ? 'bg-[var(--accent-mint)] text-[var(--accent-lime-ink)]'
+                    : 'bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]',
                 )}
-              />
+              >
+                <MapPin className="h-4 w-4" />
+              </span>
               <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
                 Por Zonas
               </span>

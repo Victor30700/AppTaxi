@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from './Button';
+import { Button } from '../atoms/Button';
 import { cn } from '../../lib/cn';
 
 export interface CursorPaginationBarProps {
@@ -54,9 +54,9 @@ export function CursorPaginationBar({
                 disabled={isFetching}
                 onClick={() => onLimitChange(opt)}
                 className={cn(
-                  'tabular-nums rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50',
+                  'tabular-nums rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50',
                   limit === opt
-                    ? 'bg-[var(--brand-yellow)] text-[#111311]'
+                    ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]'
                     : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                 )}
               >

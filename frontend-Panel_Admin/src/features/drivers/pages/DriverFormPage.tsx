@@ -3,35 +3,33 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
-  Calendar,
   IdCard,
   Loader2,
-  Lock,
   Mail,
   MapPin,
-  Phone,
   Save,
   User,
 } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+  DatePicker,
+  DropdownSelect,
+  FormPageTemplate,
   Input,
-  Select,
-} from '../../../components/ui';
+  PhoneInput,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
+import {
+  DEFAULT_PHONE_COUNTRY,
+  splitPhoneParts,
+} from '../../../lib/phone-countries';
 import {
   calculateAgeYears,
   createDriverSchema,
@@ -72,7 +70,7 @@ export function DriverFormPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { user, branch: userBranch } = useAuth();
+  const { user } = useAuth();
   const { branches, selectedBranchId } = useBranch();
   const isGlobalAdmin = user?.role === 'ADMIN';
 
@@ -97,7 +95,7 @@ export function DriverFormPage() {
       ? selectedBranchId
       : (activeBranches[0]?.id ?? '');
 
-  // Formulario de creación
+  // Formulario de creación (sin contraseña: el backend la genera y envía por correo)
   const createForm = useForm<CreateDriverFormValues>({
     resolver: zodResolver(createDriverSchema),
     defaultValues: {
@@ -105,8 +103,8 @@ export function DriverFormPage() {
       firstName: '',
       lastName: '',
       email: '',
+      phoneCountryCode: DEFAULT_PHONE_COUNTRY,
       phone: '',
-      password: '',
       birthDate: '',
       ciNumber: '',
       ciComplement: '',
@@ -116,12 +114,14 @@ export function DriverFormPage() {
     },
   });
 
-  // Formulario de edición (estricto: solo campos permitidos por PATCH /drivers/:id)
+  // Formulario de edición (mismo estilo, correo editable y celular con banderas)
   const editForm = useForm<UpdateDriverFormValues>({
     resolver: zodResolver(updateDriverSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
+      email: '',
+      phoneCountryCode: DEFAULT_PHONE_COUNTRY,
       phone: '',
       birthDate: '',
       ciNumber: '',
@@ -140,10 +140,17 @@ export function DriverFormPage() {
 
   useEffect(() => {
     if (isEdit && existingDriver) {
+      const phoneParts = splitPhoneParts(
+        existingDriver.user.phone,
+        existingDriver.user.phoneCountryCode,
+        existingDriver.user.phoneNumber,
+      );
       editForm.reset({
         firstName: existingDriver.user.firstName,
         lastName: existingDriver.user.lastName,
-        phone: existingDriver.user.phone,
+        email: existingDriver.user.email ?? '',
+        phoneCountryCode: phoneParts.countryCode,
+        phone: phoneParts.localNumber,
         birthDate: existingDriver.profile.birthDate.slice(0, 10),
         ciNumber: existingDriver.profile.ciNumber,
         ciComplement: existingDriver.profile.ciComplement ?? '',
@@ -163,45 +170,51 @@ export function DriverFormPage() {
     ? editForm.watch('affiliateType')
     : createForm.watch('affiliateType');
 
+  const selectedCountryCode = isEdit
+    ? editForm.watch('phoneCountryCode')
+    : createForm.watch('phoneCountryCode');
+
+  const ciIssuedDeptValue = isEdit
+    ? editForm.watch('ciIssuedDept')
+    : createForm.watch('ciIssuedDept');
+
   const departmentOptions = departments.map((dept) => ({
     value: dept.code,
     label: `${dept.code} — ${dept.name}`,
   }));
 
-  const branchOptions = activeBranches.map((branch) => ({
-    value: branch.id,
-    label: `${branch.departmentCode} — ${branch.name}`,
-  }));
-
   const handleCreateSubmit = async (values: CreateDriverFormValues) => {
     setServerError(null);
-    if (isGlobalAdmin && !values.branchId) {
-      createForm.setError('branchId', {
-        type: 'manual',
-        message: 'Selecciona la sucursal del conductor.',
-      });
+    const resolvedBranchId = isGlobalAdmin
+      ? values.branchId || defaultBranchId
+      : undefined;
+
+    if (isGlobalAdmin && !resolvedBranchId) {
+      setServerError(
+        'No hay una sucursal activa seleccionada para registrar el conductor.',
+      );
       return;
     }
 
     try {
       const created = await driversApi.createDriver({
-        branchId: isGlobalAdmin ? values.branchId : undefined,
-        firstName: values.firstName,
-        lastName: values.lastName,
-        email: values.email || undefined,
-        phone: values.phone,
-        password: values.password,
+        branchId: resolvedBranchId,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        email: values.email.trim(),
+        phoneCountryCode: values.phoneCountryCode,
+        phone: values.phone.trim(),
         birthDate: values.birthDate,
-        ciNumber: values.ciNumber,
-        ciComplement: values.ciComplement || undefined,
+        ciNumber: values.ciNumber.trim(),
+        ciComplement: values.ciComplement?.trim() || undefined,
         ciIssuedDept: values.ciIssuedDept as DepartmentCode,
-        address: values.address,
+        address: values.address.trim(),
         affiliateType: values.affiliateType,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['drivers'] });
       toast.success(
-        `Conductor "${created.user.fullName}" registrado. Ahora puedes subir su foto y CI.`,
+        `Conductor "${created.user.fullName}" registrado. Se enviaron sus credenciales al correo.`,
       );
       navigate(`/drivers/${created.user.id}`, { replace: true });
     } catch (error) {
@@ -218,14 +231,16 @@ export function DriverFormPage() {
     setServerError(null);
     try {
       const updated = await driversApi.updateDriver(id, {
-        firstName: values.firstName,
-        lastName: values.lastName,
-        phone: values.phone,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        email: values.email.trim(),
+        phoneCountryCode: values.phoneCountryCode,
+        phone: values.phone.trim(),
         birthDate: values.birthDate,
-        ciNumber: values.ciNumber,
-        ciComplement: values.ciComplement || undefined,
+        ciNumber: values.ciNumber.trim(),
+        ciComplement: values.ciComplement?.trim() || undefined,
         ciIssuedDept: values.ciIssuedDept as DepartmentCode,
-        address: values.address,
+        address: values.address.trim(),
         affiliateType: values.affiliateType,
       });
 
@@ -234,7 +249,7 @@ export function DriverFormPage() {
         queryClient.invalidateQueries({ queryKey: ['driver', id] }),
       ]);
       toast.success(`Datos de "${updated.user.fullName}" actualizados.`);
-      navigate(`/drivers/${id}`, { replace: true });
+      navigate('/drivers', { replace: true });
     } catch (error) {
       setServerError(
         error instanceof ApiError
@@ -247,7 +262,7 @@ export function DriverFormPage() {
   if (isEdit && loadingDriver) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-periwinkle)]" />
         <span>Cargando datos del conductor...</span>
       </div>
     );
@@ -258,36 +273,22 @@ export function DriverFormPage() {
     : createForm.formState.isSubmitting;
 
   return (
-    <div className="mx-auto flex max-w-[920px] flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to={isEdit && id ? `/drivers/${id}` : '/drivers'}>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-            >
-              Volver
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-              {isEdit ? 'Editar conductor' : 'Registrar nuevo conductor'}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {isEdit
-                ? 'Modifica datos personales, CI o afiliación. El celular se sincroniza con Supabase Auth.'
-                : 'Al guardar pasarás directo a su ficha para subir avatar y fotos de CI.'}
-            </p>
-          </div>
-        </div>
-      </div>
+    <FormPageTemplate
+      backTo="/drivers"
+      backLabel="Volver a conductores"
+      title={isEdit ? 'Editar conductor' : 'Registrar nuevo conductor'}
+      description={
+        isEdit
+          ? 'Actualiza los datos personales, contacto, CI o afiliación del conductor.'
+          : 'Completa los datos del conductor. Las credenciales de acceso se enviarán automáticamente a su correo.'
+      }
+      className="max-w-[920px]"
+    >
 
       {serverError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3.5 text-[13.5px] text-[var(--status-danger-text)] backdrop-blur-md"
+          className="flex items-start gap-2.5 rounded-[16px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3.5 text-[13.5px] text-[var(--status-danger-text)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{serverError}</span>
@@ -301,45 +302,25 @@ export function DriverFormPage() {
             : createForm.handleSubmit(handleCreateSubmit)
         }
         noValidate
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-5"
       >
-        {/* Bloque 1: Cuenta y Sucursal */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Datos de cuenta y acceso</CardTitle>
-            <CardDescription>
-              Información de inicio de sesión para la aplicación móvil del conductor.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 pt-4">
-            {!isEdit && (
-              isGlobalAdmin ? (
-                <Select
-                  label="Sucursal asignada"
-                  placeholder="Selecciona una sucursal"
-                  options={branchOptions}
-                  error={createForm.formState.errors.branchId?.message}
-                  {...createForm.register('branchId')}
-                />
-              ) : (
-                <Input
-                  label="Sucursal asignada"
-                  readOnly
-                  value={
-                    userBranch
-                      ? `${userBranch.name} (${userBranch.departmentCode})`
-                      : 'Tu sucursal actual'
-                  }
-                  hint="Como Admin de Sucursal, el conductor queda vinculado automáticamente a tu oficina."
-                />
-              )
-            )}
+        {/* Bloque 1: Datos de cuenta y contacto */}
+        <section className="bento-card rounded-[26px] p-6 sm:p-7">
+          <div className="mb-5">
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              Datos de cuenta y contacto
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Información personal y medios de acceso para la aplicación móvil.
+            </p>
+          </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 label="Nombre(s)"
                 placeholder="Juan Pablo"
-                leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
+                leftIcon={<User className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
                     ? editForm.formState.errors.firstName?.message
@@ -353,7 +334,7 @@ export function DriverFormPage() {
               <Input
                 label="Apellido(s)"
                 placeholder="Mamani Condori"
-                leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
+                leftIcon={<User className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
                     ? editForm.formState.errors.lastName?.message
@@ -365,70 +346,92 @@ export function DriverFormPage() {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
-                label="Celular"
-                placeholder="72011223 o +59172011223"
-                hint="8 dígitos bolivianos o formato E.164."
-                className="tabular-nums"
-                leftIcon={<Phone className="h-4 w-4" strokeWidth={1.75} />}
+                label="Correo electrónico"
+                type="email"
+                placeholder="conductor@ejemplo.com"
+                hint={
+                  isEdit
+                    ? undefined
+                    : 'Enviaremos las credenciales de acceso a este correo.'
+                }
+                leftIcon={<Mail className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
-                    ? editForm.formState.errors.phone?.message
-                    : createForm.formState.errors.phone?.message
+                    ? editForm.formState.errors.email?.message
+                    : createForm.formState.errors.email?.message
                 }
                 {...(isEdit
-                  ? editForm.register('phone')
-                  : createForm.register('phone'))}
+                  ? editForm.register('email')
+                  : createForm.register('email'))}
               />
 
-              {!isEdit ? (
-                <Input
-                  label="Correo electrónico (opcional)"
-                  type="email"
-                  placeholder="conductor@taxiapp.bo"
-                  leftIcon={<Mail className="h-4 w-4" strokeWidth={1.75} />}
-                  error={createForm.formState.errors.email?.message}
-                  {...createForm.register('email')}
+              {isEdit ? (
+                <Controller
+                  name="phone"
+                  control={editForm.control}
+                  render={({ field }) => (
+                    <PhoneInput
+                      label="Celular"
+                      countryCode={selectedCountryCode}
+                      phoneNumber={field.value}
+                      onCountryCodeChange={(code) =>
+                        editForm.setValue('phoneCountryCode', code, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      onPhoneNumberChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={editForm.formState.errors.phone?.message}
+                    />
+                  )}
                 />
               ) : (
-                <Input
-                  label="Correo electrónico"
-                  readOnly
-                  value={existingDriver?.user.email ?? 'Sin correo registrado'}
-                  hint="El correo no se modifica desde este formulario."
+                <Controller
+                  name="phone"
+                  control={createForm.control}
+                  render={({ field }) => (
+                    <PhoneInput
+                      label="Celular"
+                      countryCode={selectedCountryCode}
+                      phoneNumber={field.value}
+                      onCountryCodeChange={(code) =>
+                        createForm.setValue('phoneCountryCode', code, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      onPhoneNumberChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={createForm.formState.errors.phone?.message}
+                    />
+                  )}
                 />
               )}
             </div>
+          </div>
+        </section>
 
-            {!isEdit && (
-              <Input
-                label="Contraseña inicial"
-                type="password"
-                placeholder="Mínimo 6 caracteres"
-                leftIcon={<Lock className="h-4 w-4" strokeWidth={1.75} />}
-                error={createForm.formState.errors.password?.message}
-                {...createForm.register('password')}
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Bloque 2: Identidad Boliviana y Afiliación */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Documentación boliviana y afiliación</CardTitle>
-            <CardDescription>
+        {/* Bloque 2: Documentación y afiliación */}
+        <section className="bento-card rounded-[26px] p-6 sm:p-7">
+          <div className="mb-5">
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              Documentación y afiliación
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
               Cédula de identidad (CI), expedición departamental y relación con la línea.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 pt-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Input
                 label="Número de CI"
                 placeholder="8345120"
                 className="tabular-nums"
-                leftIcon={<IdCard className="h-4 w-4" strokeWidth={1.75} />}
+                leftIcon={<IdCard className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
                     ? editForm.formState.errors.ciNumber?.message
@@ -452,8 +455,25 @@ export function DriverFormPage() {
                   : createForm.register('ciComplement'))}
               />
 
-              <Select
+              <DropdownSelect
                 label="Expedido en"
+                placeholder="Selecciona departamento"
+                searchPlaceholder="Buscar departamento..."
+                value={ciIssuedDeptValue ?? ''}
+                onChange={(nextDept) => {
+                  if (isEdit) {
+                    editForm.setValue('ciIssuedDept', nextDept as DepartmentCode, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  } else {
+                    createForm.setValue('ciIssuedDept', nextDept as DepartmentCode, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  }
+                }}
+                isLoading={loadingDepartments}
                 disabled={loadingDepartments}
                 options={departmentOptions}
                 error={
@@ -461,37 +481,43 @@ export function DriverFormPage() {
                     ? editForm.formState.errors.ciIssuedDept?.message
                     : createForm.formState.errors.ciIssuedDept?.message
                 }
-                {...(isEdit
-                  ? editForm.register('ciIssuedDept')
-                  : createForm.register('ciIssuedDept'))}
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Input
+                <DatePicker
                   label="Fecha de nacimiento"
-                  type="date"
-                  className="tabular-nums"
-                  leftIcon={<Calendar className="h-4 w-4" strokeWidth={1.75} />}
+                  placeholder="Selecciona fecha de nacimiento"
+                  defaultViewYear={1995}
+                  maxDate={new Date().toISOString().slice(0, 10)}
+                  value={birthDateValue ?? ''}
+                  onChange={(nextIso) => {
+                    if (isEdit) {
+                      editForm.setValue('birthDate', nextIso, {
+                        shouldValidate: true,
+                      });
+                    } else {
+                      createForm.setValue('birthDate', nextIso, {
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
                   error={
                     isEdit
                       ? editForm.formState.errors.birthDate?.message
                       : createForm.formState.errors.birthDate?.message
                   }
-                  {...(isEdit
-                    ? editForm.register('birthDate')
-                    : createForm.register('birthDate'))}
                 />
                 {computedAge !== null && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pt-0.5">
                     <Badge
                       variant={computedAge >= 18 ? 'success' : 'danger'}
                       showDot={false}
                     >
                       {computedAge >= 18
                         ? `${computedAge} años · Mayor de edad`
-                        : `${computedAge} años · Requiere >= 18`}
+                        : `${computedAge} años · Requiere ≥ 18`}
                     </Badge>
                   </div>
                 )}
@@ -500,7 +526,7 @@ export function DriverFormPage() {
               <Input
                 label="Dirección de domicilio"
                 placeholder="Av. 6 de Agosto #1420, Sopocachi"
-                leftIcon={<MapPin className="h-4 w-4" strokeWidth={1.75} />}
+                leftIcon={<MapPin className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
                     ? editForm.formState.errors.address?.message
@@ -512,11 +538,11 @@ export function DriverFormPage() {
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            <div className="flex flex-col gap-2 pt-1">
+              <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 Tipo de afiliado
               </span>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {AFFILIATE_OPTIONS.map((option) => {
                   const isSelected = affiliateValue === option.value;
                   return (
@@ -533,10 +559,10 @@ export function DriverFormPage() {
                         }
                       }}
                       className={cn(
-                        'flex flex-col items-start gap-1 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                        'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                         isSelected
-                          ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/12 shadow-[0_0_0_1px_var(--brand-yellow)]'
-                          : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--glass-border-strong)]',
+                          ? 'border-[var(--focus-border)] bg-[var(--badge-warning-bg)] text-[var(--text-primary)]'
+                          : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-input-hover)]',
                       )}
                     >
                       <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
@@ -550,12 +576,12 @@ export function DriverFormPage() {
                 })}
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         {/* Acciones finales */}
         <div className="flex items-center justify-end gap-3">
-          <Link to={isEdit && id ? `/drivers/${id}` : '/drivers'}>
+          <Link to="/drivers">
             <Button variant="secondary" disabled={isSubmitting}>
               Cancelar
             </Button>
@@ -565,12 +591,12 @@ export function DriverFormPage() {
             variant="primary"
             size="lg"
             isLoading={isSubmitting}
-            leftIcon={<Save className="h-4 w-4" strokeWidth={1.85} />}
+            leftIcon={<Save className="h-4 w-4" strokeWidth={1.9} />}
           >
             {isEdit ? 'Guardar cambios' : 'Registrar conductor'}
           </Button>
         </div>
       </form>
-    </div>
+    </FormPageTemplate>
   );
 }

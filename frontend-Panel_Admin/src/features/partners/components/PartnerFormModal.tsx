@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Calendar, Phone, User } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { AlertCircle, User } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, Modal, Select } from '../../../components/ui';
+import {
+  Button,
+  DatePicker,
+  DropdownSelect,
+  Input,
+  Modal,
+  PhoneInput,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
+import {
+  DEFAULT_PHONE_COUNTRY,
+  splitPhoneParts,
+} from '../../../lib/phone-countries';
 import {
   createPartnerSchema,
   updatePartnerSchema,
@@ -86,6 +97,7 @@ export function PartnerFormModal({
       branchId: resolvedDefaultBranchId,
       firstName: '',
       lastName: '',
+      phoneCountryCode: DEFAULT_PHONE_COUNTRY,
       phone: '',
       entryDate: getTodayIsoDate(),
       affiliateType: 'SOCIO',
@@ -97,6 +109,7 @@ export function PartnerFormModal({
     defaultValues: {
       firstName: '',
       lastName: '',
+      phoneCountryCode: DEFAULT_PHONE_COUNTRY,
       phone: '',
       entryDate: getTodayIsoDate(),
       affiliateType: 'SOCIO',
@@ -108,10 +121,16 @@ export function PartnerFormModal({
     if (!open) return;
     setServerError(null);
     if (partner) {
+      const phoneParts = splitPhoneParts(
+        partner.phone,
+        partner.phoneCountryCode,
+        partner.phoneNumber,
+      );
       editForm.reset({
         firstName: partner.firstName,
         lastName: partner.lastName,
-        phone: partner.phone,
+        phoneCountryCode: phoneParts.countryCode,
+        phone: phoneParts.localNumber,
         entryDate: partner.entryDate.slice(0, 10),
         affiliateType: partner.affiliateType,
         isActive: partner.isActive,
@@ -121,6 +140,7 @@ export function PartnerFormModal({
         branchId: resolvedDefaultBranchId,
         firstName: '',
         lastName: '',
+        phoneCountryCode: DEFAULT_PHONE_COUNTRY,
         phone: '',
         entryDate: getTodayIsoDate(),
         affiliateType: 'SOCIO',
@@ -128,6 +148,10 @@ export function PartnerFormModal({
     }
   }, [open, partner, resolvedDefaultBranchId, createForm, editForm]);
 
+  const branchIdValue = createForm.watch('branchId');
+  const selectedCountryCode = isEdit
+    ? editForm.watch('phoneCountryCode')
+    : createForm.watch('phoneCountryCode');
   const affiliateValue = isEdit
     ? editForm.watch('affiliateType')
     : createForm.watch('affiliateType');
@@ -151,9 +175,10 @@ export function PartnerFormModal({
     try {
       const created = await partnersApi.createPartner({
         branchId: isGlobalAdmin ? values.branchId : undefined,
-        firstName: values.firstName,
-        lastName: values.lastName,
-        phone: values.phone,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        phoneCountryCode: values.phoneCountryCode,
+        phone: values.phone.trim(),
         entryDate: values.entryDate,
         affiliateType: values.affiliateType,
       });
@@ -175,9 +200,10 @@ export function PartnerFormModal({
     setServerError(null);
     try {
       const updated = await partnersApi.updatePartner(partner.id, {
-        firstName: values.firstName,
-        lastName: values.lastName,
-        phone: values.phone,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        phoneCountryCode: values.phoneCountryCode,
+        phone: values.phone.trim(),
         entryDate: values.entryDate,
         affiliateType: values.affiliateType,
         isActive: values.isActive,
@@ -228,12 +254,18 @@ export function PartnerFormModal({
 
         {!isEdit &&
           (isGlobalAdmin ? (
-            <Select
+            <DropdownSelect
               label="Sucursal"
               placeholder="Selecciona una sucursal"
+              value={branchIdValue ?? ''}
+              onChange={(nextBranchId) =>
+                createForm.setValue('branchId', nextBranchId, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
               options={branchOptions}
               error={createForm.formState.errors.branchId?.message}
-              {...createForm.register('branchId')}
             />
           ) : (
             <Input
@@ -276,38 +308,77 @@ export function PartnerFormModal({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Celular"
-            placeholder="71544332 o +59171544332"
-            hint="Único por sucursal."
-            className="tabular-nums"
-            leftIcon={<Phone className="h-4 w-4" strokeWidth={1.75} />}
-            error={
-              isEdit
-                ? editForm.formState.errors.phone?.message
-                : createForm.formState.errors.phone?.message
-            }
-            {...(isEdit
-              ? editForm.register('phone')
-              : createForm.register('phone'))}
+        {isEdit ? (
+          <Controller
+            name="phone"
+            control={editForm.control}
+            render={({ field }) => (
+              <PhoneInput
+                label="Celular"
+                hint="Único por sucursal."
+                countryCode={selectedCountryCode}
+                phoneNumber={field.value}
+                onCountryCodeChange={(code) =>
+                  editForm.setValue('phoneCountryCode', code, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                onPhoneNumberChange={field.onChange}
+                onBlur={field.onBlur}
+                error={editForm.formState.errors.phone?.message}
+              />
+            )}
           />
+        ) : (
+          <Controller
+            name="phone"
+            control={createForm.control}
+            render={({ field }) => (
+              <PhoneInput
+                label="Celular"
+                hint="Único por sucursal."
+                countryCode={selectedCountryCode}
+                phoneNumber={field.value}
+                onCountryCodeChange={(code) =>
+                  createForm.setValue('phoneCountryCode', code, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                onPhoneNumberChange={field.onChange}
+                onBlur={field.onBlur}
+                error={createForm.formState.errors.phone?.message}
+              />
+            )}
+          />
+        )}
 
-          <Input
-            label="Fecha de ingreso"
-            type="date"
-            className="tabular-nums"
-            leftIcon={<Calendar className="h-4 w-4" strokeWidth={1.75} />}
-            error={
-              isEdit
-                ? editForm.formState.errors.entryDate?.message
-                : createForm.formState.errors.entryDate?.message
+        <DatePicker
+          label="Fecha de ingreso"
+          placeholder="Selecciona fecha de ingreso"
+          value={
+            (isEdit
+              ? editForm.watch('entryDate')
+              : createForm.watch('entryDate')) ?? ''
+          }
+          onChange={(nextIso) => {
+            if (isEdit) {
+              editForm.setValue('entryDate', nextIso, {
+                shouldValidate: true,
+              });
+            } else {
+              createForm.setValue('entryDate', nextIso, {
+                shouldValidate: true,
+              });
             }
-            {...(isEdit
-              ? editForm.register('entryDate')
-              : createForm.register('entryDate'))}
-          />
-        </div>
+          }}
+          error={
+            isEdit
+              ? editForm.formState.errors.entryDate?.message
+              : createForm.formState.errors.entryDate?.message
+          }
+        />
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-[var(--text-primary)]">
@@ -332,8 +403,8 @@ export function PartnerFormModal({
                   className={cn(
                     'flex flex-col items-start gap-0.5 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                     isSelected
-                      ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/12 shadow-[0_0_0_1px_var(--brand-yellow)]'
-                      : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--glass-border-strong)]',
+                      ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] ring-1 ring-[var(--action-primary-bg)]'
+                      : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]',
                   )}
                 >
                   <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">

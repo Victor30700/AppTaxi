@@ -18,7 +18,7 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 /**
- * Selector estilizado con estética Apple Frosted Glass consistente con Input.
+ * Selector HTML estilizado (legacy — preferir DropdownSelect en nuevas vistas).
  */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
   {

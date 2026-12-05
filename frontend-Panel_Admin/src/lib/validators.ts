@@ -1,7 +1,12 @@
 import { z } from 'zod';
+import {
+  getPhoneCountryByDialCode,
+  PhoneCountryCode,
+} from './phone-countries';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BOLIVIA_PHONE_REGEX = /^(?:\+591)?[567]\d{7}$/;
+const STRONG_PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{6,}$/;
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   'image/jpeg',
@@ -53,28 +58,115 @@ export const loginSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
-export const updateMeSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-});
+export const updateMeSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+  })
+  .superRefine((data, ctx) => {
+    const country = getPhoneCountryByDialCode(data.phoneCountryCode);
+    if (data.phoneCountryCode === PhoneCountryCode.BO) {
+      if (!/^[567]\d{7}$/.test(data.phone)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['phone'],
+          message: 'Para Bolivia ingresa 8 dígitos iniciando en 5, 6 o 7.',
+        });
+      }
+      return;
+    }
+
+    if (
+      data.phone.length < country.minDigits ||
+      data.phone.length > country.maxDigits
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['phone'],
+        message:
+          country.minDigits === country.maxDigits
+            ? `Para ${country.name} ingresa ${country.minDigits} dígitos.`
+            : `Para ${country.name} ingresa entre ${country.minDigits} y ${country.maxDigits} dígitos.`,
+      });
+    }
+  });
 
 export type UpdateMeFormValues = z.infer<typeof updateMeSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Ingresa tu contraseña actual.'),
+    newPassword: z
+      .string()
+      .min(6, 'Debe tener al menos 6 caracteres.')
+      .regex(
+        STRONG_PASSWORD_REGEX,
+        'Debe incluir al menos una letra y un número.',
+      ),
+    confirmPassword: z
+      .string()
+      .min(1, 'Confirma tu nueva contraseña.'),
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    path: ['newPassword'],
+    message: 'La nueva contraseña debe ser distinta a la actual.',
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Las contraseñas no coinciden.',
+  });
+
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa tu correo electrónico.')
+    .regex(EMAIL_REGEX, 'Ingresa un correo electrónico válido.'),
+});
+
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Ingresa el código numérico de 6 dígitos.'),
+    newPassword: z
+      .string()
+      .min(6, 'Debe tener al menos 6 caracteres.')
+      .regex(
+        STRONG_PASSWORD_REGEX,
+        'Debe incluir al menos una letra y un número.',
+      ),
+    confirmPassword: z
+      .string()
+      .min(1, 'Confirma tu nueva contraseña.'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Las contraseñas no coinciden.',
+  });
+
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export const DEPARTMENT_CODES = [
   'LP',
@@ -104,36 +196,37 @@ export const createBranchSchema = z.object({
 
 export type CreateBranchFormValues = z.infer<typeof createBranchSchema>;
 
-export const createBranchAdminSchema = z.object({
-  branchId: z.string().min(1, 'Selecciona una sucursal.'),
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  email: z
-    .string()
-    .trim()
-    .min(1, 'El correo electrónico es obligatorio.')
-    .refine((val) => EMAIL_REGEX.test(val), 'Ingresa un correo electrónico válido.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  password: z
-    .string()
-    .min(6, 'La contraseña debe tener al menos 6 caracteres.')
-    .max(72, 'La contraseña es demasiado larga.'),
-});
+export const createBranchAdminSchema = z
+  .object({
+    branchId: z.string().min(1, 'Selecciona una sucursal.'),
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'El correo electrónico es obligatorio.')
+      .refine(
+        (val) => EMAIL_REGEX.test(val),
+        'Ingresa un correo electrónico válido.',
+      ),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type CreateBranchAdminFormValues = z.infer<typeof createBranchAdminSchema>;
 
@@ -181,129 +274,159 @@ function isAtLeast18(isoDate: string): boolean {
   return age !== null && age >= 18 && age <= 100;
 }
 
-const optionalEmailField = z
-  .string()
-  .trim()
-  .refine(
-    (val) => val === '' || EMAIL_REGEX.test(val),
-    'Ingresa un correo electrónico válido.',
-  );
+function validatePhoneByCountry(
+  phoneCountryCode: PhoneCountryCode,
+  phone: string,
+  ctx: z.RefinementCtx,
+) {
+  const country = getPhoneCountryByDialCode(phoneCountryCode);
+  if (phoneCountryCode === PhoneCountryCode.BO) {
+    if (!/^[567]\d{7}$/.test(phone)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['phone'],
+        message: 'Para Bolivia ingresa 8 dígitos iniciando en 5, 6 o 7.',
+      });
+    }
+    return;
+  }
 
-export const createDriverSchema = z.object({
-  branchId: z.string().optional(),
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  email: optionalEmailField.optional(),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  password: z
-    .string()
-    .min(6, 'La contraseña debe tener al menos 6 caracteres.')
-    .max(72, 'La contraseña es demasiado larga.'),
-  birthDate: z
-    .string()
-    .trim()
-    .min(1, 'La fecha de nacimiento es obligatoria.')
-    .refine(
-      isAtLeast18,
-      'El conductor debe ser mayor de 18 años (fecha válida YYYY-MM-DD).',
-    ),
-  ciNumber: z
-    .string()
-    .trim()
-    .min(4, 'Ingresa un número de CI válido.')
-    .max(20, 'Número de CI demasiado largo.')
-    .refine(
-      (val) => /^[0-9A-Za-z-]+$/.test(val),
-      'El número de CI solo puede contener dígitos o letras.',
-    ),
-  ciComplement: z
-    .string()
-    .trim()
-    .max(10, 'El complemento es demasiado largo.')
-    .optional(),
-  ciIssuedDept: z.enum(DEPARTMENT_CODES, {
-    error: 'Selecciona el departamento de expedición del CI.',
-  }),
-  address: z
-    .string()
-    .trim()
-    .min(5, 'Ingresa una dirección válida (mínimo 5 caracteres).')
-    .max(200, 'La dirección es demasiado larga.'),
-  affiliateType: z.enum(DRIVER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliación.',
-  }),
-});
+  if (phone.length < country.minDigits || phone.length > country.maxDigits) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['phone'],
+      message:
+        country.minDigits === country.maxDigits
+          ? `Para ${country.name} ingresa ${country.minDigits} dígitos.`
+          : `Para ${country.name} ingresa entre ${country.minDigits} y ${country.maxDigits} dígitos.`,
+    });
+  }
+}
+
+export const createDriverSchema = z
+  .object({
+    branchId: z.string().optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'El correo electrónico es obligatorio.')
+      .refine((val) => EMAIL_REGEX.test(val), 'Ingresa un correo electrónico válido.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    birthDate: z
+      .string()
+      .trim()
+      .min(1, 'La fecha de nacimiento es obligatoria.')
+      .refine(
+        isAtLeast18,
+        'El conductor debe ser mayor de 18 años (fecha válida YYYY-MM-DD).',
+      ),
+    ciNumber: z
+      .string()
+      .trim()
+      .min(4, 'Ingresa un número de CI válido.')
+      .max(20, 'Número de CI demasiado largo.')
+      .refine(
+        (val) => /^[0-9A-Za-z-]+$/.test(val),
+        'El número de CI solo puede contener dígitos o letras.',
+      ),
+    ciComplement: z
+      .string()
+      .trim()
+      .max(10, 'El complemento es demasiado largo.')
+      .optional(),
+    ciIssuedDept: z.enum(DEPARTMENT_CODES, {
+      error: 'Selecciona el departamento de expedición del CI.',
+    }),
+    address: z
+      .string()
+      .trim()
+      .min(5, 'Ingresa una dirección válida (mínimo 5 caracteres).')
+      .max(200, 'La dirección es demasiado larga.'),
+    affiliateType: z.enum(DRIVER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliación.',
+    }),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type CreateDriverFormValues = z.infer<typeof createDriverSchema>;
 
-export const updateDriverSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  birthDate: z
-    .string()
-    .trim()
-    .min(1, 'La fecha de nacimiento es obligatoria.')
-    .refine(
-      isAtLeast18,
-      'El conductor debe ser mayor de 18 años (fecha válida YYYY-MM-DD).',
-    ),
-  ciNumber: z
-    .string()
-    .trim()
-    .min(4, 'Ingresa un número de CI válido.')
-    .max(20, 'Número de CI demasiado largo.')
-    .refine(
-      (val) => /^[0-9A-Za-z-]+$/.test(val),
-      'El número de CI solo puede contener dígitos o letras.',
-    ),
-  ciComplement: z
-    .string()
-    .trim()
-    .max(10, 'El complemento es demasiado largo.')
-    .optional(),
-  ciIssuedDept: z.enum(DEPARTMENT_CODES, {
-    error: 'Selecciona el departamento de expedición del CI.',
-  }),
-  address: z
-    .string()
-    .trim()
-    .min(5, 'Ingresa una dirección válida (mínimo 5 caracteres).')
-    .max(200, 'La dirección es demasiado larga.'),
-  affiliateType: z.enum(DRIVER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliación.',
-  }),
-});
+export const updateDriverSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    email: z
+      .string()
+      .trim()
+      .min(1, 'El correo electrónico es obligatorio.')
+      .refine((val) => EMAIL_REGEX.test(val), 'Ingresa un correo electrónico válido.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    birthDate: z
+      .string()
+      .trim()
+      .min(1, 'La fecha de nacimiento es obligatoria.')
+      .refine(
+        isAtLeast18,
+        'El conductor debe ser mayor de 18 años (fecha válida YYYY-MM-DD).',
+      ),
+    ciNumber: z
+      .string()
+      .trim()
+      .min(4, 'Ingresa un número de CI válido.')
+      .max(20, 'Número de CI demasiado largo.')
+      .refine(
+        (val) => /^[0-9A-Za-z-]+$/.test(val),
+        'El número de CI solo puede contener dígitos o letras.',
+      ),
+    ciComplement: z
+      .string()
+      .trim()
+      .max(10, 'El complemento es demasiado largo.')
+      .optional(),
+    ciIssuedDept: z.enum(DEPARTMENT_CODES, {
+      error: 'Selecciona el departamento de expedición del CI.',
+    }),
+    address: z
+      .string()
+      .trim()
+      .min(5, 'Ingresa una dirección válida (mínimo 5 caracteres).')
+      .max(200, 'La dirección es demasiado larga.'),
+    affiliateType: z.enum(DRIVER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliación.',
+    }),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type UpdateDriverFormValues = z.infer<typeof updateDriverSchema>;
 
@@ -314,8 +437,8 @@ export const verifyDriverSchema = z.object({
   notes: z
     .string()
     .trim()
-    .max(500, 'Las observaciones no pueden superar 500 caracteres.')
-    .optional(),
+    .min(5, 'Ingresa una observación de revisión (mínimo 5 caracteres).')
+    .max(500, 'Las observaciones no pueden superar 500 caracteres.'),
 });
 
 export type VerifyDriverFormValues = z.infer<typeof verifyDriverSchema>;
@@ -331,71 +454,75 @@ export function getMaxVehicleYear(): number {
   return new Date().getFullYear() + 1;
 }
 
-export const createPartnerSchema = z.object({
-  branchId: z.string().optional(),
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  entryDate: z
-    .string()
-    .trim()
-    .refine(
-      (val) => ISO_DATE_REGEX.test(val),
-      'Selecciona una fecha de ingreso válida.',
-    ),
-  affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliado.',
-  }),
-});
+export const createPartnerSchema = z
+  .object({
+    branchId: z.string().optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    entryDate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => ISO_DATE_REGEX.test(val),
+        'Selecciona una fecha de ingreso válida.',
+      ),
+    affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliado.',
+    }),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type CreatePartnerFormValues = z.infer<typeof createPartnerSchema>;
 
-export const updatePartnerSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  entryDate: z
-    .string()
-    .trim()
-    .refine(
-      (val) => ISO_DATE_REGEX.test(val),
-      'Selecciona una fecha de ingreso válida.',
-    ),
-  affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliado.',
-  }),
-  isActive: z.boolean(),
-});
+export const updatePartnerSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    entryDate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => ISO_DATE_REGEX.test(val),
+        'Selecciona una fecha de ingreso válida.',
+      ),
+    affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliado.',
+    }),
+    isActive: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type UpdatePartnerFormValues = z.infer<typeof updatePartnerSchema>;
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, Modal, Select } from '../../../components/ui';
+import { Badge, Button, DropdownSelect, Modal } from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { ApiError } from '../../../lib/api-client';
 import { formatRoleLabel, formatStatusLabel } from '../../../lib/formatters';
@@ -23,11 +23,31 @@ interface UserStatusDialogProps {
   onUpdated?: (updatedUser: UserSummary) => void;
 }
 
-const STATUS_OPTIONS: Array<{ value: UserStatus; label: string }> = [
-  { value: 'ACTIVE', label: 'Activa (puede iniciar sesión)' },
-  { value: 'SUSPENDED', label: 'Suspendida (bloquea acceso en Auth)' },
-  { value: 'INACTIVE', label: 'Inactiva (deshabilitada temporalmente)' },
-  { value: 'PENDING_VERIFICATION', label: 'Pendiente de verificación' },
+const STATUS_OPTIONS: Array<{
+  value: UserStatus;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'ACTIVE',
+    label: 'Activa',
+    description: 'Puede iniciar sesión normalmente',
+  },
+  {
+    value: 'SUSPENDED',
+    label: 'Suspendida',
+    description: 'Bloquea el acceso inmediatamente',
+  },
+  {
+    value: 'INACTIVE',
+    label: 'Inactiva',
+    description: 'Deshabilitada temporalmente',
+  },
+  {
+    value: 'PENDING_VERIFICATION',
+    label: 'Pendiente de verificación',
+    description: 'Requiere completar verificación',
+  },
 ];
 
 /**
@@ -87,7 +107,7 @@ export function UserStatusDialog({
       open={open}
       onClose={onClose}
       title="Cambiar estado de cuenta"
-      description="El estado se sincroniza directamente con PostgreSQL y Supabase Auth."
+      description="Controla si esta cuenta puede iniciar sesión en el sistema."
       size="sm"
     >
       <div className="flex flex-col gap-4">
@@ -123,20 +143,21 @@ export function UserStatusDialog({
           </div>
         ) : (
           <>
-            <Select
+            <DropdownSelect
               label="Nuevo estado"
               value={nextStatus}
-              onChange={(e) => setNextStatus(e.target.value as UserStatus)}
+              onChange={(val) => setNextStatus(val as UserStatus)}
               options={STATUS_OPTIONS}
+              searchable={false}
             />
 
             {willBlockAccess && (
-              <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--status-warning-text)]">
+              <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--status-warning-text)]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   Al establecer un estado distinto a <strong>Activa</strong>, la
-                  cuenta quedará bloqueada en Supabase Auth y no podrá iniciar
-                  sesión hasta reactivarla.
+                  cuenta quedará bloqueada y no podrá iniciar sesión hasta
+                  volver a activarla.
                 </span>
               </div>
             )}

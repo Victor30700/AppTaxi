@@ -14,7 +14,7 @@ const VARIANT_CLASSES: Record<CardVariant, string> = {
 };
 
 /**
- * Superficie translúcida estilo Apple Frosted Glass con borde hairline y destello especular superior.
+ * Superficie Bento limpia con borde sutil y radios generosos.
  */
 export function Card({
   variant = 'glass',
@@ -24,7 +24,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-[18px] transition-colors duration-200',
+        'rounded-[24px] transition-colors duration-200',
         VARIANT_CLASSES[variant],
         className,
       )}

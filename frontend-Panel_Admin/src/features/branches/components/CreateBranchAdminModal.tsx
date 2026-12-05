@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Lock, Mail, Phone, User } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Mail, Send, User } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, Modal, Select } from '../../../components/ui';
+import {
+  Button,
+  DropdownSelect,
+  Input,
+  Modal,
+  PhoneInput,
+} from '../../../ui';
 import { ApiError } from '../../../lib/api-client';
+import { PhoneCountryCode } from '../../../lib/phone-countries';
 import {
   createBranchAdminSchema,
   type CreateBranchAdminFormValues,
@@ -28,6 +36,7 @@ export function CreateBranchAdminModal({
   defaultBranchId,
   onCreated,
 }: CreateBranchAdminModalProps) {
+  const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const activeBranches = branches.filter((b) => b.isActive);
@@ -39,6 +48,8 @@ export function CreateBranchAdminModal({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateBranchAdminFormValues>({
@@ -48,10 +59,14 @@ export function CreateBranchAdminModal({
       firstName: '',
       lastName: '',
       email: '',
+      phoneCountryCode: PhoneCountryCode.BO,
       phone: '',
-      password: '',
     },
   });
+
+  const branchIdValue = watch('branchId');
+  const phoneCountryCode = watch('phoneCountryCode');
+  const phoneValue = watch('phone');
 
   useEffect(() => {
     if (open) {
@@ -60,8 +75,8 @@ export function CreateBranchAdminModal({
         firstName: '',
         lastName: '',
         email: '',
+        phoneCountryCode: PhoneCountryCode.BO,
         phone: '',
-        password: '',
       });
       setServerError(null);
     }
@@ -75,9 +90,17 @@ export function CreateBranchAdminModal({
   const onSubmit = async (values: CreateBranchAdminFormValues) => {
     setServerError(null);
     try {
-      const created = await branchesApi.createBranchAdmin(values);
+      const created = await branchesApi.createBranchAdmin({
+        branchId: values.branchId,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        email: values.email.trim().toLowerCase(),
+        phoneCountryCode: values.phoneCountryCode,
+        phone: values.phone.trim(),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['branch-admins'] });
       toast.success(
-        `Administrador "${created.fullName}" creado correctamente.`,
+        `Administrador "${created.fullName}" creado. Se enviaron sus credenciales al correo.`,
       );
       onCreated?.(created);
       onClose();
@@ -95,26 +118,36 @@ export function CreateBranchAdminModal({
       open={open}
       onClose={onClose}
       title="Nuevo administrador de sucursal"
-      description="Esta cuenta (BRANCH_ADMIN) tendrá acceso exclusivo a los datos de la sucursal asignada."
+      description="Asigna una cuenta con acceso operativo exclusivo a la sucursal seleccionada."
       size="md"
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         {serverError && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-[12px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-[13px] text-[var(--status-danger-text)]"
+            className="flex items-start gap-2.5 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-[13px] text-[var(--status-danger-text)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{serverError}</span>
           </div>
         )}
 
-        <Select
+        <DropdownSelect
           label="Sucursal asignada"
           placeholder="Selecciona una sucursal"
+          value={branchIdValue ?? ''}
+          onChange={(nextBranchId) =>
+            setValue('branchId', nextBranchId, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
           options={branchOptions}
           error={errors.branchId?.message}
-          {...register('branchId')}
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -137,33 +170,34 @@ export function CreateBranchAdminModal({
         <Input
           label="Correo electrónico"
           type="email"
-          placeholder="admin.sc@taxiapp.bo"
+          placeholder="carlos.quispe@ejemplo.com"
           leftIcon={<Mail className="h-4 w-4" strokeWidth={1.75} />}
           error={errors.email?.message}
           {...register('email')}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Celular"
-            placeholder="71500001"
-            hint="8 dígitos o +591..."
-            className="tabular-nums"
-            leftIcon={<Phone className="h-4 w-4" strokeWidth={1.75} />}
-            error={errors.phone?.message}
-            {...register('phone')}
-          />
-          <Input
-            label="Contraseña inicial"
-            type="password"
-            placeholder="Mínimo 6 caracteres"
-            leftIcon={<Lock className="h-4 w-4" strokeWidth={1.75} />}
-            error={errors.password?.message}
-            {...register('password')}
-          />
+        <PhoneInput
+          label="Celular"
+          countryCode={phoneCountryCode}
+          phoneNumber={phoneValue}
+          onCountryCodeChange={(code) =>
+            setValue('phoneCountryCode', code, { shouldValidate: true })
+          }
+          onPhoneNumberChange={(digits) =>
+            setValue('phone', digits, { shouldValidate: true })
+          }
+          error={errors.phone?.message}
+        />
+
+        <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-3 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+          <Send className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-periwinkle)]" />
+          <span>
+            El sistema generará una contraseña
+            temporal y la enviará automáticamente al correo indicado.
+          </span>
         </div>
 
-        <div className="mt-2 flex items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] pt-4">
+        <div className="mt-1 flex items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] pt-4">
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancelar
           </Button>
