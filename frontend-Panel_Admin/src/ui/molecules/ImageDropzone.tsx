@@ -15,8 +15,8 @@ import {
 import { toast } from 'sonner';
 import { cn } from '../../lib/cn';
 import { validateImageFile } from '../../lib/validators';
-import { Button } from './Button';
-import { Modal } from './Modal';
+import { Button } from '../atoms/Button';
+import { Modal } from '../organisms/Modal';
 
 export interface ImageDropzoneProps {
   label: string;
@@ -243,7 +243,7 @@ export function ImageDropzone({
 
         {isUploading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 backdrop-blur-xs">
-            <Loader2 className="h-6 w-6 animate-spin text-[#f5c518]" />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-lime)]" />
             <span className="text-xs font-medium text-white">
               Subiendo archivo...
             </span>

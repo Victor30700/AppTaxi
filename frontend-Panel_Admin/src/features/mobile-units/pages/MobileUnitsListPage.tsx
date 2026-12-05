@@ -21,12 +21,15 @@ import {
   CardTitle,
   CursorPaginationBar,
   DropdownSelect,
-} from '../../../components/ui';
+  FilterPills,
+  KpiStatCard,
+  ListPageTemplate,
+  UnitBadge,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
-import { cn } from '../../../lib/cn';
 import { mobileUnitsApi } from '../api/mobile-units.api';
 
 const ACTIVE_TABS: Array<{ value: 'ALL' | 'ACTIVE' | 'INACTIVE'; label: string }> =
@@ -113,21 +116,17 @@ export function MobileUnitsListPage() {
     : 'Todas las sucursales';
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-            Móviles
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Emparejamiento operativo Conductor, Vehículo y Propietario ·{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
+    <ListPageTemplate
+      title="Móviles"
+      description={
+        <>
+          Emparejamiento operativo Conductor, Vehículo y Propietario ·{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
         <Link to="/mobile-units/new">
           <Button
             variant="primary"
@@ -136,88 +135,73 @@ export function MobileUnitsListPage() {
             Nuevo móvil
           </Button>
         </Link>
-      </section>
-
-      {/* KPIs Bento */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Móviles en página
-              </p>
+      }
+      kpis={
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiStatCard
+            label="Móviles en página"
+            value={mobileUnits.length}
+            sublabel={`página ${pageNumber}`}
+            topRight={
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
                 <Radio className="h-4 w-4" />
               </span>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-                {mobileUnits.length}
-              </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                página {pageNumber}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+            }
+          />
 
-        <Card variant="warm">
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Filtro operativo
-            </p>
-            <div className="mt-3.5 flex items-baseline gap-2.5">
-              <Badge
-                variant={
-                  activeFilter === 'ACTIVE'
-                    ? 'success'
-                    : activeFilter === 'INACTIVE'
-                      ? 'neutral'
-                      : 'info'
-                }
-              >
-                {activeFilter === 'ALL'
-                  ? 'Todos los móviles'
-                  : activeFilter === 'ACTIVE'
-                    ? 'Solo activos'
-                    : 'Solo inactivos'}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
+          <Card variant="warm">
+            <CardContent className="p-5">
               <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Grupos representados
+                Filtro operativo
               </p>
+              <div className="mt-3.5 flex items-baseline gap-2.5">
+                <Badge
+                  variant={
+                    activeFilter === 'ACTIVE'
+                      ? 'success'
+                      : activeFilter === 'INACTIVE'
+                        ? 'neutral'
+                        : 'info'
+                  }
+                >
+                  {activeFilter === 'ALL'
+                    ? 'Todos los móviles'
+                    : activeFilter === 'ACTIVE'
+                      ? 'Solo activos'
+                      : 'Solo inactivos'}
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+
+          <KpiStatCard
+            label="Grupos representados"
+            value={uniqueGroupsInView}
+            topRight={
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
                 <Layers className="h-4 w-4" />
               </span>
-            </div>
-            <p className="tabular-nums mt-3 text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-              {uniqueGroupsInView}
-            </p>
-          </CardContent>
-        </Card>
+            }
+          />
 
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Catálogos activos
-            </p>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
-              <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
-                {groups.length} grupos
-              </span>
-              <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
-                {types.length} tipos
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+          <Card>
+            <CardContent className="p-5">
+              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Catálogos activos
+              </p>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
+                  {groups.length} grupos
+                </span>
+                <span className="tabular-nums rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 py-1">
+                  {types.length} tipos
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      }
+    >
 
       {/* Filtros + Listado */}
       <Card>
@@ -238,32 +222,12 @@ export function MobileUnitsListPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <div
-              role="tablist"
-              aria-label="Filtrar móviles por estado"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {ACTIVE_TABS.map((tab) => {
-                const active = activeFilter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveFilter(tab.value)}
-                    className={cn(
-                      'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer',
-                      active
-                        ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-sm'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterPills
+              ariaLabel="Filtrar móviles por estado"
+              options={ACTIVE_TABS}
+              value={activeFilter}
+              onChange={setActiveFilter}
+            />
 
             <div className="grid gap-3 md:grid-cols-3">
               <DropdownSelect
@@ -347,9 +311,7 @@ export function MobileUnitsListPage() {
                           to={`/mobile-units/${unit.id}`}
                           className="flex items-center gap-3 min-w-0"
                         >
-                          <span className="tabular-nums inline-flex h-10 min-w-[54px] shrink-0 items-center justify-center rounded-[12px] bg-[#0B0B0D] px-2.5 text-sm font-bold text-[#DBF168]">
-                            #{unit.mobileNumber}
-                          </span>
+                          <UnitBadge unitNumber={unit.mobileNumber} className="h-10 rounded-[12px]" />
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-[var(--text-primary)]">
                               {driverName}
@@ -417,9 +379,7 @@ export function MobileUnitsListPage() {
                               to={`/mobile-units/${unit.id}`}
                               className="inline-flex items-center"
                             >
-                              <span className="tabular-nums inline-flex h-9 min-w-[54px] items-center justify-center rounded-[11px] bg-[#0B0B0D] px-2.5 text-sm font-bold text-[#DBF168]">
-                                #{unit.mobileNumber}
-                              </span>
+                              <UnitBadge unitNumber={unit.mobileNumber} />
                             </Link>
                           </td>
 
@@ -488,6 +448,6 @@ export function MobileUnitsListPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </ListPageTemplate>
   );
 }

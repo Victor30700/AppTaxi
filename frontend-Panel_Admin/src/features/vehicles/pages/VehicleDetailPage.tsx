@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Camera,
   CarFront,
   Loader2,
@@ -18,8 +17,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DetailPageTemplate,
   ImageDropzone,
-} from '../../../components/ui';
+} from '../../../ui';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import {
@@ -132,22 +132,10 @@ export function VehicleDetailPage() {
         : 'neutral';
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <div className="flex flex-col gap-3">
-        <div>
-          <Link to="/vehicles" className="inline-flex">
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Volver a vehículos
-            </Button>
-          </Link>
-        </div>
-
+    <DetailPageTemplate
+      backTo="/vehicles"
+      backLabel="Volver a vehículos"
+      header={
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -183,7 +171,8 @@ export function VehicleDetailPage() {
             </Button>
           </Link>
         </div>
-      </div>
+      }
+    >
 
       {/* Resumen + Portada */}
       <div className="grid gap-6 lg:grid-cols-12">
@@ -316,6 +305,6 @@ export function VehicleDetailPage() {
           })}
         </CardContent>
       </Card>
-    </div>
+    </DetailPageTemplate>
   );
 }

@@ -16,12 +16,14 @@ import {
   CardHeader,
   CardTitle,
   CursorPaginationBar,
-} from '../../../components/ui';
+  FilterPills,
+  KpiStatCard,
+  ListPageTemplate,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
-import { cn } from '../../../lib/cn';
 import {
   formatDateBo,
   formatPartnerAffiliateType,
@@ -135,21 +137,17 @@ export function PartnersListPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-            Socios e inquilinos
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Propietarios de línea y vehículo · Alcance:{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
+    <ListPageTemplate
+      title="Socios e inquilinos"
+      description={
+        <>
+          Propietarios de línea y vehículo · Alcance:{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
         <Button
           variant="primary"
           leftIcon={<Plus className="h-4 w-4" strokeWidth={2.1} />}
@@ -157,57 +155,25 @@ export function PartnersListPage() {
         >
           Nuevo socio
         </Button>
-      </section>
-
-      {/* KPIs reales */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Total registrados
-            </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {partners.length}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card variant="warm">
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Socios titulares
-            </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {sociosCount}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Inquilinos
-            </p>
-            <p className="tabular-nums mt-2 text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-              {inquilinosCount}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Activos
-            </p>
-            <div className="mt-2 flex items-baseline gap-2.5">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                {activeCount}
-              </span>
-              <Badge variant="success">Habilitados</Badge>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+      }
+      kpis={
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiStatCard label="Total registrados" value={partners.length} />
+          <KpiStatCard
+            label="Socios titulares"
+            value={sociosCount}
+            variant="warm"
+          />
+          <KpiStatCard label="Inquilinos" value={inquilinosCount} />
+          <KpiStatCard
+            label="Activos"
+            value={activeCount}
+            topRight={<Badge variant="success">Habilitados</Badge>}
+          />
+        </section>
+      }
+      className="pb-8"
+    >
 
       {/* Filtros + Tabla */}
       <Card>
@@ -229,43 +195,21 @@ export function PartnersListPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                {TYPE_TABS.map((tab) => (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setTypeFilter(tab.value)}
-                    className={cn(
-                      'rounded-[10px] px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
-                      typeFilter === tab.value
-                        ? 'bg-[var(--brand-yellow)] text-[var(--brand-yellow-ink)] shadow-[var(--brand-yellow-glow)]'
-                        : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <FilterPills
+                ariaLabel="Filtrar por tipo de afiliado"
+                options={TYPE_TABS}
+                value={typeFilter}
+                onChange={setTypeFilter}
+              />
 
               <div className="hidden h-5 w-px bg-[var(--border-subtle)] sm:block" />
 
-              <div className="flex items-center gap-1.5">
-                {ACTIVE_FILTERS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setActiveFilter(opt.value)}
-                    className={cn(
-                      'rounded-[10px] px-3 py-2 text-xs font-medium transition-all active:scale-[0.97] cursor-pointer',
-                      activeFilter === opt.value
-                        ? 'border border-[var(--glass-border-strong)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] font-semibold'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+              <FilterPills
+                ariaLabel="Filtrar por estado"
+                options={ACTIVE_FILTERS}
+                value={activeFilter}
+                onChange={setActiveFilter}
+              />
             </div>
 
             <div className="relative w-full sm:w-64">
@@ -408,6 +352,6 @@ export function PartnersListPage() {
         onClose={() => setModalOpen(false)}
         partner={editingPartner}
       />
-    </div>
+    </ListPageTemplate>
   );
 }

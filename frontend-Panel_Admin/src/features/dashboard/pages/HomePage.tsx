@@ -12,13 +12,12 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, Button } from '../../../components/ui';
+import { AccentPill, Avatar, Badge, Button, UnitBadge } from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import {
   formatDriverCi,
   formatTariffStrategy,
-  getInitials,
 } from '../../../lib/formatters';
 import { driversApi } from '../../drivers/api/drivers.api';
 import { mobileUnitsApi } from '../../mobile-units/api/mobile-units.api';
@@ -159,9 +158,7 @@ export function HomePage() {
             <Link to="/mobile-units" className="group block">
               <div className="bento-card flex h-full flex-col justify-between rounded-[22px] p-4 transition-transform duration-150 group-hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-[#DBF168] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B0B0D]">
-                    Móviles
-                  </span>
+                  <AccentPill tone="lime">Móviles</AccentPill>
                   <Radio className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
                 </div>
                 <div className="mt-4">
@@ -178,9 +175,7 @@ export function HomePage() {
             <Link to="/drivers" className="group block">
               <div className="bento-card flex h-full flex-col justify-between rounded-[22px] p-4 transition-transform duration-150 group-hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-[#688AF1] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                    Choferes
-                  </span>
+                  <AccentPill tone="periwinkle">Choferes</AccentPill>
                   <Users className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
                 </div>
                 <div className="mt-4">
@@ -199,9 +194,7 @@ export function HomePage() {
             <Link to="/vehicles" className="group block">
               <div className="bento-card flex h-full flex-col justify-between rounded-[22px] p-4 transition-transform duration-150 group-hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-[#8FD9BF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B0B0D]">
-                    Vehículos
-                  </span>
+                  <AccentPill tone="mint">Vehículos</AccentPill>
                   <CarFront className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
                 </div>
                 <div className="mt-4">
@@ -218,9 +211,7 @@ export function HomePage() {
             <Link to="/partners" className="group block">
               <div className="bento-card flex h-full flex-col justify-between rounded-[22px] p-4 transition-transform duration-150 group-hover:-translate-y-0.5 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full bg-[#8E86C6] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                    Socios
-                  </span>
+                  <AccentPill tone="lavender">Socios</AccentPill>
                   <Handshake className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
                 </div>
                 <div className="mt-4">
@@ -244,7 +235,7 @@ export function HomePage() {
                 <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
                   Pendientes de verificación
                 </h2>
-                <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#0B0B0D] px-2 text-xs font-bold text-white dark:bg-[#DBF168] dark:text-[#0B0B0D]">
+                <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--action-primary-bg)] px-2 text-xs font-bold text-[var(--action-primary-ink)]">
                   {pendingDriversList.length}
                 </span>
               </div>
@@ -259,13 +250,13 @@ export function HomePage() {
 
             {loadingDrivers ? (
               <div className="bento-card flex items-center justify-center gap-2 rounded-[22px] py-8 text-xs text-[var(--text-secondary)]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#688AF1]" />
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-periwinkle)]" />
                 Cargando conductores...
               </div>
             ) : pendingDriversList.length === 0 ? (
               <div className="bento-card flex items-center justify-between gap-4 rounded-[22px] px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8FD9BF]/25 text-[#15803d] dark:text-[#8FD9BF]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]">
                     <CheckCircle2 className="h-5 w-5" />
                   </span>
                   <div>
@@ -293,17 +284,7 @@ export function HomePage() {
                       className="bento-card flex items-center justify-between gap-3 rounded-[20px] p-4"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
-                          {driver.avatarUrl ? (
-                            <img
-                              src={driver.avatarUrl}
-                              alt={fullName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            getInitials(fullName)
-                          )}
-                        </div>
+                        <Avatar src={driver.avatarUrl} name={fullName} size="md" />
                         <div className="min-w-0">
                           <p className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">
                             {fullName}
@@ -337,7 +318,7 @@ export function HomePage() {
                 <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
                   Móviles recientes
                 </h2>
-                <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#0B0B0D] px-2 text-xs font-bold text-white dark:bg-[#DBF168] dark:text-[#0B0B0D]">
+                <span className="tabular-nums inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--action-primary-bg)] px-2 text-xs font-bold text-[var(--action-primary-ink)]">
                   {activeMobiles}
                 </span>
               </div>
@@ -353,7 +334,7 @@ export function HomePage() {
             <div className="bento-card overflow-hidden rounded-[24px] p-4 sm:p-5">
               {loadingMobiles ? (
                 <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#688AF1]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-periwinkle)]" />
                   Cargando móviles...
                 </div>
               ) : mobileUnits.length === 0 ? (
@@ -379,9 +360,11 @@ export function HomePage() {
                         className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] p-3.5 transition-colors active:scale-[0.99]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="tabular-nums inline-flex h-9 min-w-[44px] shrink-0 items-center justify-center rounded-[11px] bg-[#DBF168] px-2 text-xs font-extrabold text-[#0B0B0D]">
-                            #{unit.mobileNumber}
-                          </span>
+                          <UnitBadge
+                            unitNumber={unit.mobileNumber}
+                            tone="lime"
+                            className="h-9 min-w-[44px] text-xs font-extrabold"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">
                               {unit.firstName} {unit.lastName}
@@ -415,9 +398,12 @@ export function HomePage() {
                             className="transition-colors hover:bg-[var(--bg-surface-muted)]/60"
                           >
                             <td className="py-3 pr-3">
-                              <span className="tabular-nums inline-flex h-7 min-w-[40px] items-center justify-center rounded-[9px] bg-[#DBF168] px-2.5 text-xs font-extrabold text-[#0B0B0D]">
-                                #{unit.mobileNumber}
-                              </span>
+                              <UnitBadge
+                                unitNumber={unit.mobileNumber}
+                                size="sm"
+                                tone="lime"
+                                className="px-2.5 font-extrabold"
+                              />
                             </td>
                             <td className="px-3 py-3 font-semibold text-[var(--text-primary)]">
                               {unit.firstName} {unit.lastName}

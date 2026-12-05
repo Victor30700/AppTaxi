@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   IdCard,
   Loader2,
   Mail,
@@ -18,10 +17,11 @@ import {
   Badge,
   Button,
   DatePicker,
+  DropdownSelect,
+  FormPageTemplate,
   Input,
   PhoneInput,
-  Select,
-} from '../../../components/ui';
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
@@ -174,6 +174,10 @@ export function DriverFormPage() {
     ? editForm.watch('phoneCountryCode')
     : createForm.watch('phoneCountryCode');
 
+  const ciIssuedDeptValue = isEdit
+    ? editForm.watch('ciIssuedDept')
+    : createForm.watch('ciIssuedDept');
+
   const departmentOptions = departments.map((dept) => ({
     value: dept.code,
     label: `${dept.code} — ${dept.name}`,
@@ -258,7 +262,7 @@ export function DriverFormPage() {
   if (isEdit && loadingDriver) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[#688AF1]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-periwinkle)]" />
         <span>Cargando datos del conductor...</span>
       </div>
     );
@@ -269,28 +273,17 @@ export function DriverFormPage() {
     : createForm.formState.isSubmitting;
 
   return (
-    <div className="mx-auto flex max-w-[920px] flex-col gap-5 pb-8 sm:gap-6">
-      {/* Navegación de regreso limpia y predecible (siempre vuelve a /drivers) */}
-      <div className="flex flex-col gap-2">
-        <Link
-          to="/drivers"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
-          <span>Volver a conductores</span>
-        </Link>
-
-        <div>
-          <h1 className="text-[24px] font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[28px]">
-            {isEdit ? 'Editar conductor' : 'Registrar nuevo conductor'}
-          </h1>
-          <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
-            {isEdit
-              ? 'Actualiza los datos personales, contacto, CI o afiliación del conductor.'
-              : 'Completa los datos del conductor. Las credenciales de acceso se enviarán automáticamente a su correo.'}
-          </p>
-        </div>
-      </div>
+    <FormPageTemplate
+      backTo="/drivers"
+      backLabel="Volver a conductores"
+      title={isEdit ? 'Editar conductor' : 'Registrar nuevo conductor'}
+      description={
+        isEdit
+          ? 'Actualiza los datos personales, contacto, CI o afiliación del conductor.'
+          : 'Completa los datos del conductor. Las credenciales de acceso se enviarán automáticamente a su correo.'
+      }
+      className="max-w-[920px]"
+    >
 
       {serverError && (
         <div
@@ -462,8 +455,25 @@ export function DriverFormPage() {
                   : createForm.register('ciComplement'))}
               />
 
-              <Select
+              <DropdownSelect
                 label="Expedido en"
+                placeholder="Selecciona departamento"
+                searchPlaceholder="Buscar departamento..."
+                value={ciIssuedDeptValue ?? ''}
+                onChange={(nextDept) => {
+                  if (isEdit) {
+                    editForm.setValue('ciIssuedDept', nextDept as DepartmentCode, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  } else {
+                    createForm.setValue('ciIssuedDept', nextDept as DepartmentCode, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  }
+                }}
+                isLoading={loadingDepartments}
                 disabled={loadingDepartments}
                 options={departmentOptions}
                 error={
@@ -471,9 +481,6 @@ export function DriverFormPage() {
                     ? editForm.formState.errors.ciIssuedDept?.message
                     : createForm.formState.errors.ciIssuedDept?.message
                 }
-                {...(isEdit
-                  ? editForm.register('ciIssuedDept')
-                  : createForm.register('ciIssuedDept'))}
               />
             </div>
 
@@ -554,7 +561,7 @@ export function DriverFormPage() {
                       className={cn(
                         'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                         isSelected
-                          ? 'border-[#0B0B0D] bg-[#DBF168]/35 text-[#0B0B0D] dark:border-[#DBF168] dark:bg-[#DBF168]/15 dark:text-white'
+                          ? 'border-[var(--focus-border)] bg-[var(--badge-warning-bg)] text-[var(--text-primary)]'
                           : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-input-hover)]',
                       )}
                     >
@@ -590,6 +597,6 @@ export function DriverFormPage() {
           </Button>
         </div>
       </form>
-    </div>
+    </FormPageTemplate>
   );
 }

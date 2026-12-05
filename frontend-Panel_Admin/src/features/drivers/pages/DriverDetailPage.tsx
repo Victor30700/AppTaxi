@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Camera,
   CheckCircle2,
   Clock,
@@ -23,12 +22,14 @@ import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
   CardContent,
+  DetailPageTemplate,
   ImageDropzone,
-} from '../../../components/ui';
+} from '../../../ui';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
 import {
@@ -37,7 +38,6 @@ import {
   formatDriverAffiliateType,
   formatStatusLabel,
   formatVerificationStatus,
-  getInitials,
 } from '../../../lib/formatters';
 import {
   calculateAgeYears,
@@ -70,7 +70,7 @@ const VERIFY_OPTIONS: Array<{
     description: 'Documentación legible y vigente',
     icon: CheckCircle2,
     activeClass:
-      'border-[#8FD9BF]/80 bg-[#8FD9BF]/30 text-[#0F5132] dark:bg-[#8FD9BF]/15 dark:border-[#8FD9BF]/45 dark:text-[#8FD9BF]',
+      'border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]',
   },
   {
     value: 'PENDING',
@@ -78,7 +78,7 @@ const VERIFY_OPTIONS: Array<{
     description: 'Mantener en cola de revisión',
     icon: Clock,
     activeClass:
-      'border-[#C5DC4C] bg-[#DBF168]/50 text-[#2F3A05] dark:bg-[#DBF168]/16 dark:border-[#DBF168]/45 dark:text-[#DBF168]',
+      'border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)]',
   },
   {
     value: 'REJECTED',
@@ -86,7 +86,7 @@ const VERIFY_OPTIONS: Array<{
     description: 'CI borroso, vencido o no coincide',
     icon: XCircle,
     activeClass:
-      'border-[#FECACA] bg-[#FEE2E2] text-[#991B1B] dark:bg-[#EF4444]/16 dark:border-[#EF4444]/40 dark:text-[#FCA5A5]',
+      'border-[var(--badge-danger-border)] bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)]',
   },
 ];
 
@@ -258,7 +258,7 @@ export function DriverDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[#688AF1]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-periwinkle)]" />
         <span>Cargando ficha del conductor...</span>
       </div>
     );
@@ -320,17 +320,10 @@ export function DriverDetailPage() {
   const canUploadPair = Boolean(stagedFront && stagedBack) && !uploadingCiPair;
 
   return (
-    <div className="flex flex-col gap-5 pb-8 sm:gap-6">
-      {/* Navegación de regreso limpia arriba del título */}
-      <div className="flex flex-col gap-2.5">
-        <Link
-          to="/drivers"
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
-          <span>Volver a conductores</span>
-        </Link>
-
+    <DetailPageTemplate
+      backTo="/drivers"
+      backLabel="Volver a conductores"
+      header={
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -369,7 +362,8 @@ export function DriverDetailPage() {
             </Link>
           </div>
         </div>
-      </div>
+      }
+    >
 
       {/* Bloque principal: Ficha + Documentos CI */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -377,20 +371,10 @@ export function DriverDetailPage() {
         <div className="flex flex-col gap-5 lg:col-span-4">
           <section className="bento-card flex flex-col items-center gap-4 rounded-[26px] p-6 text-center">
             <div className="relative">
-              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--bg-canvas)] bg-[#DBF168] text-2xl font-bold text-[#0B0B0D] shadow-[0_12px_28px_-12px_rgba(11,11,13,0.35)]">
-                {driverUser.avatarUrl ? (
-                  <img
-                    src={driverUser.avatarUrl}
-                    alt={driverUser.fullName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  getInitials(driverUser.fullName)
-                )}
-              </div>
+              <Avatar src={driverUser.avatarUrl} name={driverUser.fullName} size="xl" />
               {uploadingAvatar && (
                 <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xs">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#DBF168]" />
+                  <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-lime)]" />
                 </div>
               )}
             </div>
@@ -556,8 +540,8 @@ export function DriverDetailPage() {
                   }
                 />
                 {stagedFront && (
-                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#688AF1]/30 bg-[#688AF1]/10 px-3 py-1.5 text-xs">
-                    <span className="truncate font-semibold text-[#2D4EC2] dark:text-[#9FB7FF]">
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--badge-info-border)] bg-[var(--badge-info-bg)] px-3 py-1.5 text-xs">
+                    <span className="truncate font-semibold text-[var(--badge-info-text)]">
                       Precargado: {stagedFront.file.name}
                     </span>
                     <button
@@ -589,8 +573,8 @@ export function DriverDetailPage() {
                   }
                 />
                 {stagedBack && (
-                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#688AF1]/30 bg-[#688AF1]/10 px-3 py-1.5 text-xs">
-                    <span className="truncate font-semibold text-[#2D4EC2] dark:text-[#9FB7FF]">
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--badge-info-border)] bg-[var(--badge-info-bg)] px-3 py-1.5 text-xs">
+                    <span className="truncate font-semibold text-[var(--badge-info-text)]">
                       Precargado: {stagedBack.file.name}
                     </span>
                     <button
@@ -649,7 +633,7 @@ export function DriverDetailPage() {
           {/* Panel de Verificación Documental */}
           <section className="bento-card rounded-[26px] p-6 sm:p-7">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B0B0D] text-[#DBF168] dark:bg-[#DBF168]/15">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--anchor-surface-bg)] text-[var(--anchor-surface-ink)] dark:bg-[var(--accent-forest)]">
                 <ShieldCheck className="h-4.5 w-4.5" strokeWidth={1.9} />
               </span>
               <div>
@@ -762,6 +746,6 @@ export function DriverDetailPage() {
           void queryClient.invalidateQueries({ queryKey: ['drivers'] });
         }}
       />
-    </div>
+    </DetailPageTemplate>
   );
 }

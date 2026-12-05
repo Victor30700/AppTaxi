@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   CarFront,
   ExternalLink,
   Handshake,
@@ -24,8 +23,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DetailPageTemplate,
   Modal,
-} from '../../../components/ui';
+  UnitBadge,
+} from '../../../ui';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import {
@@ -126,27 +127,13 @@ export function MobileUnitDetailPage() {
   const branchInfo = branches.find((b) => b.id === unit.branchId);
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Barra superior */}
-      <div className="flex flex-col gap-3">
-        <div className="no-print">
-          <Link to="/mobile-units" className="inline-flex">
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Volver a móviles
-            </Button>
-          </Link>
-        </div>
-
+    <DetailPageTemplate
+      backTo="/mobile-units"
+      backLabel="Volver a móviles"
+      header={
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="tabular-nums flex h-12 min-w-[62px] items-center justify-center rounded-[14px] bg-[#0B0B0D] px-3 text-lg font-bold text-[#DBF168]">
-              #{unit.mobileNumber}
-            </div>
+            <UnitBadge unitNumber={unit.mobileNumber} size="lg" />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-[26px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
@@ -196,7 +183,8 @@ export function MobileUnitDetailPage() {
             </Link>
           </div>
         </div>
-      </div>
+      }
+    >
 
       {/* 4 Bloques consolidados */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -464,6 +452,6 @@ export function MobileUnitDetailPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </DetailPageTemplate>
   );
 }

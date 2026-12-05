@@ -454,71 +454,75 @@ export function getMaxVehicleYear(): number {
   return new Date().getFullYear() + 1;
 }
 
-export const createPartnerSchema = z.object({
-  branchId: z.string().optional(),
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  entryDate: z
-    .string()
-    .trim()
-    .refine(
-      (val) => ISO_DATE_REGEX.test(val),
-      'Selecciona una fecha de ingreso válida.',
-    ),
-  affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliado.',
-  }),
-});
+export const createPartnerSchema = z
+  .object({
+    branchId: z.string().optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    entryDate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => ISO_DATE_REGEX.test(val),
+        'Selecciona una fecha de ingreso válida.',
+      ),
+    affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliado.',
+    }),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type CreatePartnerFormValues = z.infer<typeof createPartnerSchema>;
 
-export const updatePartnerSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, 'El nombre debe tener al menos 2 caracteres.')
-    .max(80, 'El nombre es demasiado largo.'),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, 'El apellido debe tener al menos 2 caracteres.')
-    .max(80, 'El apellido es demasiado largo.'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'El celular es obligatorio.')
-    .refine(
-      isValidBoliviaPhone,
-      'Ingresa un celular boliviano válido (8 dígitos o +591...).',
-    ),
-  entryDate: z
-    .string()
-    .trim()
-    .refine(
-      (val) => ISO_DATE_REGEX.test(val),
-      'Selecciona una fecha de ingreso válida.',
-    ),
-  affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
-    error: 'Selecciona el tipo de afiliado.',
-  }),
-  isActive: z.boolean(),
-});
+export const updatePartnerSchema = z
+  .object({
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'El nombre debe tener al menos 2 caracteres.')
+      .max(80, 'El nombre es demasiado largo.'),
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'El apellido debe tener al menos 2 caracteres.')
+      .max(80, 'El apellido es demasiado largo.'),
+    phoneCountryCode: z.nativeEnum(PhoneCountryCode),
+    phone: z
+      .string()
+      .trim()
+      .min(1, 'El celular es obligatorio.')
+      .regex(/^\d+$/, 'Ingresa solo dígitos numéricos.'),
+    entryDate: z
+      .string()
+      .trim()
+      .refine(
+        (val) => ISO_DATE_REGEX.test(val),
+        'Selecciona una fecha de ingreso válida.',
+      ),
+    affiliateType: z.enum(PARTNER_AFFILIATE_TYPES, {
+      error: 'Selecciona el tipo de afiliado.',
+    }),
+    isActive: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
+  });
 
 export type UpdatePartnerFormValues = z.infer<typeof updatePartnerSchema>;
 

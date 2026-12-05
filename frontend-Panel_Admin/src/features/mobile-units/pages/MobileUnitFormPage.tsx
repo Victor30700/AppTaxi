@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   CarFront,
   Hash,
   Loader2,
@@ -26,10 +25,11 @@ import {
   CardTitle,
   DatePicker,
   DropdownSelect,
+  FormPageTemplate,
   Input,
   Modal,
   type AsyncComboboxItem,
-} from '../../../components/ui';
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useDebounce } from '../../../hooks/useDebounce';
@@ -819,34 +819,21 @@ export function MobileUnitFormPage() {
   const quickNumbers = availableNumbersData?.availableNumbers ?? [];
 
   return (
-    <div className="mx-auto flex max-w-[940px] flex-col gap-6 pb-10">
-      <div className="flex flex-col gap-3">
-        <div>
-          <Link to="/mobile-units" className="inline-flex">
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Volver a móviles
-            </Button>
-          </Link>
-        </div>
-
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-            {isEdit
-              ? `Editar móvil #${existingUnit?.mobileNumber ?? ''}`
-              : 'Registrar nuevo móvil'}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {isEdit
-              ? 'Actualiza la asignación de conductor, vehículo, grupo, tipo o estado operativo.'
-              : 'Empareja un conductor disponible, un vehículo libre, grupo, tipo y propietario.'}
-          </p>
-        </div>
-      </div>
+    <FormPageTemplate
+      backTo="/mobile-units"
+      backLabel="Volver a móviles"
+      title={
+        isEdit
+          ? `Editar móvil #${existingUnit?.mobileNumber ?? ''}`
+          : 'Registrar nuevo móvil'
+      }
+      description={
+        isEdit
+          ? 'Actualiza la asignación de conductor, vehículo, grupo, tipo o estado operativo.'
+          : 'Empareja un conductor disponible, un vehículo libre, grupo, tipo y propietario.'
+      }
+      className="max-w-[940px] pb-10"
+    >
 
       {serverError && (
         <div
@@ -1657,6 +1644,6 @@ export function MobileUnitFormPage() {
         defaultBranchId={formBranchId ?? null}
         onSaved={handlePartnerCreated}
       />
-    </div>
+    </FormPageTemplate>
   );
 }

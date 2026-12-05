@@ -13,7 +13,15 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, CursorPaginationBar } from '../../../components/ui';
+import {
+  AccentPill,
+  Avatar,
+  Badge,
+  Button,
+  CursorPaginationBar,
+  FilterPills,
+  ListPageTemplate,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
@@ -23,7 +31,6 @@ import {
   formatDriverCi,
   formatStatusLabel,
   formatVerificationStatus,
-  getInitials,
 } from '../../../lib/formatters';
 import type { VerificationStatus } from '../../../types/driver.types';
 import {
@@ -112,21 +119,17 @@ export function DriversListPage() {
     : 'Todas las sucursales';
 
   return (
-    <div className="flex flex-col gap-5 pb-8 sm:gap-6">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[28px]">
-            Conductores
-          </h1>
-          <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
-            Directorio y verificación documental ·{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
+    <ListPageTemplate
+      title="Conductores"
+      description={
+        <>
+          Directorio y verificación documental ·{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
         <Link to="/drivers/new">
           <Button
             variant="primary"
@@ -136,78 +139,72 @@ export function DriversListPage() {
             Nuevo conductor
           </Button>
         </Link>
-      </section>
+      }
+      kpis={
+        <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="periwinkle">Total</AccentPill>
+              <Users className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
+                {drivers.length}
+              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Página {pageNumber}
+              </p>
+            </div>
+          </div>
 
-      {/* 4 KPIs Bento armonizados con la paleta oficial */}
-      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#688AF1] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              Total
-            </span>
-            <Users className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="mint">Aprobados</AccentPill>
+              <CheckCircle2 className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
+                {approvedCount}
+              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                CI verificado
+              </p>
+            </div>
           </div>
-          <div className="mt-4">
-            <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
-              {drivers.length}
-            </span>
-            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              Página {pageNumber}
-            </p>
-          </div>
-        </div>
 
-        <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#8FD9BF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B0B0D]">
-              Aprobados
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="lime">Por revisar</AccentPill>
+              <Clock className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
+                {pendingCount}
+              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Pendientes de revisión
+              </p>
+            </div>
           </div>
-          <div className="mt-4">
-            <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
-              {approvedCount}
-            </span>
-            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              CI verificado
-            </p>
-          </div>
-        </div>
 
-        <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#DBF168] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B0B0D]">
-              Por revisar
-            </span>
-            <Clock className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+          <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <AccentPill tone="lavender">Activas</AccentPill>
+              <UserCheck className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
+            </div>
+            <div className="mt-4">
+              <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
+                {activeAccountCount}
+              </span>
+              <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                Cuentas habilitadas
+              </p>
+            </div>
           </div>
-          <div className="mt-4">
-            <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
-              {pendingCount}
-            </span>
-            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              Pendientes de revisión
-            </p>
-          </div>
-        </div>
-
-        <div className="bento-card flex flex-col justify-between rounded-[22px] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#8E86C6] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              Activas
-            </span>
-            <UserCheck className="h-4 w-4 text-[var(--text-tertiary)]" strokeWidth={1.85} />
-          </div>
-          <div className="mt-4">
-            <span className="tabular-nums block text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--text-primary)] sm:text-[32px]">
-              {activeAccountCount}
-            </span>
-            <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              Cuentas habilitadas
-            </p>
-          </div>
-        </div>
-      </section>
+        </section>
+      }
+      className="gap-5 pb-8 sm:gap-6"
+    >
 
       {/* Filtros + Listado */}
       <section className="bento-card overflow-hidden rounded-[26px] p-5 sm:p-6">
@@ -223,33 +220,19 @@ export function DriversListPage() {
             </div>
             {isFetching && !isLoading && (
               <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#688AF1]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-periwinkle)]" />
                 Actualizando...
               </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {STATUS_TABS.map((tab) => {
-                const isActive = verificationFilter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setVerificationFilter(tab.value)}
-                    className={cn(
-                      'rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
-                      isActive
-                        ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-[var(--action-primary-shadow)]'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterPills
+              ariaLabel="Filtrar conductores por verificación"
+              options={STATUS_TABS}
+              value={verificationFilter}
+              onChange={setVerificationFilter}
+            />
 
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-full sm:w-64">
@@ -274,7 +257,7 @@ export function DriversListPage() {
                 className={cn(
                   'inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer',
                   onlyAvailable
-                    ? 'border-[#8FD9BF]/70 bg-[#8FD9BF]/30 text-[#0F5132] dark:bg-[#8FD9BF]/18 dark:text-[#8FD9BF]'
+                    ? 'border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                 )}
               >
@@ -288,7 +271,7 @@ export function DriversListPage() {
         <div className="mt-5">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2.5 py-14 text-sm text-[var(--text-secondary)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#688AF1]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-periwinkle)]" />
               <span>Cargando conductores...</span>
             </div>
           ) : drivers.length === 0 ? (
@@ -341,17 +324,7 @@ export function DriversListPage() {
                       className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
-                          {driver.avatarUrl ? (
-                            <img
-                              src={driver.avatarUrl}
-                              alt={fullName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            getInitials(fullName)
-                          )}
-                        </div>
+                        <Avatar src={driver.avatarUrl} name={fullName} size="md" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                             {fullName}
@@ -442,19 +415,9 @@ export function DriversListPage() {
                               to={`/drivers/${driver.id}`}
                               className="flex items-center gap-3"
                             >
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
-                                {driver.avatarUrl ? (
-                                  <img
-                                    src={driver.avatarUrl}
-                                    alt={fullName}
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  getInitials(fullName)
-                                )}
-                              </div>
+                              <Avatar src={driver.avatarUrl} name={fullName} size="md" />
                               <div className="min-w-0">
-                                <p className="truncate font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[#688AF1]">
+                                <p className="truncate font-semibold text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-periwinkle)]">
                                   {fullName}
                                 </p>
                               </div>
@@ -551,6 +514,6 @@ export function DriversListPage() {
           void queryClient.invalidateQueries({ queryKey: ['drivers'] });
         }}
       />
-    </div>
+    </ListPageTemplate>
   );
 }

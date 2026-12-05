@@ -12,7 +12,12 @@ La aplicación sigue el sistema **Warm Bento Editorial & Obsidian Contrast**, co
 - Fuente principal: **Sora** (`400..800`) con fallback `Inter`.
 - Usar siempre la clase `.tabular-nums` en métricas, placas, teléfonos, CIs, fechas y contadores para mantener alineación numérica.
 
-### Paleta Oficial (Tokens en `src/index.css`)
+### Paleta Oficial (Tokens en `src/styles/tokens.css`)
+La paleta se organiza en **2 capas** dentro de `src/styles/tokens.css` (importado por `src/index.css` junto con `base.css` y `components.css`):
+- **Capa 1 (Primitivos)**: `--palette-*` (donde se edita la paleta global para rebranding).
+- **Capa 2 (Semánticos Light/Dark)**: lo único que deben consumir `src/ui/` y `src/features/`. **Prohibido escribir colores hexadecimales sueltos** en componentes o features (excepto colores oficiales de banderas en `CountryFlagSvg`).
+
+Resumen de valores actuales:
 - **Modo Claro**:
   - Canvas cálido (Alabaster): `#F6F1E7` (`--bg-canvas`)
   - Contenedor / Shell: `#FAF7F1` (`--bg-shell`)
@@ -35,7 +40,7 @@ La aplicación sigue el sistema **Warm Bento Editorial & Obsidian Contrast**, co
   - En modo claro resuelve a fondo `#0B0B0D` con texto `#FFFFFF`.
   - En modo oscuro resuelve a fondo `#DBF168` con texto `#09090B`.
 - **NUNCA** usar `bg-[var(--brand-yellow)] text-[#111311]` ni gradientes ámbar heredados (`from-amber-300`), ya que producen texto oscuro sobre fondo oscuro en modo claro.
-- Para distintivos de alto contraste (ej. `#15` de móvil o avatares de iniciales), usar explícitamente `bg-[#0B0B0D] text-[#DBF168]`.
+- Para distintivos de alto contraste (ej. `#15` de móvil o avatares sobre obsidiana), usar `bg-[var(--anchor-surface-bg)] text-[var(--anchor-surface-ink)]` (o `bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]`).
 - Usar las variantes armonizadas de `Badge` (`success`, `warning`, `danger`, `info`, `neutral`) sin sombras neón ni `backdrop-blur`.
 
 ---
@@ -48,7 +53,7 @@ La aplicación sigue el sistema **Warm Bento Editorial & Obsidian Contrast**, co
 2. **Cero duplicación de controles**:
    - Un solo botón claro por acción principal (no repetir el mismo botón en header, tarjetas y tablas).
    - No agregar "Mi perfil" en el menú principal del sidebar: el acceso al perfil ya vive en el avatar/nombre inferior del sidebar.
-   - Ocultar el selector de sucursal superior (`AdminLayout.tsx`) en `/profile` y en todas las subrutas de creación, edición y detalle (`/drivers/*`, `/vehicles/*`, `/mobile-units/*`).
+   - Ocultar el selector de sucursal superior (`src/ui/templates/AdminShell.tsx`) en `/profile` y en todas las subrutas de creación, edición y detalle (`/drivers/*`, `/vehicles/*`, `/mobile-units/*`).
 3. **Responsividad obligatoria en todo tipo de pantallas**:
    - Toda vista debe funcionar sin desbordamientos horizontales en móvil (`< 640px`), tablet (`640px–1024px`) y escritorio (`>= 1024px`).
    - Los listados deben renderizar **tarjetas apiladas en móvil (`md:hidden`)** y **tablas Bento aireadas en escritorio (`hidden md:block`)**.
@@ -62,9 +67,16 @@ La aplicación sigue el sistema **Warm Bento Editorial & Obsidian Contrast**, co
 
 ---
 
-## 3. Componentes UI Obligatorios
+## 3. Arquitectura Atomic UI y Componentes Obligatorios
 
-Reutilizar siempre los componentes de `src/components/ui/`:
+La capa de interfaz vive en `src/ui/` siguiendo **Atomic Design**, separada de la lógica de negocio por dominio en `src/features/<modulo>/`:
+
+- **`src/ui/atoms/`**: `Button`, `Badge`, `Input`, `Card`, `Avatar`, `UnitBadge`, `AccentPill`, `BrandMark`, `CountryFlagSvg`, `Select` (legacy).
+- **`src/ui/molecules/`**: `PhoneInput`, `DropdownSelect`, `DatePicker`, `AsyncCombobox`, `ImageDropzone`, `ThemeToggleButton`, `BackLink`, `FilterPills`, `KpiStatCard`.
+- **`src/ui/organisms/`**: `Modal`, `CursorPaginationBar`, `FormSection`.
+- **`src/ui/templates/`**: `AdminShell`, `ListPageTemplate`, `FormPageTemplate`, `DetailPageTemplate`.
+
+Importar siempre desde `src/ui` (`import { Button, DropdownSelect, ... } from '../../../ui';`):
 
 - **Selectores (`DropdownSelect`)**: prohibido usar `<select>` HTML nativo en formularios o filtros nuevos/renovados. Usar `DropdownSelect` con búsqueda opcional y estilo Bento.
 - **Calendarios (`DatePicker`)**: prohibido usar `<input type="date">` nativo. Usar `DatePicker` con navegación rápida por mes/año y soporte Claro/Oscuro.

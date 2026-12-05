@@ -21,7 +21,10 @@ import {
   CardTitle,
   CursorPaginationBar,
   DropdownSelect,
-} from '../../../components/ui';
+  FilterPills,
+  KpiStatCard,
+  ListPageTemplate,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
@@ -121,21 +124,17 @@ export function VehiclesListPage() {
     : 'Todas las sucursales';
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-            Vehículos
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Inventario físico y galería fotográfica ·{' '}
-            <strong className="font-semibold text-[var(--text-primary)]">
-              {scopeLabel}
-            </strong>
-          </p>
-        </div>
-
+    <ListPageTemplate
+      title="Vehículos"
+      description={
+        <>
+          Inventario físico y galería fotográfica ·{' '}
+          <strong className="font-semibold text-[var(--text-primary)]">
+            {scopeLabel}
+          </strong>
+        </>
+      }
+      actions={
         <Link to="/vehicles/new">
           <Button
             variant="primary"
@@ -144,80 +143,46 @@ export function VehiclesListPage() {
             Nuevo vehículo
           </Button>
         </Link>
-      </section>
-
-      {/* KPIs Bento */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Vehículos listados
-              </p>
+      }
+      kpis={
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiStatCard
+            label="Vehículos listados"
+            value={vehicles.length}
+            sublabel={`en página ${pageNumber}`}
+            topRight={
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
                 <CarFront className="h-4 w-4" />
               </span>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-                {vehicles.length}
-              </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                en página {pageNumber}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+            }
+          />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Disponibles
-              </p>
-              <Badge variant="success">Libres</Badge>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-                {availableCount}
-              </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                sin móvil asignado
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+          <KpiStatCard
+            label="Disponibles"
+            value={availableCount}
+            sublabel="sin móvil asignado"
+            topRight={<Badge variant="success">Libres</Badge>}
+          />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Asignados a móvil
-              </p>
-              <Badge variant="info">En flota</Badge>
-            </div>
-            <p className="tabular-nums mt-3 text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-              {assignedCount}
-            </p>
-          </CardContent>
-        </Card>
+          <KpiStatCard
+            label="Asignados a móvil"
+            value={assignedCount}
+            topRight={<Badge variant="info">En flota</Badge>}
+          />
 
-        <Card variant={maintenanceCount > 0 ? 'warm' : 'glass'}>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                En mantenimiento
-              </p>
+          <KpiStatCard
+            label="En mantenimiento"
+            value={maintenanceCount}
+            variant={maintenanceCount > 0 ? 'warm' : 'glass'}
+            topRight={
               <Badge variant="warning" showDot={false}>
                 <Wrench className="h-3 w-3" /> Taller
               </Badge>
-            </div>
-            <p className="tabular-nums mt-3 text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-              {maintenanceCount}
-            </p>
-          </CardContent>
-        </Card>
-      </section>
+            }
+          />
+        </section>
+      }
+    >
 
       {/* Filtros + Listado */}
       <Card>
@@ -239,35 +204,13 @@ export function VehiclesListPage() {
 
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="tablist"
-                aria-label="Filtrar vehículos por estado"
-                className={cn(
-                  'flex flex-wrap items-center gap-1.5 transition-opacity',
-                  onlyAvailable && 'pointer-events-none opacity-45',
-                )}
-              >
-                {STATUS_TABS.map((tab) => {
-                  const active = statusFilter === tab.value;
-                  return (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setStatusFilter(tab.value)}
-                      className={cn(
-                        'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer',
-                        active
-                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-sm'
-                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <FilterPills
+                ariaLabel="Filtrar vehículos por estado"
+                options={STATUS_TABS}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                disabled={onlyAvailable}
+              />
 
               <button
                 type="button"
@@ -572,6 +515,6 @@ export function VehiclesListPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </ListPageTemplate>
   );
 }

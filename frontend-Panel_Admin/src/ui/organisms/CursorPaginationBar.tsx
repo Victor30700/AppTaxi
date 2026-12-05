@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from './Button';
+import { Button } from '../atoms/Button';
 import { cn } from '../../lib/cn';
 
 export interface CursorPaginationBarProps {

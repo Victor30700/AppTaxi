@@ -16,34 +16,33 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const BADGE_CLASSES: Record<BadgeVariant, { pill: string; dot: string }> = {
   success: {
-    pill: 'bg-[#8FD9BF]/32 border-[#8FD9BF]/65 text-[#0F5132] dark:bg-[#8FD9BF]/15 dark:border-[#8FD9BF]/30 dark:text-[#8FD9BF]',
-    dot: 'bg-[#15803D] dark:bg-[#8FD9BF]',
+    pill: 'bg-[var(--badge-success-bg)] border-[var(--badge-success-border)] text-[var(--badge-success-text)]',
+    dot: 'bg-[var(--badge-success-dot)]',
   },
   warning: {
-    pill: 'bg-[#DBF168]/55 border-[#C5DC4C] text-[#2F3A05] dark:bg-[#DBF168]/15 dark:border-[#DBF168]/30 dark:text-[#DBF168]',
-    dot: 'bg-[#5B6F08] dark:bg-[#DBF168]',
+    pill: 'bg-[var(--badge-warning-bg)] border-[var(--badge-warning-border)] text-[var(--badge-warning-text)]',
+    dot: 'bg-[var(--badge-warning-dot)]',
   },
   danger: {
-    pill: 'bg-[#FEE2E2] border-[#FECACA] text-[#991B1B] dark:bg-[#EF4444]/15 dark:border-[#EF4444]/30 dark:text-[#FCA5A5]',
-    dot: 'bg-[#DC2626] dark:bg-[#F87171]',
+    pill: 'bg-[var(--badge-danger-bg)] border-[var(--badge-danger-border)] text-[var(--badge-danger-text)]',
+    dot: 'bg-[var(--badge-danger-dot)]',
   },
   neutral: {
-    pill: 'bg-[#F1ECE2] border-black/8 text-[#3F3F46] dark:bg-white/[0.08] dark:border-white/12 dark:text-zinc-300',
-    dot: 'bg-[#71717A] dark:bg-zinc-400',
+    pill: 'bg-[var(--badge-neutral-bg)] border-[var(--badge-neutral-border)] text-[var(--badge-neutral-text)]',
+    dot: 'bg-[var(--badge-neutral-dot)]',
   },
   brand: {
-    pill: 'bg-[#DBF168] border-transparent text-[#0B0B0D]',
-    dot: 'bg-[#0B0B0D]',
+    pill: 'bg-[var(--badge-brand-bg)] border-[var(--badge-brand-border)] text-[var(--badge-brand-text)]',
+    dot: 'bg-[var(--badge-brand-dot)]',
   },
   info: {
-    pill: 'bg-[#688AF1]/16 border-[#688AF1]/35 text-[#2D4EC2] dark:bg-[#688AF1]/18 dark:border-[#688AF1]/35 dark:text-[#9FB7FF]',
-    dot: 'bg-[#688AF1]',
+    pill: 'bg-[var(--badge-info-bg)] border-[var(--badge-info-border)] text-[var(--badge-info-text)]',
+    dot: 'bg-[var(--badge-info-dot)]',
   },
 };
 
 /**
- * Etiqueta semántica limpia estilo Bento Editorial, armonizada con la paleta oficial
- * (#DBF168, #688AF1, #8FD9BF, #F6F1E7, #0B0B0D) en Modo Claro y Oscuro.
+ * Etiqueta semántica estilo Bento Editorial basada 100% en tokens CSS.
  */
 export function Badge({
   variant = 'neutral',

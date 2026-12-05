@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Building2, Gauge, MapPin } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, Modal, Select } from '../../../components/ui';
+import { Button, DropdownSelect, Input, Modal } from '../../../ui';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
 import {
@@ -130,17 +130,21 @@ export function CreateBranchModal({
           </div>
         )}
 
-        <Select
+        <DropdownSelect
           label="Departamento"
-          placeholder={
-            loadingDepartments
-              ? 'Cargando departamentos...'
-              : 'Selecciona un departamento'
+          placeholder="Selecciona un departamento"
+          searchPlaceholder="Buscar departamento..."
+          value={selectedCode ?? ''}
+          onChange={(nextCode) =>
+            setValue('departmentCode', nextCode as DepartmentCode, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
           }
+          isLoading={loadingDepartments}
           disabled={loadingDepartments}
           options={departmentOptions}
           error={errors.departmentCode?.message}
-          {...register('departmentCode')}
         />
 
         <Input
@@ -174,7 +178,7 @@ export function CreateBranchModal({
                 className={cn(
                   'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                   tariffStrategy === 'TAXIMETER'
-                    ? 'bg-[#DBF168] text-[#0B0B0D]'
+                    ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]'
                     : 'bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]',
                 )}
               >
@@ -202,7 +206,7 @@ export function CreateBranchModal({
                 className={cn(
                   'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
                   tariffStrategy === 'ZONE'
-                    ? 'bg-[#8FD9BF] text-[#0B0B0D]'
+                    ? 'bg-[var(--accent-mint)] text-[var(--accent-lime-ink)]'
                     : 'bg-[var(--bg-surface-muted)] text-[var(--text-tertiary)]',
                 )}
               >

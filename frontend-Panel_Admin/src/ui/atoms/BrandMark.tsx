@@ -1,6 +1,6 @@
 import { cn } from '../../lib/cn';
 
-interface BrandMarkProps {
+export interface BrandMarkProps {
   size?: 'sm' | 'md' | 'lg';
   variant?: 'default' | 'inverted';
   className?: string;
@@ -23,8 +23,7 @@ const SIZE_MAP = {
 
 /**
  * Isotipo geométrico oficial de AppTaxi:
- * Monograma de ruta urbana ("A" de trazado vial) + nodo GPS en lima eléctrico (#D4F066).
- * Adaptado automáticamente a Modo Claro (obsidiana) y Modo Oscuro (superficie elevada / invertida).
+ * Monograma de ruta urbana ("A" de trazado vial) + nodo GPS en lima eléctrico.
  */
 export function BrandMark({
   size = 'md',
@@ -40,8 +39,8 @@ export function BrandMark({
         'relative flex shrink-0 items-center justify-center transition-[background-color,border-color,box-shadow,transform] duration-200',
         dims.box,
         variant === 'inverted'
-          ? 'bg-white text-[#0B0B0D] shadow-[0_6px_20px_-6px_rgba(0,0,0,0.45)]'
-          : 'bg-[#0B0B0D] text-white border border-black/10 shadow-[0_8px_22px_-8px_rgba(11,11,13,0.45)] dark:bg-[#1E1E25] dark:border-white/12 dark:shadow-[0_10px_24px_-10px_rgba(0,0,0,0.75)]',
+          ? 'bg-white text-[var(--palette-obsidian-850)] shadow-[0_6px_20px_-6px_rgba(0,0,0,0.45)]'
+          : 'bg-[var(--bg-obsidian)] text-white border border-black/10 shadow-[0_8px_22px_-8px_rgba(11,11,13,0.45)] dark:bg-[var(--bg-card-subtle)] dark:border-white/12 dark:shadow-[0_10px_24px_-10px_rgba(0,0,0,0.75)]',
         className,
       )}
     >
@@ -50,7 +49,6 @@ export function BrandMark({
         fill="none"
         className={cn('shrink-0', dims.svg)}
       >
-        {/* Trazado vial / monograma A */}
         <path
           d="M9.5 27.5L16.4 11.4C17.05 9.85 18.95 9.85 19.6 11.4L26.5 27.5"
           stroke="currentColor"
@@ -58,19 +56,21 @@ export function BrandMark({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {/* Carril horizontal */}
         <path
           d="M13.6 21.8H22.4"
           stroke="currentColor"
           strokeWidth="2.8"
           strokeLinecap="round"
         />
-        {/* Nodo GPS en Electric Lime */}
         <circle
           cx="18"
           cy="6.8"
           r="2.9"
-          fill={variant === 'inverted' ? '#0B0B0D' : '#D4F066'}
+          fill={
+            variant === 'inverted'
+              ? 'var(--palette-obsidian-850)'
+              : 'var(--palette-lime-brand)'
+          }
         />
       </svg>
     </div>

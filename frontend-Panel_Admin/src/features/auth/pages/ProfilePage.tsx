@@ -14,10 +14,10 @@ import {
 } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, PhoneInput } from '../../../components/ui';
+import { AccentPill, Avatar, Button, Input, PhoneInput } from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { ApiError, setStoredTokens } from '../../../lib/api-client';
-import { formatRoleLabel, getInitials } from '../../../lib/formatters';
+import { formatRoleLabel } from '../../../lib/formatters';
 import {
   DEFAULT_PHONE_COUNTRY,
   splitPhoneParts,
@@ -202,21 +202,11 @@ export function ProfilePage() {
         <aside className="lg:col-span-4">
           <div className="bento-card flex flex-col items-center rounded-[26px] p-6 text-center sm:p-7">
             <div className="relative">
-              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--bg-canvas)] bg-[#DBF168] text-2xl font-bold text-[#0B0B0D] shadow-[0_12px_28px_-12px_rgba(11,11,13,0.35)]">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.fullName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  getInitials(user.fullName)
-                )}
-              </div>
+              <Avatar src={user.avatarUrl} name={user.fullName} size="xl" />
 
               {uploadingAvatar && (
                 <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xs">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#DBF168]" />
+                  <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-lime)]" />
                 </div>
               )}
             </div>
@@ -225,9 +215,9 @@ export function ProfilePage() {
               {user.fullName}
             </h2>
 
-            <span className="mt-1.5 inline-flex items-center rounded-full bg-[#DBF168] px-3 py-0.5 text-[11.5px] font-semibold text-[#0B0B0D]">
+            <AccentPill tone="lime" className="mt-1.5 px-3 text-[11.5px]">
               {formatRoleLabel(user.role)}
-            </span>
+            </AccentPill>
 
             <input
               ref={fileInputRef}
@@ -254,7 +244,7 @@ export function ProfilePage() {
             {/* Información de cuenta (únicamente Correo y Sucursal) */}
             <div className="mt-6 flex w-full flex-col gap-3 border-t border-[var(--border-subtle)] pt-5 text-left">
               <div className="flex items-start gap-3 rounded-[16px] bg-[var(--bg-card-subtle)] p-3.5 border border-[var(--border-subtle)]">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#688AF1]/15 text-[#688AF1]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-periwinkle-soft)] text-[var(--accent-periwinkle)]">
                   <Mail className="h-4 w-4" strokeWidth={1.9} />
                 </span>
                 <div className="min-w-0">
@@ -268,7 +258,7 @@ export function ProfilePage() {
               </div>
 
               <div className="flex items-start gap-3 rounded-[16px] bg-[var(--bg-card-subtle)] p-3.5 border border-[var(--border-subtle)]">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#8FD9BF]/25 text-[#15803d] dark:text-[#8FD9BF]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--badge-success-bg)] text-[var(--badge-success-text)]">
                   <Building2 className="h-4 w-4" strokeWidth={1.9} />
                 </span>
                 <div className="min-w-0">
@@ -385,7 +375,7 @@ export function ProfilePage() {
                   Mínimo 6 caracteres, incluyendo al menos una letra y un número.
                 </p>
               </div>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B0B0D] text-[#DBF168] dark:bg-[#DBF168]/15">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--anchor-surface-bg)] text-[var(--anchor-surface-ink)] dark:bg-[var(--accent-forest)]">
                 <KeyRound className="h-4 w-4" strokeWidth={1.9} />
               </span>
             </div>

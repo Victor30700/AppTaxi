@@ -1,4 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
@@ -101,6 +111,8 @@ export function DatePicker({
 }: DatePickerProps) {
   const triggerId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   const selectedDate = useMemo(() => parseIsoDate(value), [value]);
   const minDateObj = useMemo(() => parseIsoDate(minDate), [minDate]);
@@ -112,7 +124,7 @@ export function DatePicker({
   }, []);
 
   const [open, setOpen] = useState(false);
-  const [openUpward, setOpenUpward] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
   const [view, setView] = useState<CalendarView>('days');
   const [viewYear, setViewYear] = useState<number>(
     () =>
@@ -124,6 +136,47 @@ export function DatePicker({
   const [viewMonth, setViewMonth] = useState<number>(
     () => selectedDate?.getMonth() ?? today.getMonth(),
   );
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const popoverWidth = Math.min(308, window.innerWidth - 16);
+    const estimatedHeight = popoverRef.current?.offsetHeight || 360;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow;
+
+    const left = Math.max(
+      8,
+      Math.min(rect.left, window.innerWidth - popoverWidth - 8),
+    );
+
+    if (openUpward) {
+      setPopoverStyle({
+        position: 'fixed',
+        left,
+        bottom: Math.max(8, window.innerHeight - rect.top + 6),
+        width: popoverWidth,
+        zIndex: 70,
+      });
+    } else {
+      setPopoverStyle({
+        position: 'fixed',
+        left,
+        top: Math.min(rect.bottom + 6, window.innerHeight - estimatedHeight - 8),
+        width: popoverWidth,
+        zIndex: 70,
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    updatePosition();
+  }, [open, view, updatePosition]);
 
   // Sincroniza el mes/año visible al abrir el calendario
   useEffect(() => {
@@ -139,29 +192,34 @@ export function DatePicker({
       setViewYear(defaultViewYear);
     }
 
-    if (rootRef.current) {
-      const rect = rootRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      setOpenUpward(spaceBelow < 360 && spaceAbove > spaceBelow);
-    }
-
     const handleClickOutside = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        rootRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
         setOpen(false);
       }
     };
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
 
     window.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
     return () => {
       window.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, selectedDate, defaultViewYear]);
+  }, [open, selectedDate, defaultViewYear, updatePosition]);
 
   const isDateDisabled = (year: number, monthIndex: number, day: number) => {
     const d = new Date(year, monthIndex, day);
@@ -256,6 +314,7 @@ export function DatePicker({
       )}
 
       <button
+        ref={triggerRef}
         id={triggerId}
         type="button"
         disabled={disabled}
@@ -291,15 +350,17 @@ export function DatePicker({
         </span>
       </button>
 
-      {open && !disabled && (
-        <div
-          role="dialog"
-          aria-label={label ?? 'Selector de fecha'}
-          className={cn(
-            'absolute left-0 z-50 w-[308px] rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-[var(--modal-shadow)]',
-            openUpward ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]',
-          )}
-        >
+      {open &&
+        !disabled &&
+        popoverStyle &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label={label ?? 'Selector de fecha'}
+            style={popoverStyle}
+            className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-[var(--modal-shadow)]"
+          >
           {/* Cabecera del calendario */}
           <div className="mb-3 flex items-center justify-between gap-1">
             <button
@@ -396,7 +457,7 @@ export function DatePicker({
                           : isSelected
                             ? 'bg-[var(--action-primary-bg)] font-bold text-[var(--action-primary-ink)] shadow-sm cursor-pointer'
                             : isToday
-                              ? 'border border-[#688AF1] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer'
+                              ? 'border border-[var(--accent-periwinkle)] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer'
                               : 'font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer',
                       )}
                     >
@@ -477,7 +538,7 @@ export function DatePicker({
                   onChange(todayIso);
                   setOpen(false);
                 }}
-                className="rounded-full px-2.5 py-1 text-xs font-semibold text-[#688AF1] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
+                className="rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--accent-periwinkle)] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
               >
                 Hoy
               </button>
@@ -494,7 +555,8 @@ export function DatePicker({
               Cerrar
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {error ? (

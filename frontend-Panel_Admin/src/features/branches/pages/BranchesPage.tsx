@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -25,7 +26,10 @@ import {
   CardHeader,
   CardTitle,
   CursorPaginationBar,
-} from '../../../components/ui';
+  FilterPills,
+  KpiStatCard,
+  ListPageTemplate,
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
@@ -35,7 +39,6 @@ import {
   formatDateTimeBo,
   formatStatusLabel,
   formatTariffStrategy,
-  getInitials,
 } from '../../../lib/formatters';
 import type { UserStatus } from '../../../types/auth.types';
 import type { BranchAdminListItem } from '../../../types/branch.types';
@@ -158,22 +161,16 @@ export function BranchesPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Encabezado */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-            Sucursales
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {isGlobalAdmin
-              ? 'Oficinas departamentales, tarifas y administradores regionales.'
-              : 'Visualiza la configuración de tu sucursal asignada.'}
-          </p>
-        </div>
-
-        {isGlobalAdmin && (
-          <div className="flex flex-wrap items-center gap-2.5">
+    <ListPageTemplate
+      title="Sucursales"
+      description={
+        isGlobalAdmin
+          ? 'Oficinas departamentales, tarifas y administradores regionales.'
+          : 'Visualiza la configuración de tu sucursal asignada.'
+      }
+      actions={
+        isGlobalAdmin && (
+          <>
             <Button
               variant="secondary"
               leftIcon={<UserPlus className="h-4 w-4" strokeWidth={1.85} />}
@@ -190,80 +187,60 @@ export function BranchesPage() {
             >
               Nueva sucursal
             </Button>
-          </div>
-        )}
-      </section>
-
-      {/* KPIs Bento */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Sucursales registradas
-              </p>
+          </>
+        )
+      }
+      kpis={
+        <section className="grid gap-4 sm:grid-cols-3">
+          <KpiStatCard
+            label="Sucursales registradas"
+            value={branches.length}
+            sublabel="de 9 departamentos"
+            topRight={
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]">
                 <Building2 className="h-4 w-4" />
               </span>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-                {branches.length}
-              </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                de 9 departamentos
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+            }
+          />
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-2">
+          <KpiStatCard
+            label="Sucursales activas"
+            value={activeCount}
+            sublabel="en servicio"
+            topRight={<Badge variant="success">Operativas</Badge>}
+          />
+
+          <Card variant="warm">
+            <CardContent className="p-5">
               <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                Sucursales activas
+                Estrategia tarifaria
               </p>
-              <Badge variant="success">Operativas</Badge>
-            </div>
-            <div className="mt-3 flex items-baseline gap-2">
-              <span className="tabular-nums text-[30px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-                {activeCount}
-              </span>
-              <span className="text-xs text-[var(--text-tertiary)]">
-                en servicio
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card variant="warm">
-          <CardContent className="p-5">
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              Estrategia tarifaria
-            </p>
-            <div className="mt-3.5 flex flex-wrap items-center gap-3 text-sm">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#DBF168] text-[#0B0B0D]">
-                  <Gauge className="h-3 w-3" />
+              <div className="mt-3.5 flex flex-wrap items-center gap-3 text-sm">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]">
+                    <Gauge className="h-3 w-3" />
+                  </span>
+                  <span className="tabular-nums">{taximeterCount}</span>
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    Taxímetro
+                  </span>
                 </span>
-                <span className="tabular-nums">{taximeterCount}</span>
-                <span className="text-xs font-medium text-[var(--text-secondary)]">
-                  Taxímetro
+                <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent-mint)] text-[var(--accent-lime-ink)]">
+                    <MapPin className="h-3 w-3" />
+                  </span>
+                  <span className="tabular-nums">{zoneCount}</span>
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    Zonas
+                  </span>
                 </span>
-              </span>
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-semibold text-[var(--text-primary)]">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#8FD9BF] text-[#0B0B0D]">
-                  <MapPin className="h-3 w-3" />
-                </span>
-                <span className="tabular-nums">{zoneCount}</span>
-                <span className="text-xs font-medium text-[var(--text-secondary)]">
-                  Zonas
-                </span>
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+      }
+      className="pb-8"
+    >
 
       {/* Directorio de sucursales */}
       <Card>
@@ -338,7 +315,7 @@ export function BranchesPage() {
                             className={cn(
                               'tabular-nums flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] text-sm font-bold transition-colors',
                               isSelected
-                                ? 'bg-[#0B0B0D] text-[#DBF168]'
+                                ? 'bg-[var(--anchor-surface-bg)] text-[var(--anchor-surface-ink)]'
                                 : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)]',
                             )}
                           >
@@ -435,32 +412,12 @@ export function BranchesPage() {
                 />
               </div>
 
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                role="tablist"
-                aria-label="Filtrar administradores por estado"
-              >
-                {ADMIN_STATUS_TABS.map((tab) => {
-                  const active = statusFilter === tab.value;
-                  return (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setStatusFilter(tab.value)}
-                      className={cn(
-                        'rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer',
-                        active
-                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-sm'
-                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <FilterPills
+                ariaLabel="Filtrar administradores por estado"
+                options={ADMIN_STATUS_TABS}
+                value={statusFilter}
+                onChange={setStatusFilter}
+              />
             </div>
 
             {/* Tabla / Tarjetas */}
@@ -496,9 +453,7 @@ export function BranchesPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B0B0D] text-xs font-bold text-[#DBF168]">
-                              {getInitials(fullName)}
-                            </div>
+                            <Avatar name={fullName} size="md" variant="obsidian" />
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                                 {fullName}
@@ -575,9 +530,7 @@ export function BranchesPage() {
                           >
                             <td className="px-4 py-3.5">
                               <div className="flex items-center gap-3">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B0B0D] text-xs font-bold text-[#DBF168]">
-                                  {getInitials(fullName)}
-                                </div>
+                                <Avatar name={fullName} size="sm" variant="obsidian" />
                                 <div className="min-w-0">
                                   <p className="truncate font-semibold text-[var(--text-primary)]">
                                     {fullName}
@@ -674,6 +627,6 @@ export function BranchesPage() {
           void queryClient.invalidateQueries({ queryKey: ['branch-admins'] });
         }}
       />
-    </div>
+    </ListPageTemplate>
   );
 }

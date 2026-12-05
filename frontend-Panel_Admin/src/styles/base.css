@@ -1,0 +1,88 @@
+/* ============================================================================
+   AppTaxi — Base Typography, Scrollbars, Motion & Print
+   ============================================================================ */
+
+@layer base {
+  html,
+  body {
+    min-height: 100%;
+    font-family:
+      'Sora',
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    caret-color: var(--focus-border);
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease;
+  }
+
+  ::selection {
+    background-color: rgba(212, 240, 102, 0.45);
+    color: var(--palette-obsidian-850);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--glass-border-strong);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-tertiary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================================
+   Estilos de impresión limpios para Ficha Consolidada de Móvil
+   ============================================================================ */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .ambient-canvas {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .glass-panel,
+  .glass-panel-elevated,
+  .glass-panel-warm,
+  .bento-card {
+    background: #ffffff !important;
+    color: var(--palette-obsidian-850) !important;
+    border: 1px solid var(--palette-zinc-300) !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

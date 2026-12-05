@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge, Button, Modal, Select } from '../../../components/ui';
+import { Badge, Button, DropdownSelect, Modal } from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { ApiError } from '../../../lib/api-client';
 import { formatRoleLabel, formatStatusLabel } from '../../../lib/formatters';
@@ -23,11 +23,31 @@ interface UserStatusDialogProps {
   onUpdated?: (updatedUser: UserSummary) => void;
 }
 
-const STATUS_OPTIONS: Array<{ value: UserStatus; label: string }> = [
-  { value: 'ACTIVE', label: 'Activa (puede iniciar sesión)' },
-  { value: 'SUSPENDED', label: 'Suspendida (bloquea el acceso)' },
-  { value: 'INACTIVE', label: 'Inactiva (deshabilitada temporalmente)' },
-  { value: 'PENDING_VERIFICATION', label: 'Pendiente de verificación' },
+const STATUS_OPTIONS: Array<{
+  value: UserStatus;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'ACTIVE',
+    label: 'Activa',
+    description: 'Puede iniciar sesión normalmente',
+  },
+  {
+    value: 'SUSPENDED',
+    label: 'Suspendida',
+    description: 'Bloquea el acceso inmediatamente',
+  },
+  {
+    value: 'INACTIVE',
+    label: 'Inactiva',
+    description: 'Deshabilitada temporalmente',
+  },
+  {
+    value: 'PENDING_VERIFICATION',
+    label: 'Pendiente de verificación',
+    description: 'Requiere completar verificación',
+  },
 ];
 
 /**
@@ -123,11 +143,12 @@ export function UserStatusDialog({
           </div>
         ) : (
           <>
-            <Select
+            <DropdownSelect
               label="Nuevo estado"
               value={nextStatus}
-              onChange={(e) => setNextStatus(e.target.value as UserStatus)}
+              onChange={(val) => setNextStatus(val as UserStatus)}
               options={STATUS_OPTIONS}
+              searchable={false}
             />
 
             {willBlockAccess && (

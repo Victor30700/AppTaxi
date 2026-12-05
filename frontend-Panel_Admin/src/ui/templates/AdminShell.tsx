@@ -20,9 +20,10 @@ import { env } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
 import { cn } from '../../lib/cn';
-import { formatRoleLabel, getInitials } from '../../lib/formatters';
-import { ThemeToggleButton } from '../ui';
-import { BrandMark } from '../ui/BrandMark';
+import { formatRoleLabel } from '../../lib/formatters';
+import { Avatar } from '../atoms/Avatar';
+import { BrandMark } from '../atoms/BrandMark';
+import { ThemeToggleButton } from '../molecules/ThemeToggleButton';
 
 const SIDEBAR_STORAGE_KEY = 'taxiapp_sidebar_pinned';
 
@@ -46,10 +47,10 @@ function getInitialPinnedState(): boolean {
 
 /**
  * Shell autenticado Bento Editorial:
- * - Rail lateral obsidiana (#0B0B0D) con expansión fluida al pasar el cursor o fijar.
- * - Topbar limpio y enfocado: selector de sucursal + alternador de tema Claro/Oscuro.
+ * - Rail lateral obsidiana con expansión fluida al pasar el cursor o fijar.
+ * - Topbar minimalista: selector de sucursal + alternador de tema Claro/Oscuro.
  */
-export function AdminLayout() {
+export function AdminShell() {
   const { user, branch, logout } = useAuth();
   const {
     branches,
@@ -206,9 +207,9 @@ export function AdminLayout() {
                     : 'Fijar menú lateral desplegado'
                 }
                 className={cn(
-                  'flex h-10 w-full items-center rounded-[12px] border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DBF168]/50 cursor-pointer',
+                  'flex h-10 w-full items-center rounded-[12px] border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
                   isPinned
-                    ? 'border-[#DBF168]/35 bg-[#DBF168]/15 text-[#DBF168] hover:bg-[#DBF168]/22'
+                    ? 'border-[var(--badge-warning-border)] bg-[var(--accent-forest)] text-[var(--accent-lime)] hover:brightness-110'
                     : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:border-white/20 hover:bg-white/[0.1] hover:text-white',
                 )}
               >
@@ -276,17 +277,7 @@ export function AdminLayout() {
                 className="flex h-11 w-full items-center rounded-[14px] text-white/90 transition-colors hover:bg-white/[0.08] active:scale-[0.98]"
               >
                 <span className="flex h-11 w-[46px] shrink-0 items-center justify-center">
-                  <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
-                    {user?.avatarUrl ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt={user.fullName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      getInitials(user?.fullName)
-                    )}
-                  </span>
+                  <Avatar src={user?.avatarUrl} name={user?.fullName} size="sm" />
                 </span>
                 <span
                   className={cn(
@@ -374,7 +365,7 @@ export function AdminLayout() {
                       cn(
                         'flex items-center gap-3 rounded-[14px] px-3.5 py-2.5 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
+                          ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
                           : 'text-zinc-300 hover:bg-white/10 hover:text-white',
                       )
                     }
@@ -392,17 +383,7 @@ export function AdminLayout() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center gap-3 rounded-[14px] p-2 hover:bg-white/10"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
-                  {user?.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt={user.fullName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    getInitials(user?.fullName)
-                  )}
-                </span>
+                <Avatar src={user?.avatarUrl} name={user?.fullName} size="sm" />
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] font-semibold text-white">
                     {user?.fullName}
@@ -442,120 +423,120 @@ export function AdminLayout() {
 
             {!hideBranchSelector && (
               <div ref={workspaceMenuRef} className="relative min-w-0">
-              {canSwitchBranch ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceMenuOpen((prev) => !prev)}
-                    aria-expanded={workspaceMenuOpen}
-                    aria-haspopup="listbox"
-                    className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
-                  >
-                    <Globe2 className="h-4 w-4 shrink-0 text-[#688AF1]" strokeWidth={1.9} />
-                    <span className="truncate">{workspaceLabel}</span>
-                    <ChevronDown
-                      className={cn(
-                        'h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200',
-                        workspaceMenuOpen && 'rotate-180',
-                      )}
-                      strokeWidth={1.9}
-                    />
-                  </button>
-
-                  {workspaceMenuOpen && (
-                    <div
-                      role="listbox"
-                      aria-label="Seleccionar sucursal"
-                      className="bento-card absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-[20px] p-1.5 shadow-[var(--modal-shadow)]"
+                {canSwitchBranch ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceMenuOpen((prev) => !prev)}
+                      aria-expanded={workspaceMenuOpen}
+                      aria-haspopup="listbox"
+                      className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={selectedBranchId === null}
-                        onClick={() => {
-                          setSelectedBranchId(null);
-                          setWorkspaceMenuOpen(false);
-                        }}
+                      <Globe2 className="h-4 w-4 shrink-0 text-[var(--accent-periwinkle)]" strokeWidth={1.9} />
+                      <span className="truncate">{workspaceLabel}</span>
+                      <ChevronDown
                         className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
-                          selectedBranchId === null
-                            ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
+                          'h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200',
+                          workspaceMenuOpen && 'rotate-180',
                         )}
+                        strokeWidth={1.9}
+                      />
+                    </button>
+
+                    {workspaceMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Seleccionar sucursal"
+                        className="bento-card absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-[20px] p-1.5 shadow-[var(--modal-shadow)]"
                       >
-                        <span className="flex items-center gap-2">
-                          <Globe2 className="h-4 w-4" />
-                          <span>Todas las sucursales</span>
-                        </span>
-                        {selectedBranchId === null && (
-                          <Check className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-
-                      {branches.length > 0 && (
-                        <div className="my-1 h-px bg-[var(--border-subtle)]" />
-                      )}
-
-                      <div className="max-h-60 overflow-y-auto">
-                        {branches.map((item) => {
-                          const isCurrent = selectedBranchId === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              role="option"
-                              aria-selected={isCurrent}
-                              onClick={() => {
-                                setSelectedBranchId(item.id);
-                                setWorkspaceMenuOpen(false);
-                              }}
-                              className={cn(
-                                'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
-                                isCurrent
-                                  ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
-                                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
-                              )}
-                            >
-                              <span className="flex items-center gap-2 truncate">
-                                <span
-                                  className={cn(
-                                    'tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-bold',
-                                    isCurrent
-                                      ? 'bg-[#0B0B0D]/12 text-[#0B0B0D]'
-                                      : 'bg-[var(--status-neutral-bg)] text-[var(--text-primary)]',
-                                  )}
-                                >
-                                  {item.departmentCode}
-                                </span>
-                                <span className="truncate">{item.name}</span>
-                              </span>
-                              {isCurrent && (
-                                <Check className="h-3.5 w-3.5 shrink-0" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="mt-1 border-t border-[var(--border-subtle)] pt-1">
-                        <Link
-                          to="/branches"
-                          onClick={() => setWorkspaceMenuOpen(false)}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-[12px] px-3 py-2 text-xs font-semibold text-[#688AF1] hover:bg-[#688AF1]/10"
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={selectedBranchId === null}
+                          onClick={() => {
+                            setSelectedBranchId(null);
+                            setWorkspaceMenuOpen(false);
+                          }}
+                          className={cn(
+                            'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+                            selectedBranchId === null
+                              ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
+                          )}
                         >
-                          <Building2 className="h-3.5 w-3.5" />
-                          <span>Gestionar sucursales</span>
-                        </Link>
+                          <span className="flex items-center gap-2">
+                            <Globe2 className="h-4 w-4" />
+                            <span>Todas las sucursales</span>
+                          </span>
+                          {selectedBranchId === null && (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        {branches.length > 0 && (
+                          <div className="my-1 h-px bg-[var(--border-subtle)]" />
+                        )}
+
+                        <div className="max-h-60 overflow-y-auto">
+                          {branches.map((item) => {
+                            const isCurrent = selectedBranchId === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="option"
+                                aria-selected={isCurrent}
+                                onClick={() => {
+                                  setSelectedBranchId(item.id);
+                                  setWorkspaceMenuOpen(false);
+                                }}
+                                className={cn(
+                                  'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
+                                  isCurrent
+                                    ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
+                                )}
+                              >
+                                <span className="flex items-center gap-2 truncate">
+                                  <span
+                                    className={cn(
+                                      'tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-bold',
+                                      isCurrent
+                                        ? 'bg-black/12 text-[var(--accent-lime-ink)]'
+                                        : 'bg-[var(--status-neutral-bg)] text-[var(--text-primary)]',
+                                    )}
+                                  >
+                                    {item.departmentCode}
+                                  </span>
+                                  <span className="truncate">{item.name}</span>
+                                </span>
+                                {isCurrent && (
+                                  <Check className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="mt-1 border-t border-[var(--border-subtle)] pt-1">
+                          <Link
+                            to="/branches"
+                            onClick={() => setWorkspaceMenuOpen(false)}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-[12px] px-3 py-2 text-xs font-semibold text-[var(--accent-periwinkle)] hover:bg-[var(--accent-periwinkle-soft)]"
+                          >
+                            <Building2 className="h-3.5 w-3.5" />
+                            <span>Gestionar sucursales</span>
+                          </Link>
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)]">
-                  <Building2 className="h-4 w-4 text-[#688AF1]" strokeWidth={1.9} />
-                  <span className="truncate">{workspaceLabel}</span>
-                </span>
-              )}
+                    )}
+                  </>
+                ) : (
+                  <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    <Building2 className="h-4 w-4 text-[var(--accent-periwinkle)]" strokeWidth={1.9} />
+                    <span className="truncate">{workspaceLabel}</span>
+                  </span>
+                )}
               </div>
             )}
           </div>

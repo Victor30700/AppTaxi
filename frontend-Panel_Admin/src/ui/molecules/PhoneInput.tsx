@@ -1,4 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import {
@@ -6,67 +15,7 @@ import {
   PHONE_COUNTRIES,
   PhoneCountryCode,
 } from '../../lib/phone-countries';
-
-/**
- * Banderas SVG vectoriales limpias (sin emojis) para Bolivia, Argentina, Brasil, Perú y Colombia.
- */
-export function CountryFlagSvg({
-  iso,
-  className = 'h-4 w-6 rounded-[3px] shrink-0 shadow-[0_0_0_1px_rgba(0,0,0,0.08)]',
-}: {
-  iso: keyof typeof PhoneCountryCode;
-  className?: string;
-}) {
-  switch (iso) {
-    case 'BO':
-      return (
-        <svg viewBox="0 0 24 16" fill="none" className={className} aria-hidden="true">
-          <rect width="24" height="5.33" fill="#D52B1E" />
-          <rect y="5.33" width="24" height="5.34" fill="#F9E300" />
-          <rect y="10.67" width="24" height="5.33" fill="#007934" />
-        </svg>
-      );
-    case 'AR':
-      return (
-        <svg viewBox="0 0 24 16" fill="none" className={className} aria-hidden="true">
-          <rect width="24" height="5.33" fill="#74ACDF" />
-          <rect y="5.33" width="24" height="5.34" fill="#FFFFFF" />
-          <rect y="10.67" width="24" height="5.33" fill="#74ACDF" />
-          <circle cx="12" cy="8" r="1.7" fill="#F6B40E" />
-        </svg>
-      );
-    case 'BR':
-      return (
-        <svg viewBox="0 0 24 16" fill="none" className={className} aria-hidden="true">
-          <rect width="24" height="16" fill="#009C3B" />
-          <polygon points="12,2 21.5,8 12,14 2.5,8" fill="#FFDF00" />
-          <circle cx="12" cy="8" r="3.2" fill="#002776" />
-          <path
-            d="M9.2 7.4C10.9 7.1 13.1 7.6 14.9 8.7"
-            stroke="#FFFFFF"
-            strokeWidth="0.7"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case 'PE':
-      return (
-        <svg viewBox="0 0 24 16" fill="none" className={className} aria-hidden="true">
-          <rect width="8" height="16" fill="#D91023" />
-          <rect x="8" width="8" height="16" fill="#FFFFFF" />
-          <rect x="16" width="8" height="16" fill="#D91023" />
-        </svg>
-      );
-    case 'CO':
-      return (
-        <svg viewBox="0 0 24 16" fill="none" className={className} aria-hidden="true">
-          <rect width="24" height="8" fill="#FCD116" />
-          <rect y="8" width="24" height="4" fill="#003893" />
-          <rect y="12" width="24" height="4" fill="#CE1126" />
-        </svg>
-      );
-  }
-}
+import { CountryFlagSvg } from '../atoms/CountryFlag';
 
 export interface PhoneInputProps {
   label?: string;
@@ -98,29 +47,78 @@ export function PhoneInput({
 }: PhoneInputProps) {
   const inputId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const selected = getPhoneCountryByDialCode(countryCode);
+
+  const updateMenuPosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const menuWidth = 224;
+    const estimatedHeight = 230;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
+
+    if (openUpward) {
+      setMenuStyle({
+        position: 'fixed',
+        left,
+        bottom: Math.max(8, window.innerHeight - rect.top + 6),
+        width: menuWidth,
+        zIndex: 70,
+      });
+    } else {
+      setMenuStyle({
+        position: 'fixed',
+        left,
+        top: rect.bottom + 6,
+        width: menuWidth,
+        zIndex: 70,
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) {
+      setMenuStyle(null);
+      return;
+    }
+    updateMenuPosition();
+  }, [menuOpen, updateMenuPosition]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
       if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        dropdownRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
       ) {
+        return;
+      }
+      setMenuOpen(false);
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
         setMenuOpen(false);
       }
     };
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
-    };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
     };
-  }, [menuOpen]);
+  }, [menuOpen, updateMenuPosition]);
 
   return (
     <div className={cn('flex flex-col gap-1.5', containerClassName)}>
@@ -137,6 +135,7 @@ export function PhoneInput({
         {/* Selector de código de país con bandera SVG */}
         <div ref={dropdownRef} className="relative shrink-0">
           <button
+            ref={triggerRef}
             type="button"
             disabled={disabled}
             onClick={() => setMenuOpen((prev) => !prev)}
@@ -159,12 +158,16 @@ export function PhoneInput({
             />
           </button>
 
-          {menuOpen && (
-            <div
-              role="listbox"
-              aria-label="Seleccionar país"
-              className="bento-card absolute left-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-[18px] p-1.5 shadow-[var(--modal-shadow)]"
-            >
+          {menuOpen &&
+            menuStyle &&
+            createPortal(
+              <div
+                ref={menuRef}
+                role="listbox"
+                aria-label="Seleccionar país"
+                style={menuStyle}
+                className="bento-card overflow-hidden rounded-[18px] p-1.5 shadow-[var(--modal-shadow)]"
+              >
               {PHONE_COUNTRIES.map((country) => {
                 const isSelected = country.dialCode === selected.dialCode;
                 return (
@@ -180,7 +183,7 @@ export function PhoneInput({
                     className={cn(
                       'flex w-full items-center justify-between gap-2 rounded-[12px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
                       isSelected
-                        ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
+                        ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                     )}
                   >
@@ -197,8 +200,9 @@ export function PhoneInput({
                   </button>
                 );
               })}
-            </div>
-          )}
+              </div>,
+              document.body,
+            )}
         </div>
 
         {/* Input independiente para el número de celular */}

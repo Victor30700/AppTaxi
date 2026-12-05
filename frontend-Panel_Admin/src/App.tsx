@@ -10,7 +10,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ProtectedRoute } from './components/guards/ProtectedRoute';
 import { PublicOnlyRoute } from './components/guards/PublicOnlyRoute';
-import { AdminLayout } from './components/layout/AdminLayout';
+import { AdminShell } from './ui';
 import { useTheme } from './context/ThemeContext';
 
 const LoginPage = lazy(() =>
@@ -109,7 +109,7 @@ export default function App() {
 
           {/* Rutas protegidas del Panel Administrativo */}
           <Route element={<ProtectedRoute />}>
-            <Route element={<AdminLayout />}>
+            <Route element={<AdminShell />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/branches" element={<BranchesPage />} />
               <Route path="/drivers" element={<DriversListPage />} />

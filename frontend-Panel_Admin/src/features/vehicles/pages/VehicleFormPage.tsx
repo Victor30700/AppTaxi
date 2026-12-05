@@ -3,7 +3,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   Calendar,
   CarFront,
   Check,
@@ -24,8 +23,9 @@ import {
   CardHeader,
   CardTitle,
   DropdownSelect,
+  FormPageTemplate,
   Input,
-} from '../../../components/ui';
+} from '../../../ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
@@ -54,13 +54,13 @@ const VEHICLE_STATUS_CHOICES: Array<{
     value: 'ACTIVE',
     label: 'Activo',
     description: 'Habilitado para operar o asignarse a un móvil',
-    dotClass: 'bg-[#8FD9BF]',
+    dotClass: 'bg-[var(--accent-mint)]',
   },
   {
     value: 'MAINTENANCE',
     label: 'Mantenimiento',
     description: 'Fuera de servicio temporal por taller',
-    dotClass: 'bg-[#DBF168]',
+    dotClass: 'bg-[var(--accent-lime)]',
   },
   {
     value: 'INACTIVE',
@@ -358,33 +358,16 @@ export function VehicleFormPage() {
   }));
 
   return (
-    <div className="mx-auto flex max-w-[820px] flex-col gap-6 pb-8">
-      {/* Encabezado limpio con botón Volver arriba */}
-      <div className="flex flex-col gap-3">
-        <div>
-          <Link to="/vehicles" className="inline-flex">
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Volver a vehículos
-            </Button>
-          </Link>
-        </div>
-
-        <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
-            {isEdit ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {isEdit
-              ? 'Actualiza la marca, modelo, placa, color o estado operativo del vehículo.'
-              : 'Completa los datos del vehículo. Al guardar podrás subir sus 6 fotos.'}
-          </p>
-        </div>
-      </div>
+    <FormPageTemplate
+      backTo="/vehicles"
+      backLabel="Volver a vehículos"
+      title={isEdit ? 'Editar vehículo' : 'Registrar nuevo vehículo'}
+      description={
+        isEdit
+          ? 'Actualiza la marca, modelo, placa, color o estado operativo del vehículo.'
+          : 'Completa los datos del vehículo. Al guardar podrás subir sus 6 fotos.'
+      }
+    >
 
       {serverError && (
         <div
@@ -732,6 +715,6 @@ export function VehicleFormPage() {
           </Button>
         </div>
       </form>
-    </div>
+    </FormPageTemplate>
   );
 }

@@ -31,7 +31,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 /**
- * Botón táctil estilo Bento Pill con alto contraste en Modo Claro (obsidiana) y Oscuro (lima eléctrico).
+ * Botón táctil estilo Bento Pill con alto contraste en Modo Claro y Oscuro.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {

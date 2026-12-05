@@ -1,4 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
@@ -53,10 +63,13 @@ export function DropdownSelect({
 }: DropdownSelectProps) {
   const triggerId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
 
   const showSearch = searchable ?? options.length >= 6;
   const selectedOption = useMemo(
@@ -74,6 +87,43 @@ export function DropdownSelect({
     );
   }, [options, query]);
 
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const estimatedHeight = popoverRef.current?.offsetHeight || 280;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < Math.min(estimatedHeight + 12, 260) && spaceAbove > spaceBelow;
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+
+    if (openUpward) {
+      setPopoverStyle({
+        position: 'fixed',
+        left,
+        bottom: Math.max(8, window.innerHeight - rect.top + 6),
+        width,
+        zIndex: 70,
+      });
+    } else {
+      setPopoverStyle({
+        position: 'fixed',
+        left,
+        top: rect.bottom + 6,
+        width,
+        zIndex: 70,
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    updatePosition();
+  }, [open, updatePosition]);
+
   useEffect(() => {
     if (!open) {
       setQuery('');
@@ -81,25 +131,37 @@ export function DropdownSelect({
     }
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        rootRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
         setOpen(false);
       }
     };
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
 
     window.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
     if (showSearch) {
       requestAnimationFrame(() => searchInputRef.current?.focus());
     }
 
     return () => {
       window.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, showSearch]);
+  }, [open, showSearch, updatePosition]);
 
   const handleSelect = (nextValue: string) => {
     onChange(nextValue);
@@ -121,6 +183,7 @@ export function DropdownSelect({
       )}
 
       <button
+        ref={triggerRef}
         id={triggerId}
         type="button"
         disabled={disabled || isLoading}
@@ -180,11 +243,16 @@ export function DropdownSelect({
         </span>
       </button>
 
-      {open && !disabled && (
-        <div
-          role="listbox"
-          className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 overflow-hidden rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-[var(--modal-shadow)]"
-        >
+      {open &&
+        !disabled &&
+        popoverStyle &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="listbox"
+            style={popoverStyle}
+            className="overflow-hidden rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-[var(--modal-shadow)]"
+          >
           {showSearch && (
             <div className="relative mb-1.5 px-0.5">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
@@ -265,7 +333,8 @@ export function DropdownSelect({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {error ? (

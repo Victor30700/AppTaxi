@@ -73,28 +73,28 @@ export function FleetTelemetryCard({
           id: 'assigned',
           label: 'Asignados',
           count: assignedVehicles,
-          color: '#DBF168',
+          color: 'var(--accent-lime)',
           to: '/vehicles',
         },
         {
           id: 'available',
           label: 'Disponibles',
           count: availableVehicles,
-          color: '#8FD9BF',
+          color: 'var(--accent-mint)',
           to: '/vehicles',
         },
         {
           id: 'maintenance',
           label: 'Taller',
           count: maintenanceVehicles,
-          color: '#688AF1',
+          color: 'var(--accent-periwinkle)',
           to: '/vehicles',
         },
         {
           id: 'inactive',
           label: 'Inactivos',
           count: inactiveVehicles,
-          color: '#8E86C6',
+          color: 'var(--accent-lavender)',
           to: '/vehicles',
         },
       ];
@@ -115,21 +115,21 @@ export function FleetTelemetryCard({
           id: 'approved',
           label: 'Aprobados',
           count: approvedDrivers,
-          color: '#8FD9BF',
+          color: 'var(--accent-mint)',
           to: '/drivers',
         },
         {
           id: 'pending',
           label: 'Pendientes',
           count: pendingDrivers,
-          color: '#DBF168',
+          color: 'var(--accent-lime)',
           to: '/drivers',
         },
         {
           id: 'rejected',
           label: 'Rechazados',
           count: rejectedDrivers,
-          color: '#8E86C6',
+          color: 'var(--accent-lavender)',
           to: '/drivers',
         },
       ];
@@ -149,28 +149,28 @@ export function FleetTelemetryCard({
         id: 'mobile-active',
         label: 'Móviles activos',
         count: activeMobiles,
-        color: '#DBF168',
+        color: 'var(--accent-lime)',
         to: '/mobile-units',
       },
       {
         id: 'mobile-inactive',
         label: 'Móviles inactivos',
         count: inactiveMobiles,
-        color: '#8E86C6',
+        color: 'var(--accent-lavender)',
         to: '/mobile-units',
       },
       {
         id: 'partners-socios',
         label: 'Socios',
         count: activeSocios,
-        color: '#688AF1',
+        color: 'var(--accent-periwinkle)',
         to: '/partners',
       },
       {
         id: 'partners-tenants',
         label: 'Inquilinos',
         count: activeTenants,
-        color: '#8FD9BF',
+        color: 'var(--accent-mint)',
         to: '/partners',
       },
     ];
@@ -248,7 +248,7 @@ export function FleetTelemetryCard({
             {viewConfig.title}
           </h2>
           {isLoading && (
-            <Loader2 className="h-4 w-4 animate-spin text-[#DBF168]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-lime)]" />
           )}
         </div>
 
@@ -273,7 +273,7 @@ export function FleetTelemetryCard({
                 className={cn(
                   'rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer',
                   isActive
-                    ? 'bg-[#DBF168] text-[#0B0B0D]'
+                    ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]'
                     : 'text-zinc-400 hover:text-white',
                 )}
               >
@@ -371,7 +371,7 @@ export function FleetTelemetryCard({
       <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
         <Link
           to={viewConfig.footerLink}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-[#DBF168] hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-lime)] hover:underline"
         >
           <span>{viewConfig.footerLabel}</span>
           <ArrowUpRight className="h-3.5 w-3.5" />

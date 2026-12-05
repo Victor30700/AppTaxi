@@ -12,8 +12,7 @@ import {
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, Input, ThemeToggleButton } from '../../../components/ui';
-import { BrandMark } from '../../../components/ui/BrandMark';
+import { BrandMark, Button, Input, ThemeToggleButton } from '../../../ui';
 import { env } from '../../../config/env';
 import { useAuth } from '../../../context/AuthContext';
 import { ApiError } from '../../../lib/api-client';
@@ -175,7 +174,7 @@ function LoginMobilityArtwork() {
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[#DBF168] px-2.5 py-1 text-[11px] font-semibold text-[#0B0B0D]">
+          <span className="rounded-full bg-[var(--accent-lime)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-lime-ink)]">
             Multi-sucursal
           </span>
           <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-zinc-200">
@@ -422,7 +421,7 @@ export function LoginPage() {
                             }
                             switchMode('forgot');
                           }}
-                          className="text-xs font-semibold text-[#688AF1] transition-opacity hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-[var(--accent-periwinkle)] transition-opacity hover:underline cursor-pointer"
                         >
                           ¿Olvidaste tu contraseña?
                         </button>
@@ -568,7 +567,7 @@ export function LoginPage() {
                           type="button"
                           disabled={otpSecondsLeft > 0 || resendingOtp}
                           onClick={handleResendOtp}
-                          className="font-semibold text-[#688AF1] hover:underline disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                          className="font-semibold text-[var(--accent-periwinkle)] hover:underline disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                         >
                           {resendingOtp ? 'Reenviando...' : 'Reenviar código'}
                         </button>

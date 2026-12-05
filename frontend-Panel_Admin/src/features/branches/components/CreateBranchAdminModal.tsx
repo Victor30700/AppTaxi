@@ -6,11 +6,11 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
   Button,
+  DropdownSelect,
   Input,
   Modal,
   PhoneInput,
-  Select,
-} from '../../../components/ui';
+} from '../../../ui';
 import { ApiError } from '../../../lib/api-client';
 import { PhoneCountryCode } from '../../../lib/phone-countries';
 import {
@@ -64,6 +64,7 @@ export function CreateBranchAdminModal({
     },
   });
 
+  const branchIdValue = watch('branchId');
   const phoneCountryCode = watch('phoneCountryCode');
   const phoneValue = watch('phone');
 
@@ -135,12 +136,18 @@ export function CreateBranchAdminModal({
           </div>
         )}
 
-        <Select
+        <DropdownSelect
           label="Sucursal asignada"
           placeholder="Selecciona una sucursal"
+          value={branchIdValue ?? ''}
+          onChange={(nextBranchId) =>
+            setValue('branchId', nextBranchId, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
           options={branchOptions}
           error={errors.branchId?.message}
-          {...register('branchId')}
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -183,7 +190,7 @@ export function CreateBranchAdminModal({
         />
 
         <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-3.5 py-3 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
-          <Send className="mt-0.5 h-4 w-4 shrink-0 text-[#688AF1]" />
+          <Send className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-periwinkle)]" />
           <span>
             El sistema generará una contraseña
             temporal y la enviará automáticamente al correo indicado.
