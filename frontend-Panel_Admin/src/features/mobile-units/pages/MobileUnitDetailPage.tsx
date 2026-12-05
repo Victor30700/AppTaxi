@@ -92,8 +92,8 @@ export function MobileUnitDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
-        <span>Cargando ficha consolidada del móvil...</span>
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--text-primary)]" />
+        <span>Cargando ficha del móvil...</span>
       </div>
     );
   }
@@ -128,32 +128,35 @@ export function MobileUnitDetailPage() {
   return (
     <div className="flex flex-col gap-6 pb-8">
       {/* Barra superior */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <Link to="/mobile-units" className="no-print">
+      <div className="flex flex-col gap-3">
+        <div className="no-print">
+          <Link to="/mobile-units" className="inline-flex">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               leftIcon={<ArrowLeft className="h-4 w-4" />}
+              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Móviles
+              Volver a móviles
             </Button>
           </Link>
+        </div>
 
-          <div className="flex items-center gap-3">
-            <div className="tabular-nums flex h-12 min-w-[60px] items-center justify-center rounded-[14px] bg-[var(--brand-yellow)] px-3 text-lg font-extrabold text-[#111311] shadow-[var(--brand-yellow-glow)]">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="tabular-nums flex h-12 min-w-[62px] items-center justify-center rounded-[14px] bg-[#0B0B0D] px-3 text-lg font-bold text-[#DBF168]">
               #{unit.mobileNumber}
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[22px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
-                  Ficha Técnica · Móvil #{unit.mobileNumber}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-[26px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                  Móvil #{unit.mobileNumber}
                 </h1>
                 <Badge variant={unit.isActive ? 'success' : 'neutral'}>
                   {unit.isActive ? 'Activo' : 'Inactivo'}
                 </Badge>
               </div>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
                 {unit.group.name} · {unit.mobileType.name}
                 {branchInfo
                   ? ` · ${branchInfo.name} (${branchInfo.departmentCode})`
@@ -161,37 +164,37 @@ export function MobileUnitDetailPage() {
               </p>
             </div>
           </div>
-        </div>
 
-        <div className="no-print flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<Printer className="h-4 w-4" />}
-            onClick={() => window.print()}
-          >
-            Imprimir ficha
-          </Button>
-          <Button
-            variant={unit.isActive ? 'danger' : 'secondary'}
-            size="sm"
-            leftIcon={<Power className="h-4 w-4" />}
-            onClick={() => {
-              setToggleError(null);
-              setToggleModalOpen(true);
-            }}
-          >
-            {unit.isActive ? 'Desactivar' : 'Reactivar'}
-          </Button>
-          <Link to={`/mobile-units/${unit.id}/edit`}>
+          <div className="no-print flex flex-wrap items-center gap-2">
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
-              leftIcon={<Pencil className="h-4 w-4" />}
+              leftIcon={<Printer className="h-4 w-4" />}
+              onClick={() => window.print()}
             >
-              Editar móvil
+              Imprimir ficha
             </Button>
-          </Link>
+            <Button
+              variant={unit.isActive ? 'danger' : 'secondary'}
+              size="sm"
+              leftIcon={<Power className="h-4 w-4" />}
+              onClick={() => {
+                setToggleError(null);
+                setToggleModalOpen(true);
+              }}
+            >
+              {unit.isActive ? 'Desactivar' : 'Reactivar'}
+            </Button>
+            <Link to={`/mobile-units/${unit.id}/edit`}>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Pencil className="h-4 w-4" />}
+              >
+                Editar móvil
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -201,7 +204,7 @@ export function MobileUnitDetailPage() {
         <Card variant="warm">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Radio className="h-4 w-4 text-[var(--brand-yellow)]" />
+              <Radio className="h-4 w-4 text-[var(--text-secondary)]" />
               <CardTitle>Resumen operativo</CardTitle>
             </div>
             <CardDescription>Clasificación y registro de la unidad</CardDescription>
@@ -245,7 +248,7 @@ export function MobileUnitDetailPage() {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <Handshake className="h-4 w-4 text-[var(--brand-yellow)]" />
+                <Handshake className="h-4 w-4 text-[var(--text-secondary)]" />
                 <CardTitle>Propietario de la línea</CardTitle>
               </div>
               <CardDescription>Titularidad y tipo de afiliación</CardDescription>
@@ -255,7 +258,7 @@ export function MobileUnitDetailPage() {
                 unit.owner.driverIsOwner
                   ? 'success'
                   : unit.owner.ownerType === 'DRIVER'
-                    ? 'brand'
+                    ? 'info'
                     : 'warning'
               }
               showDot={false}
@@ -300,7 +303,7 @@ export function MobileUnitDetailPage() {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <User className="h-4 w-4 text-[var(--brand-yellow)]" />
+                <User className="h-4 w-4 text-[var(--text-secondary)]" />
                 <CardTitle>Conductor asignado</CardTitle>
               </div>
               <CardDescription>Operador habilitado del móvil</CardDescription>
@@ -342,7 +345,7 @@ export function MobileUnitDetailPage() {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <CarFront className="h-4 w-4 text-[var(--brand-yellow)]" />
+                <CarFront className="h-4 w-4 text-[var(--text-secondary)]" />
                 <CardTitle>Vehículo asignado</CardTitle>
               </div>
               <CardDescription>Unidad física emparejada al móvil</CardDescription>
@@ -416,18 +419,18 @@ export function MobileUnitDetailPage() {
       >
         <div className="flex flex-col gap-4">
           {unit.isActive ? (
-            <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--status-warning-text)]">
+            <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3.5 text-xs leading-relaxed text-[var(--status-warning-text)]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 Al desactivar el móvil <strong>#{unit.mobileNumber}</strong>, el
                 vehículo <strong>{unit.vehicle.plate}</strong> quedará
-                automáticamente liberado (<code>isAssigned = false</code>) y
-                tanto el número como el conductor volverán a figurar disponibles.
+                automáticamente liberado y tanto el número como el conductor
+                volverán a figurar disponibles.
               </span>
             </div>
           ) : (
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Al reactivar el móvil, el backend validará que el número{' '}
+              Al reactivar el móvil, se verificará que el número{' '}
               <strong>#{unit.mobileNumber}</strong>, el conductor y el vehículo{' '}
               <strong>{unit.vehicle.plate}</strong> no estén asignados a otro
               móvil activo.

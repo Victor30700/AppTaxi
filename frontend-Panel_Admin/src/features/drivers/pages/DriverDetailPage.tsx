@@ -15,6 +15,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   Star,
+  Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -25,12 +27,8 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ImageDropzone,
 } from '../../../components/ui';
-import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import { cn } from '../../../lib/cn';
 import {
@@ -48,12 +46,16 @@ import {
   type VerifyDriverFormValues,
 } from '../../../lib/validators';
 import type {
-  DriverCiSide,
   DriverView,
   VerificationStatus,
 } from '../../../types/driver.types';
 import { UserStatusDialog } from '../../branches/components/UserStatusDialog';
 import { driversApi } from '../api/drivers.api';
+
+interface StagedImage {
+  file: File;
+  previewUrl: string;
+}
 
 const VERIFY_OPTIONS: Array<{
   value: VerificationStatus;
@@ -68,7 +70,7 @@ const VERIFY_OPTIONS: Array<{
     description: 'Documentación legible y vigente',
     icon: CheckCircle2,
     activeClass:
-      'border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]',
+      'border-[#8FD9BF]/80 bg-[#8FD9BF]/30 text-[#0F5132] dark:bg-[#8FD9BF]/15 dark:border-[#8FD9BF]/45 dark:text-[#8FD9BF]',
   },
   {
     value: 'PENDING',
@@ -76,7 +78,7 @@ const VERIFY_OPTIONS: Array<{
     description: 'Mantener en cola de revisión',
     icon: Clock,
     activeClass:
-      'border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]',
+      'border-[#C5DC4C] bg-[#DBF168]/50 text-[#2F3A05] dark:bg-[#DBF168]/16 dark:border-[#DBF168]/45 dark:text-[#DBF168]',
   },
   {
     value: 'REJECTED',
@@ -84,20 +86,34 @@ const VERIFY_OPTIONS: Array<{
     description: 'CI borroso, vencido o no coincide',
     icon: XCircle,
     activeClass:
-      'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]',
+      'border-[#FECACA] bg-[#FEE2E2] text-[#991B1B] dark:bg-[#EF4444]/16 dark:border-[#EF4444]/40 dark:text-[#FCA5A5]',
   },
 ];
 
 export function DriverDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const { branches } = useBranch();
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [uploadingSide, setUploadingSide] = useState<DriverCiSide | null>(null);
+  const [stagedFront, setStagedFront] = useState<StagedImage | null>(null);
+  const [stagedBack, setStagedBack] = useState<StagedImage | null>(null);
+  const [uploadingCiPair, setUploadingCiPair] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  // Limpieza de URLs temporales de previsualización
+  useEffect(() => {
+    return () => {
+      if (stagedFront) URL.revokeObjectURL(stagedFront.previewUrl);
+    };
+  }, [stagedFront]);
+
+  useEffect(() => {
+    return () => {
+      if (stagedBack) URL.revokeObjectURL(stagedBack.previewUrl);
+    };
+  }, [stagedBack]);
 
   const {
     data: driver,
@@ -109,7 +125,7 @@ export function DriverDetailPage() {
     queryKey: ['driver', id],
     queryFn: () => driversApi.getDriver(id!),
     enabled: Boolean(id),
-    staleTime: 180_000, // < 300s para renovar Signed URLs antes de expirar
+    staleTime: 180_000,
   });
 
   const {
@@ -176,33 +192,44 @@ export function DriverDetailPage() {
     }
   };
 
-  const handleCiUpload = async (side: DriverCiSide, file: File) => {
-    if (!id) return;
-    setUploadingSide(side);
+  const handleStageCiFile = (side: 'ci-front' | 'ci-back', file: File) => {
+    const previewUrl = URL.createObjectURL(file);
+    if (side === 'ci-front') {
+      setStagedFront({ file, previewUrl });
+    } else {
+      setStagedBack({ file, previewUrl });
+    }
+  };
+
+  const handleUploadBothCiSides = async () => {
+    if (!id || !stagedFront || !stagedBack) return;
+    setUploadingCiPair(true);
     try {
-      const { signedUrl } = await driversApi.uploadDriverCi(id, side, file);
+      const [frontRes, backRes] = await Promise.all([
+        driversApi.uploadDriverCi(id, 'ci-front', stagedFront.file),
+        driversApi.uploadDriverCi(id, 'ci-back', stagedBack.file),
+      ]);
+
       updateDriverCache((curr) => ({
         ...curr,
         profile: {
           ...curr.profile,
-          ciFrontUrl: side === 'ci-front' ? signedUrl : curr.profile.ciFrontUrl,
-          ciBackUrl: side === 'ci-back' ? signedUrl : curr.profile.ciBackUrl,
+          ciFrontUrl: frontRes.signedUrl,
+          ciBackUrl: backRes.signedUrl,
         },
       }));
+      setStagedFront(null);
+      setStagedBack(null);
       await queryClient.invalidateQueries({ queryKey: ['drivers'] });
-      toast.success(
-        side === 'ci-front'
-          ? 'Anverso del CI subido correctamente.'
-          : 'Reverso del CI subido correctamente.',
-      );
+      toast.success('Ambas caras del CI se subieron correctamente.');
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : 'No se pudo subir la imagen del CI.',
+          : 'No se pudieron subir las imágenes del CI.',
       );
     } finally {
-      setUploadingSide(null);
+      setUploadingCiPair(false);
     }
   };
 
@@ -212,7 +239,7 @@ export function DriverDetailPage() {
     try {
       const updated = await driversApi.verifyDriver(id, {
         status: values.status,
-        notes: values.notes,
+        notes: values.notes.trim(),
       });
       queryClient.setQueryData(['driver', id], updated);
       await queryClient.invalidateQueries({ queryKey: ['drivers'] });
@@ -231,7 +258,7 @@ export function DriverDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[#688AF1]" />
         <span>Cargando ficha del conductor...</span>
       </div>
     );
@@ -249,7 +276,7 @@ export function DriverDetailPage() {
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
               {error instanceof ApiError
                 ? error.message
-                : 'El registro no existe o está fuera de tu sucursal.'}
+                : 'El registro no existe o no tienes acceso.'}
             </p>
           </div>
           <Link to="/drivers">
@@ -264,7 +291,6 @@ export function DriverDetailPage() {
 
   const { user: driverUser, profile } = driver;
   const age = calculateAgeYears(profile.birthDate);
-  const branchInfo = branches.find((b) => b.id === driverUser.branchId);
   const quotaPaidUntilDate = profile.dailyQuotaPaidUntil
     ? new Date(profile.dailyQuotaPaidUntil)
     : null;
@@ -288,23 +314,27 @@ export function DriverDetailPage() {
         ? 'warning'
         : 'danger';
 
+  const frontDisplayUrl = stagedFront?.previewUrl ?? profile.ciFrontUrl;
+  const backDisplayUrl = stagedBack?.previewUrl ?? profile.ciBackUrl;
+  const stagedCount = Number(Boolean(stagedFront)) + Number(Boolean(stagedBack));
+  const canUploadPair = Boolean(stagedFront && stagedBack) && !uploadingCiPair;
+
   return (
-    <div className="flex flex-col gap-6 pb-8">
-      {/* Barra superior */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to="/drivers">
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-            >
-              Conductores
-            </Button>
-          </Link>
+    <div className="flex flex-col gap-5 pb-8 sm:gap-6">
+      {/* Navegación de regreso limpia arriba del título */}
+      <div className="flex flex-col gap-2.5">
+        <Link
+          to="/drivers"
+          className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2.2} />
+          <span>Volver a conductores</span>
+        </Link>
+
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[24px] font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[28px]">
                 {driverUser.fullName}
               </h1>
               <Badge variant={verifyVariant}>
@@ -314,107 +344,105 @@ export function DriverDetailPage() {
                 {formatStatusLabel(driverUser.status)}
               </Badge>
             </div>
-            <p className="mt-0.5 tabular-nums text-xs text-[var(--text-secondary)]">
-              CI {profile.ciFormatted} ·{' '}
-              {branchInfo
-                ? `${branchInfo.name} (${branchInfo.departmentCode})`
-                : 'Sucursal asignada'}
+            <p className="mt-1 tabular-nums text-xs text-[var(--text-secondary)] sm:text-sm">
+              CI {profile.ciFormatted}
             </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<ShieldAlert className="h-4 w-4" />}
-            onClick={() => setStatusDialogOpen(true)}
-          >
-            Cambiar estado
-          </Button>
-          <Link to={`/drivers/${driverUser.id}/edit`}>
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
-              leftIcon={<Pencil className="h-4 w-4" />}
+              leftIcon={<ShieldAlert className="h-4 w-4" />}
+              onClick={() => setStatusDialogOpen(true)}
             >
-              Editar datos
+              Cambiar estado
             </Button>
-          </Link>
+            <Link to={`/drivers/${driverUser.id}/edit`}>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Pencil className="h-4 w-4" />}
+              >
+                Editar datos
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Bloque principal: Ficha + Documentos CI */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Columna izquierda: Avatar y datos */}
-        <div className="flex flex-col gap-6 lg:col-span-4">
-          <Card variant="elevated">
-            <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-              <div className="relative">
-                <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--glass-border-strong)] bg-gradient-to-br from-amber-300 to-amber-500 text-2xl font-bold text-[#111311] shadow-lg">
-                  {driverUser.avatarUrl ? (
-                    <img
-                      src={driverUser.avatarUrl}
-                      alt={driverUser.fullName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    getInitials(driverUser.fullName)
-                  )}
-                </div>
-                {uploadingAvatar && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xs">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#f5c518]" />
-                  </div>
+        <div className="flex flex-col gap-5 lg:col-span-4">
+          <section className="bento-card flex flex-col items-center gap-4 rounded-[26px] p-6 text-center">
+            <div className="relative">
+              <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-4 border-[var(--bg-canvas)] bg-[#DBF168] text-2xl font-bold text-[#0B0B0D] shadow-[0_12px_28px_-12px_rgba(11,11,13,0.35)]">
+                {driverUser.avatarUrl ? (
+                  <img
+                    src={driverUser.avatarUrl}
+                    alt={driverUser.fullName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  getInitials(driverUser.fullName)
                 )}
               </div>
-
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
-
-              <Button
-                variant="secondary"
-                size="sm"
-                isLoading={uploadingAvatar}
-                leftIcon={<Camera className="h-3.5 w-3.5" />}
-                onClick={() => avatarInputRef.current?.click()}
-              >
-                {driverUser.avatarUrl ? 'Cambiar avatar' : 'Subir avatar'}
-              </Button>
-
-              <div className="grid w-full grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-4">
-                <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
-                  <p className="text-[11px] text-[var(--text-tertiary)]">
-                    Calificación
-                  </p>
-                  <p className="tabular-nums mt-1 inline-flex items-center justify-center gap-1 text-base font-bold text-[var(--text-primary)]">
-                    <Star className="h-4 w-4 fill-[#f5c518] text-[#f5c518]" />
-                    {Number(profile.ratingAvg ?? 5).toFixed(1)}
-                  </p>
+              {uploadingAvatar && (
+                <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xs">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#DBF168]" />
                 </div>
-                <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
-                  <p className="text-[11px] text-[var(--text-tertiary)]">
-                    Viajes totales
-                  </p>
-                  <p className="tabular-nums mt-1 text-base font-bold text-[var(--text-primary)]">
-                    {profile.totalTrips}
-                  </p>
-                </div>
+              )}
+            </div>
+
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
+
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={uploadingAvatar}
+              leftIcon={<Camera className="h-3.5 w-3.5" />}
+              onClick={() => avatarInputRef.current?.click()}
+            >
+              {driverUser.avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+            </Button>
+
+            <div className="grid w-full grid-cols-2 gap-2.5 border-t border-[var(--border-subtle)] pt-4">
+              <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-tertiary)]">
+                  Calificación
+                </p>
+                <p className="tabular-nums mt-1 inline-flex items-center justify-center gap-1 text-base font-bold text-[var(--text-primary)]">
+                  <Star className="h-4 w-4 fill-[#DBF168] text-[#8FA80E] dark:text-[#DBF168]" />
+                  {Number(profile.ratingAvg ?? 5).toFixed(1)}
+                </p>
               </div>
-            </CardContent>
-          </Card>
+              <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-tertiary)]">
+                  Viajes totales
+                </p>
+                <p className="tabular-nums mt-1 text-base font-bold text-[var(--text-primary)]">
+                  {profile.totalTrips}
+                </p>
+              </div>
+            </div>
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Datos personales</CardTitle>
-              <CardDescription>Información registrada en la sucursal</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 pt-4 text-sm">
+          <section className="bento-card rounded-[26px] p-6">
+            <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              Datos personales
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Información registrada del conductor
+            </p>
+
+            <div className="mt-4 flex flex-col gap-3 text-sm">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border-row)] pb-2.5">
                 <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
                   <IdCard className="h-3.5 w-3.5" /> CI
@@ -484,71 +512,161 @@ export function DriverDetailPage() {
                   {formatDateTimeBo(driverUser.createdAt)}
                 </span>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
 
-        {/* Columna derecha: Documentos privados CI + Verificación */}
-        <div className="flex flex-col gap-6 lg:col-span-8">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>Documentación de Identidad (CI Privado)</CardTitle>
-                  <CardDescription>
-                    Almacenamiento privado con enlaces firmados temporales (300 s). Haz clic en la imagen para inspeccionar en detalle.
-                  </CardDescription>
-                </div>
-                <Badge variant={profile.ciFrontUrl && profile.ciBackUrl ? 'success' : 'warning'}>
-                  {profile.ciFrontUrl && profile.ciBackUrl
-                    ? '2/2 lados cargados'
-                    : `${Number(Boolean(profile.ciFrontUrl)) + Number(Boolean(profile.ciBackUrl))}/2 lados cargados`}
-                </Badge>
+        {/* Columna derecha: Documentos CI con precarga + Verificación obligatoria */}
+        <div className="flex flex-col gap-5 lg:col-span-8">
+          <section className="bento-card rounded-[26px] p-6 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                  Documentación de Identidad (CI)
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                  Precarga ambas caras del carnet para previsualizarlas y enviarlas juntas.
+                </p>
               </div>
-            </CardHeader>
-            <CardContent className="grid gap-5 pt-4 md:grid-cols-2">
-              <ImageDropzone
-                label="CI — Anverso (Frente)"
-                description="Foto clara del frente del carnet"
-                imageUrl={profile.ciFrontUrl}
-                isUploading={uploadingSide === 'ci-front'}
-                onSelectFile={(file) => handleCiUpload('ci-front', file)}
-                onRefreshUrl={async () => {
-                  await refetch();
-                  toast.info('Enlaces firmados renovados.');
-                }}
-              />
+              <Badge
+                variant={
+                  profile.ciFrontUrl && profile.ciBackUrl ? 'success' : 'warning'
+                }
+              >
+                {profile.ciFrontUrl && profile.ciBackUrl
+                  ? '2/2 caras guardadas'
+                  : `${Number(Boolean(profile.ciFrontUrl)) + Number(Boolean(profile.ciBackUrl))}/2 caras guardadas`}
+              </Badge>
+            </div>
 
-              <ImageDropzone
-                label="CI — Reverso (Dorso)"
-                description="Foto legible del reverso del carnet"
-                imageUrl={profile.ciBackUrl}
-                isUploading={uploadingSide === 'ci-back'}
-                onSelectFile={(file) => handleCiUpload('ci-back', file)}
-                onRefreshUrl={async () => {
-                  await refetch();
-                  toast.info('Enlaces firmados renovados.');
-                }}
-              />
-            </CardContent>
-          </Card>
+            <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <ImageDropzone
+                  label="CI — Anverso (Frente)"
+                  description="Foto clara del frente del carnet"
+                  imageUrl={frontDisplayUrl}
+                  isUploading={uploadingCiPair}
+                  onSelectFile={(file) => handleStageCiFile('ci-front', file)}
+                  onRefreshUrl={
+                    stagedFront
+                      ? undefined
+                      : async () => {
+                          await refetch();
+                        }
+                  }
+                />
+                {stagedFront && (
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#688AF1]/30 bg-[#688AF1]/10 px-3 py-1.5 text-xs">
+                    <span className="truncate font-semibold text-[#2D4EC2] dark:text-[#9FB7FF]">
+                      Precargado: {stagedFront.file.name}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={uploadingCiPair}
+                      onClick={() => setStagedFront(null)}
+                      aria-label="Quitar anverso precargado"
+                      className="shrink-0 rounded-full p-0.5 text-[var(--text-secondary)] hover:bg-black/10 hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <ImageDropzone
+                  label="CI — Reverso (Dorso)"
+                  description="Foto legible del reverso del carnet"
+                  imageUrl={backDisplayUrl}
+                  isUploading={uploadingCiPair}
+                  onSelectFile={(file) => handleStageCiFile('ci-back', file)}
+                  onRefreshUrl={
+                    stagedBack
+                      ? undefined
+                      : async () => {
+                          await refetch();
+                        }
+                  }
+                />
+                {stagedBack && (
+                  <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#688AF1]/30 bg-[#688AF1]/10 px-3 py-1.5 text-xs">
+                    <span className="truncate font-semibold text-[#2D4EC2] dark:text-[#9FB7FF]">
+                      Precargado: {stagedBack.file.name}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={uploadingCiPair}
+                      onClick={() => setStagedBack(null)}
+                      aria-label="Quitar reverso precargado"
+                      className="shrink-0 rounded-full p-0.5 text-[var(--text-secondary)] hover:bg-black/10 hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Barra de envío: solo se habilita cuando ambas caras están precargadas */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+              <p className="text-xs text-[var(--text-secondary)]">
+                {stagedCount === 2
+                  ? 'Ambas caras están precargadas y listas para enviar.'
+                  : stagedCount === 1
+                    ? 'Falta precargar la otra cara del CI para habilitar el envío.'
+                    : 'Selecciona el anverso y reverso del CI para previsualizar y enviar.'}
+              </p>
+
+              <div className="flex items-center gap-2">
+                {stagedCount > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={uploadingCiPair}
+                    onClick={() => {
+                      setStagedFront(null);
+                      setStagedBack(null);
+                    }}
+                  >
+                    Limpiar selección
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={!canUploadPair}
+                  isLoading={uploadingCiPair}
+                  leftIcon={<Upload className="h-3.5 w-3.5" />}
+                  onClick={() => void handleUploadBothCiSides()}
+                >
+                  {uploadingCiPair ? 'Subiendo fotos...' : 'Enviar fotos del CI'}
+                </Button>
+              </div>
+            </div>
+          </section>
 
           {/* Panel de Verificación Documental */}
-          <Card variant="warm">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-[var(--brand-yellow)]" />
-                <CardTitle>Verificación documental</CardTitle>
+          <section className="bento-card rounded-[26px] p-6 sm:p-7">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B0B0D] text-[#DBF168] dark:bg-[#DBF168]/15">
+                <ShieldCheck className="h-4.5 w-4.5" strokeWidth={1.9} />
+              </span>
+              <div>
+                <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                  Verificación documental
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Aprueba o rechaza la identidad del conductor tras revisar el anverso y reverso del CI.
+                </p>
               </div>
-              <CardDescription>
-                Aprueba o rechaza la identidad del conductor tras revisar el anverso y reverso del CI.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-4">
+            </div>
+
+            <div className="mt-5">
               {verifyError && (
                 <div
                   role="alert"
-                  className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)]"
+                  className="mb-4 flex items-start gap-2.5 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3 text-xs text-[var(--status-danger-text)]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{verifyError}</span>
@@ -560,7 +678,7 @@ export function DriverDetailPage() {
                 noValidate
                 className="flex flex-col gap-4"
               >
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {VERIFY_OPTIONS.map((opt) => {
                     const Icon = opt.icon;
                     const isSelected = selectedVerifyStatus === opt.value;
@@ -570,13 +688,13 @@ export function DriverDetailPage() {
                         type="button"
                         onClick={() => setValue('status', opt.value)}
                         className={cn(
-                          'flex flex-col items-start gap-1 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                          'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
                           isSelected
                             ? opt.activeClass
-                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-input-hover)]',
                         )}
                       >
-                        <div className="flex items-center gap-1.5 font-semibold text-sm">
+                        <div className="flex items-center gap-1.5 text-sm font-semibold">
                           <Icon className="h-4 w-4" strokeWidth={1.9} />
                           <span>{opt.label}</span>
                         </div>
@@ -591,15 +709,22 @@ export function DriverDetailPage() {
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="verification-notes"
-                    className="text-[13px] font-medium text-[var(--text-primary)]"
+                    className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
                   >
-                    Observaciones de revisión (opcional)
+                    Observaciones de revisión <span className="text-[var(--status-danger-dot)]">*</span>
                   </label>
                   <textarea
                     id="verification-notes"
                     rows={3}
+                    required
                     placeholder="Ej. CI anverso y reverso legibles y vigentes."
-                    className="w-full rounded-[12px] border border-[var(--border-input)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] backdrop-blur-md focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                    aria-invalid={Boolean(errors.notes)}
+                    className={cn(
+                      'w-full rounded-[14px] border bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:bg-[var(--bg-input-focus)] focus:outline-none focus:ring-4 focus:ring-[var(--focus-ring)]',
+                      errors.notes
+                        ? 'border-[var(--status-danger-dot)] focus:border-[var(--status-danger-dot)] focus:ring-red-500/20'
+                        : 'border-[var(--border-input)] hover:border-[var(--border-input-hover)] focus:border-[var(--focus-border)]',
+                    )}
                     {...register('notes')}
                   />
                   {errors.notes?.message && (
@@ -612,7 +737,7 @@ export function DriverDetailPage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5">
+                <div className="flex items-center justify-end border-t border-[var(--border-subtle)] pt-4">
                   <Button
                     type="submit"
                     variant="primary"
@@ -623,8 +748,8 @@ export function DriverDetailPage() {
                   </Button>
                 </div>
               </form>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       </div>
 

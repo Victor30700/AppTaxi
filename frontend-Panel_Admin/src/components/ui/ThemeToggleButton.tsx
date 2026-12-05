@@ -8,7 +8,7 @@ interface ThemeToggleButtonProps {
 }
 
 /**
- * Botón cápsula de cristal esmerilado para alternar entre Modo Claro y Modo Oscuro.
+ * Interruptor táctil tipo píldora para alternar entre Modo Claro y Modo Oscuro.
  */
 export function ThemeToggleButton({
   className,
@@ -23,17 +23,17 @@ export function ThemeToggleButton({
       aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       className={cn(
-        'glass-pill inline-flex h-10 items-center justify-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-[var(--text-primary)] transition-[transform,background-color,border-color] duration-150 active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
-        !showLabel && 'w-10 px-0',
+        'inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13px] font-medium text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[transform,background-color,border-color] duration-150 hover:bg-[var(--bg-surface-muted)] hover:border-[var(--border-input-hover)] active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
+        !showLabel && 'w-11 px-0',
         className,
       )}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 text-[var(--brand-yellow)]" strokeWidth={1.75} />
+        <Sun className="h-4 w-4 text-[var(--accent-lime)]" strokeWidth={1.9} />
       ) : (
-        <Moon className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.75} />
+        <Moon className="h-4 w-4 text-[var(--text-primary)]" strokeWidth={1.9} />
       )}
-      {showLabel && <span>{isDark ? 'Claro' : 'Oscuro'}</span>}
+      {showLabel && <span>{isDark ? 'Modo claro' : 'Modo oscuro'}</span>}
     </button>
   );
 }

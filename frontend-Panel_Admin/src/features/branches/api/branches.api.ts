@@ -5,6 +5,8 @@ import type {
   BranchView,
   CreateBranchAdminPayload,
   CreateBranchPayload,
+  ListBranchAdminsParams,
+  PaginatedBranchAdminsResponse,
   UpdateUserStatusPayload,
 } from '../../../types/branch.types';
 
@@ -25,6 +27,24 @@ export const branchesApi = {
       skipAuth: true,
       skipAuthRefresh: true,
     });
+  },
+
+  listBranchAdmins(
+    params: ListBranchAdminsParams = {},
+  ): Promise<PaginatedBranchAdminsResponse> {
+    const query = new URLSearchParams();
+    if (params.branchId) query.set('branchId', params.branchId);
+    if (params.status) query.set('status', params.status);
+    if (params.search && params.search.trim()) {
+      query.set('search', params.search.trim());
+    }
+    if (params.cursor) query.set('cursor', params.cursor);
+    if (params.limit) query.set('limit', String(params.limit));
+
+    const qs = query.toString();
+    return apiRequest<PaginatedBranchAdminsResponse>(
+      `/users/branch-admins${qs ? `?${qs}` : ''}`,
+    );
   },
 
   createBranchAdmin(payload: CreateBranchAdminPayload): Promise<UserSummary> {

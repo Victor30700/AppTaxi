@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Calendar, Phone, User } from 'lucide-react';
+import { AlertCircle, Phone, User } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Input, Modal, Select } from '../../../components/ui';
+import {
+  Button,
+  DatePicker,
+  Input,
+  Modal,
+  Select,
+} from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
@@ -293,19 +299,30 @@ export function PartnerFormModal({
               : createForm.register('phone'))}
           />
 
-          <Input
+          <DatePicker
             label="Fecha de ingreso"
-            type="date"
-            className="tabular-nums"
-            leftIcon={<Calendar className="h-4 w-4" strokeWidth={1.75} />}
+            placeholder="Selecciona fecha de ingreso"
+            value={
+              (isEdit
+                ? editForm.watch('entryDate')
+                : createForm.watch('entryDate')) ?? ''
+            }
+            onChange={(nextIso) => {
+              if (isEdit) {
+                editForm.setValue('entryDate', nextIso, {
+                  shouldValidate: true,
+                });
+              } else {
+                createForm.setValue('entryDate', nextIso, {
+                  shouldValidate: true,
+                });
+              }
+            }}
             error={
               isEdit
                 ? editForm.formState.errors.entryDate?.message
                 : createForm.formState.errors.entryDate?.message
             }
-            {...(isEdit
-              ? editForm.register('entryDate')
-              : createForm.register('entryDate'))}
           />
         </div>
 

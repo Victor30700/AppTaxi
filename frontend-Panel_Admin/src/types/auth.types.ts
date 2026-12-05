@@ -28,6 +28,7 @@ export interface UserSummary {
   phoneNumber?: string;
   avatarUrl: string | null;
   status: UserStatus;
+  mustChangePassword?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -63,7 +64,37 @@ export interface LoginPayload {
 export interface UpdateMePayload {
   firstName?: string;
   lastName?: string;
+  phoneCountryCode?: string;
   phone?: string;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+  tokens: AuthTokens;
+}
+
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+  expiresInSeconds: number;
+}
+
+export interface ResetPasswordPayload {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
+export interface ResetPasswordResponse {
+  message: string;
 }
 
 export interface UploadAvatarResponse {

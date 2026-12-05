@@ -15,23 +15,23 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--brand-yellow)] text-[var(--brand-yellow-ink)] hover:bg-[var(--brand-yellow-hover)] border border-black/10 font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.45),var(--brand-yellow-glow)]',
+    'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] hover:bg-[var(--action-primary-hover)] border border-transparent font-semibold shadow-[var(--action-primary-shadow)]',
   secondary:
-    'glass-pill text-[var(--text-primary)] font-medium',
+    'bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)] hover:border-[var(--border-input-hover)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--glass-pill-bg)] hover:text-[var(--text-primary)] font-medium',
+    'bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] font-medium',
   danger:
-    'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] border border-[var(--status-danger-border)] backdrop-blur-md hover:brightness-110 font-semibold',
+    'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] border border-[var(--status-danger-border)] hover:brightness-95 dark:hover:brightness-110 font-semibold',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs rounded-[10px] gap-1.5',
-  md: 'h-10 px-4.5 text-[13.5px] rounded-[12px] gap-2',
-  lg: 'h-11 px-5 text-sm rounded-[12px] gap-2',
+  sm: 'h-9 px-3.5 text-xs rounded-full gap-1.5',
+  md: 'h-10 px-5 text-[13.5px] rounded-full gap-2',
+  lg: 'h-12 px-6 text-sm rounded-full gap-2',
 };
 
 /**
- * Botón táctil con respuesta inmediata al presionar (Apple Fluid Feel) y materiales translúcidos.
+ * Botón táctil estilo Bento Pill con alto contraste en Modo Claro (obsidiana) y Oscuro (lima eléctrico).
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
@@ -56,7 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={isDisabled}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap transition-[transform,background-color,border-color,box-shadow,filter] duration-150 ease-out active:scale-[0.97] active:duration-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex items-center justify-center whitespace-nowrap transition-[transform,background-color,border-color,box-shadow,filter] duration-150 ease-out active:scale-[0.98] active:duration-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,
@@ -64,7 +64,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...props}
     >
       {isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
       ) : (
         leftIcon
       )}
