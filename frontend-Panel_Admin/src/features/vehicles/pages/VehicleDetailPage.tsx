@@ -91,7 +91,7 @@ export function VehicleDetailPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--text-primary)]" />
         <span>Cargando ficha del vehículo...</span>
       </div>
     );
@@ -134,33 +134,37 @@ export function VehicleDetailPage() {
   return (
     <div className="flex flex-col gap-6 pb-8">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to="/vehicles">
+      <div className="flex flex-col gap-3">
+        <div>
+          <Link to="/vehicles" className="inline-flex">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               leftIcon={<ArrowLeft className="h-4 w-4" />}
+              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Vehículos
+              Volver a vehículos
             </Button>
           </Link>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="tabular-nums text-[24px] font-bold tracking-wide text-[var(--text-primary)]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="tabular-nums text-[28px] font-bold tracking-wide text-[var(--text-primary)]">
                 {vehicle.plate}
               </h1>
               <Badge variant={statusVariant}>
                 {formatVehicleStatus(vehicle.status)}
               </Badge>
               <Badge
-                variant={vehicle.isAssigned ? 'brand' : 'success'}
+                variant={vehicle.isAssigned ? 'info' : 'success'}
                 showDot={!vehicle.isAssigned}
               >
                 {vehicle.isAssigned ? 'Asignado a móvil' : 'Disponible'}
               </Badge>
             </div>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
               {vehicle.brandName} {vehicle.modelName} ({vehicle.year}) ·{' '}
               {vehicle.color}
               {branchInfo
@@ -168,17 +172,17 @@ export function VehicleDetailPage() {
                 : ''}
             </p>
           </div>
-        </div>
 
-        <Link to={`/vehicles/${vehicle.id}/edit`}>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Pencil className="h-4 w-4" />}
-          >
-            Editar vehículo
-          </Button>
-        </Link>
+          <Link to={`/vehicles/${vehicle.id}/edit`}>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Pencil className="h-4 w-4" />}
+            >
+              Editar vehículo
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Resumen + Portada */}
@@ -194,7 +198,7 @@ export function VehicleDetailPage() {
               </Badge>
             </div>
             <CardDescription>
-              Se actualiza automáticamente al subir la foto Frontal (`FRONT`).
+              Se actualiza automáticamente al cargar la fotografía frontal.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">
@@ -270,23 +274,23 @@ export function VehicleDetailPage() {
       {/* Galería de 6 Fotos Etiquetadas */}
       <Card>
         <CardHeader>
-          <CardTitle>Galería fotográfica estandarizada (6 ángulos)</CardTitle>
+          <CardTitle>Galería fotográfica (6 ángulos)</CardTitle>
           <CardDescription>
-            Cada foto se almacena por etiqueta en Supabase Storage. Haz clic sobre cualquier foto para abrir el visor ampliado.
+            Sube o reemplaza las fotografías del vehículo. Haz clic sobre cualquier foto para ampliarla.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-6 pt-4 md:grid-cols-2 lg:grid-cols-3">
+        <CardContent className="grid gap-5 pt-4 md:grid-cols-2 lg:grid-cols-3">
           {VEHICLE_PHOTO_SLOTS.map((slot) => {
             const existing = photoMap.get(slot.tag);
             return (
               <div
                 key={slot.tag}
-                className="flex flex-col gap-2 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 p-4"
+                className="flex flex-col gap-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 p-4"
               >
                 {slot.highlightBadge && (
                   <div className="mb-0.5">
                     <Badge
-                      variant={slot.tag === 'FRONT' ? 'brand' : 'warning'}
+                      variant={slot.tag === 'FRONT' ? 'info' : 'warning'}
                       showDot={false}
                     >
                       {slot.highlightBadge}

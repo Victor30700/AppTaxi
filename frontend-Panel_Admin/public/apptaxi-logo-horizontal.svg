@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none" role="img" aria-labelledby="apptaxi-logo-title apptaxi-logo-desc">
+  <title id="apptaxi-logo-title">AppTaxi Panel Administrativo</title>
+  <desc id="apptaxi-logo-desc">Logotipo geométrico de AppTaxi con monograma de ruta y nodo GPS en verde lima eléctrico</desc>
+  <g id="icon">
+    <rect x="0" y="4" width="48" height="48" rx="14" fill="#0B0B0D" />
+    <path
+      d="M14.5 38.5L22.1 20.2C22.9 18.2 25.1 18.2 25.9 20.2L33.5 38.5"
+      stroke="#FFFFFF"
+      stroke-width="4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M19.2 31.4H28.8"
+      stroke="#FFFFFF"
+      stroke-width="3.4"
+      stroke-linecap="round"
+    />
+    <circle cx="24" cy="14.5" r="3.4" fill="#D4F066" />
+  </g>
+  <g id="wordmark">
+    <text
+      x="62"
+      y="36"
+      fill="#0B0B0D"
+      font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+      font-size="24"
+      font-weight="800"
+      letter-spacing="-0.03em"
+    >
+      AppTaxi
+    </text>
+  </g>
+</svg>

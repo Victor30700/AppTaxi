@@ -1,5 +1,11 @@
 import { lazy, Suspense } from 'react';
-import { Loader2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Loader2,
+  XCircle,
+} from 'lucide-react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ProtectedRoute } from './components/guards/ProtectedRoute';
@@ -131,7 +137,52 @@ export default function App() {
         </Routes>
       </Suspense>
 
-      <Toaster position="top-right" theme={theme} richColors closeButton />
+      <Toaster
+        position="top-center"
+        theme={theme}
+        closeButton={false}
+        gap={8}
+        offset={18}
+        duration={3200}
+        icons={{
+          success: (
+            <span className="apptaxi-toast-icon apptaxi-toast-icon--success">
+              <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
+            </span>
+          ),
+          error: (
+            <span className="apptaxi-toast-icon apptaxi-toast-icon--error">
+              <XCircle className="h-4 w-4" strokeWidth={2.2} />
+            </span>
+          ),
+          warning: (
+            <span className="apptaxi-toast-icon apptaxi-toast-icon--warning">
+              <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
+            </span>
+          ),
+          info: (
+            <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
+              <Info className="h-4 w-4" strokeWidth={2.2} />
+            </span>
+          ),
+          loading: (
+            <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
+              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+            </span>
+          ),
+        }}
+        toastOptions={{
+          unstyled: true,
+          classNames: {
+            toast: 'apptaxi-toast',
+            title: 'apptaxi-toast-title',
+            description: 'apptaxi-toast-description',
+            closeButton: 'apptaxi-toast-close',
+            actionButton: 'apptaxi-toast-action',
+            cancelButton: 'apptaxi-toast-cancel',
+          },
+        }}
+      />
     </>
   );
 }

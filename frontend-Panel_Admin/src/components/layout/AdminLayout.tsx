@@ -12,21 +12,17 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
-  UserCircle2,
   Users,
   X,
 } from 'lucide-react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { env } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
-import { useHealthQuery } from '../../features/auth/hooks/useHealthQuery';
 import { cn } from '../../lib/cn';
 import { formatRoleLabel, getInitials } from '../../lib/formatters';
-import { Badge, ThemeToggleButton } from '../ui';
+import { ThemeToggleButton } from '../ui';
 import { BrandMark } from '../ui/BrandMark';
-import { GlobalSearchBar } from './GlobalSearchBar';
 
 const SIDEBAR_STORAGE_KEY = 'taxiapp_sidebar_pinned';
 
@@ -37,7 +33,6 @@ const ACTIVE_NAV = [
   { to: '/partners', label: 'Socios', icon: Handshake, end: false },
   { to: '/vehicles', label: 'Vehículos', icon: CarFront, end: false },
   { to: '/mobile-units', label: 'Móviles', icon: Radio, end: false },
-  { to: '/profile', label: 'Mi perfil', icon: UserCircle2, end: false },
 ] as const;
 
 function getInitialPinnedState(): boolean {
@@ -50,9 +45,9 @@ function getInitialPinnedState(): boolean {
 }
 
 /**
- * Shell autenticado estilo Apple Frosted Glass:
- * - Rail lateral flotante que se despliega suavemente al acercar el ratón (sin empujar el contenido).
- * - Botón dedicado en el borde del sidebar para fijar desplegado o plegar manualmente.
+ * Shell autenticado Bento Editorial:
+ * - Rail lateral obsidiana (#0B0B0D) con expansión fluida al pasar el cursor o fijar.
+ * - Topbar limpio y enfocado: selector de sucursal + alternador de tema Claro/Oscuro.
  */
 export function AdminLayout() {
   const { user, branch, logout } = useAuth();
@@ -64,13 +59,18 @@ export function AdminLayout() {
     setSelectedBranchId,
   } = useBranch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const hideBranchSelector =
+    location.pathname.startsWith('/profile') ||
+    location.pathname.startsWith('/drivers/') ||
+    location.pathname.startsWith('/vehicles/') ||
+    location.pathname.startsWith('/mobile-units/');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
   const [isPinned, setIsPinned] = useState<boolean>(getInitialPinnedState);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const suppressHoverUntilLeave = useRef<boolean>(false);
-  const { data: health, isLoading: healthLoading } = useHealthQuery();
 
   useEffect(() => {
     if (!workspaceMenuOpen) return;
@@ -127,23 +127,21 @@ export function AdminLayout() {
 
   const handleLogout = () => {
     logout();
-    toast.info('Sesión cerrada.');
     navigate('/login', { replace: true });
   };
 
-  const apiHealthy = Boolean(health?.status === 'ok' && health.database.connected);
   const activeBranch = selectedBranch ?? branch;
   const workspaceLabel = activeBranch
     ? `${activeBranch.name} (${activeBranch.departmentCode})`
-    : 'Todas las sucursales · Global';
+    : 'Todas las sucursales';
 
   return (
-    <div className="ambient-canvas flex min-h-screen gap-4 p-3 sm:gap-6 sm:p-5">
-      {/* Reserva de espacio desktop: solo cambia cuando el usuario fija/pliega con el botón (evita saltos en hover) */}
+    <div className="ambient-canvas flex min-h-dvh gap-4 p-3 sm:gap-5 sm:p-5">
+      {/* Reserva de espacio desktop: solo cambia al fijar/plegar */}
       <div
         className={cn(
           'no-print relative hidden shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:block',
-          isPinned ? 'w-[248px]' : 'w-[74px]',
+          isPinned ? 'w-[240px]' : 'w-[74px]',
         )}
       >
         <aside
@@ -159,14 +157,13 @@ export function AdminLayout() {
             }
           }}
           className={cn(
-            'glass-sidebar fixed left-5 top-5 z-30 flex h-[calc(100vh-40px)] flex-col rounded-[24px] transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            isExpanded ? 'w-[248px]' : 'w-[74px]',
-            isFloatingExpanded && 'shadow-[0_28px_60px_-14px_rgba(0,0,0,0.88)]',
+            'glass-sidebar fixed left-5 top-5 z-30 flex h-[calc(100dvh-40px)] flex-col rounded-[26px] transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            isExpanded ? 'w-[240px]' : 'w-[74px]',
+            isFloatingExpanded && 'shadow-[0_28px_60px_-14px_rgba(0,0,0,0.65)]',
           )}
         >
-          {/* Contenido interno con clip suave para evitar desbordes durante la animación */}
-          <div className="flex h-full w-full flex-col justify-between overflow-hidden px-[15px] py-5">
-            {/* Cabecera / Marca + Botón fijo (no se mueve al hacer hover) */}
+          <div className="flex h-full w-full flex-col justify-between overflow-hidden px-[14px] py-5">
+            {/* Marca + Botón fijar */}
             <div className="flex flex-col gap-3">
               <Link
                 to="/"
@@ -175,7 +172,7 @@ export function AdminLayout() {
                 className="flex items-center gap-3 rounded-[14px] transition-opacity hover:opacity-90"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center">
-                  <BrandMark size="sm" />
+                  <BrandMark size="sm" variant="inverted" />
                 </div>
                 <div
                   className={cn(
@@ -185,11 +182,11 @@ export function AdminLayout() {
                       : 'pointer-events-none -translate-x-2 opacity-0',
                   )}
                 >
-                  <span className="block truncate text-[14px] font-bold tracking-[-0.015em] text-white">
+                  <span className="block truncate text-[14.5px] font-bold tracking-[-0.02em] text-white">
                     {env.appName}
                   </span>
-                  <span className="block text-[11px] text-white/50">
-                    {isPinned ? 'Menú fijado' : 'Panel Admin'}
+                  <span className="block text-[11px] text-zinc-400">
+                    Panel Admin
                   </span>
                 </div>
               </Link>
@@ -209,22 +206,22 @@ export function AdminLayout() {
                     : 'Fijar menú lateral desplegado'
                 }
                 className={cn(
-                  'flex h-11 w-full items-center rounded-[12px] border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
+                  'flex h-10 w-full items-center rounded-[12px] border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DBF168]/50 cursor-pointer',
                   isPinned
-                    ? 'border-[var(--brand-yellow)]/30 bg-[var(--brand-yellow)]/14 text-[var(--brand-yellow)] hover:bg-[var(--brand-yellow)]/22'
-                    : 'border-white/10 bg-white/[0.05] text-white/80 hover:border-white/20 hover:bg-white/[0.11] hover:text-white',
+                    ? 'border-[#DBF168]/35 bg-[#DBF168]/15 text-[#DBF168] hover:bg-[#DBF168]/22'
+                    : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:border-white/20 hover:bg-white/[0.1] hover:text-white',
                 )}
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+                <span className="flex h-10 w-[44px] shrink-0 items-center justify-center">
                   {isPinned ? (
-                    <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                    <PanelLeftClose className="h-[17px] w-[17px]" strokeWidth={1.85} />
                   ) : (
-                    <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                    <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={1.85} />
                   )}
                 </span>
                 <span
                   className={cn(
-                    'pr-3 text-[13px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200',
+                    'pr-3 text-[12.5px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200',
                     isExpanded
                       ? 'translate-x-0 opacity-100'
                       : 'pointer-events-none -translate-x-2 opacity-0',
@@ -235,8 +232,8 @@ export function AdminLayout() {
               </button>
             </div>
 
-            {/* Navegación */}
-            <nav className="flex flex-col gap-2">
+            {/* Navegación principal */}
+            <nav className="flex flex-col gap-1.5">
               {ACTIVE_NAV.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
                   key={to}
@@ -249,12 +246,12 @@ export function AdminLayout() {
                       'flex h-11 w-full items-center rounded-[14px] transition-[transform,background-color,color,box-shadow] duration-150 active:scale-[0.98]',
                       isActive
                         ? 'bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-ink)] shadow-[var(--sidebar-active-shadow)] font-semibold'
-                        : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--sidebar-item-hover)] hover:text-white font-medium',
+                        : 'text-zinc-400 hover:bg-white/[0.08] hover:text-white font-medium',
                     )
                   }
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-                    <Icon className="h-[19px] w-[19px]" strokeWidth={1.75} />
+                  <span className="flex h-11 w-[46px] shrink-0 items-center justify-center">
+                    <Icon className="h-[19px] w-[19px]" strokeWidth={1.85} />
                   </span>
                   <span
                     className={cn(
@@ -276,10 +273,10 @@ export function AdminLayout() {
                 to="/profile"
                 title={!isExpanded ? (user?.fullName ?? 'Mi perfil') : undefined}
                 aria-label="Ir a mi perfil"
-                className="flex h-11 w-full items-center rounded-[14px] text-white/85 transition-colors hover:bg-[var(--sidebar-item-hover)] active:scale-[0.98]"
+                className="flex h-11 w-full items-center rounded-[14px] text-white/90 transition-colors hover:bg-white/[0.08] active:scale-[0.98]"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-                  <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-gradient-to-br from-amber-300 to-amber-500 text-xs font-bold text-[#111311]">
+                <span className="flex h-11 w-[46px] shrink-0 items-center justify-center">
+                  <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
                     {user?.avatarUrl ? (
                       <img
                         src={user.avatarUrl}
@@ -302,7 +299,7 @@ export function AdminLayout() {
                   <span className="block truncate text-[13px] font-semibold leading-tight text-white">
                     {user?.fullName}
                   </span>
-                  <span className="block truncate text-[11px] leading-tight text-white/50">
+                  <span className="block truncate text-[11px] leading-tight text-zinc-400">
                     {user ? formatRoleLabel(user.role) : ''}
                   </span>
                 </span>
@@ -313,10 +310,10 @@ export function AdminLayout() {
                 onClick={handleLogout}
                 title={!isExpanded ? 'Cerrar sesión' : undefined}
                 aria-label="Cerrar sesión"
-                className="flex h-10 w-full items-center rounded-[12px] text-[var(--text-sidebar-muted)] transition-colors hover:bg-red-500/15 hover:text-red-300 active:scale-[0.98] cursor-pointer"
+                className="flex h-10 w-full items-center rounded-[12px] text-zinc-400 transition-colors hover:bg-red-500/15 hover:text-red-300 active:scale-[0.98] cursor-pointer"
               >
-                <span className="flex h-10 w-11 shrink-0 items-center justify-center">
-                  <LogOut className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                <span className="flex h-10 w-[46px] shrink-0 items-center justify-center">
+                  <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} />
                 </span>
                 <span
                   className={cn(
@@ -345,17 +342,22 @@ export function AdminLayout() {
           <aside className="glass-sidebar relative z-10 flex h-full w-72 flex-col justify-between p-5 text-white">
             <div>
               <div className="flex items-center justify-between">
-                <GlobalSearchBar />
-
-          <div className="flex items-center gap-2.5">
-                  <BrandMark size="sm" />
-                  <span className="text-sm font-bold">{env.appName}</span>
+                <div className="flex items-center gap-2.5">
+                  <BrandMark size="sm" variant="inverted" />
+                  <div>
+                    <span className="block text-sm font-bold leading-tight text-white">
+                      {env.appName}
+                    </span>
+                    <span className="block text-[11px] text-zinc-400">
+                      Panel Admin
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Cerrar menú"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -370,48 +372,76 @@ export function AdminLayout() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-3 rounded-[12px] px-3.5 py-2.5 text-sm font-medium transition-colors',
+                        'flex items-center gap-3 rounded-[14px] px-3.5 py-2.5 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-[var(--brand-yellow)] text-[#111311] font-semibold'
-                          : 'text-white/75 hover:bg-white/10 hover:text-white',
+                          ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
+                          : 'text-zinc-300 hover:bg-white/10 hover:text-white',
                       )
                     }
                   >
-                    <Icon className="h-4 w-4" strokeWidth={1.75} />
+                    <Icon className="h-4 w-4" strokeWidth={1.85} />
                     <span>{label}</span>
                   </NavLink>
                 ))}
               </nav>
             </div>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex items-center justify-center gap-2 rounded-[12px] border border-red-400/25 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-200 hover:bg-red-500/25 cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Cerrar sesión</span>
-            </button>
+            <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 rounded-[14px] p-2 hover:bg-white/10"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBF168] text-xs font-bold text-[#0B0B0D]">
+                  {user?.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    getInitials(user?.fullName)
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-semibold text-white">
+                    {user?.fullName}
+                  </span>
+                  <span className="block truncate text-[11px] text-zinc-400">
+                    {user ? formatRoleLabel(user.role) : ''}
+                  </span>
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center justify-center gap-2 rounded-full border border-red-400/25 bg-red-500/15 px-4 py-2.5 text-sm font-medium text-red-200 hover:bg-red-500/25 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Cerrar sesión</span>
+              </button>
+            </div>
           </aside>
         </div>
       )}
 
       {/* Contenido principal */}
-      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6">
-        <header className="no-print flex flex-wrap items-center justify-between gap-4 pt-1">
-          <div className="flex items-center gap-3">
+      <div className="mx-auto flex min-w-0 w-full max-w-[1360px] flex-1 flex-col gap-5 sm:gap-6">
+        {/* Topbar minimalista: solo selector de sucursal + modo claro/oscuro */}
+        <header className="no-print flex items-center justify-between gap-3 pt-0.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir menú"
-              className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-[var(--text-primary)] sm:hidden cursor-pointer"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:hidden cursor-pointer"
             >
-              <Menu className="h-5 w-5" strokeWidth={1.75} />
+              <Menu className="h-5 w-5" strokeWidth={1.85} />
             </button>
-            <div ref={workspaceMenuRef} className="relative">
-              <span className="block text-[11px] font-medium text-[var(--text-tertiary)]">
-                Espacio de trabajo
-              </span>
+
+            {!hideBranchSelector && (
+              <div ref={workspaceMenuRef} className="relative min-w-0">
               {canSwitchBranch ? (
                 <>
                   <button
@@ -419,15 +449,16 @@ export function AdminLayout() {
                     onClick={() => setWorkspaceMenuOpen((prev) => !prev)}
                     aria-expanded={workspaceMenuOpen}
                     aria-haspopup="listbox"
-                    className="group inline-flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] transition-opacity hover:opacity-80 cursor-pointer"
+                    className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
                   >
-                    <span>{workspaceLabel}</span>
+                    <Globe2 className="h-4 w-4 shrink-0 text-[#688AF1]" strokeWidth={1.9} />
+                    <span className="truncate">{workspaceLabel}</span>
                     <ChevronDown
                       className={cn(
-                        'h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200',
+                        'h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200',
                         workspaceMenuOpen && 'rotate-180',
                       )}
-                      strokeWidth={1.85}
+                      strokeWidth={1.9}
                     />
                   </button>
 
@@ -435,7 +466,7 @@ export function AdminLayout() {
                     <div
                       role="listbox"
                       aria-label="Seleccionar sucursal"
-                      className="glass-panel-elevated absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-[16px] p-1.5"
+                      className="bento-card absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-[20px] p-1.5 shadow-[var(--modal-shadow)]"
                     >
                       <button
                         type="button"
@@ -446,18 +477,18 @@ export function AdminLayout() {
                           setWorkspaceMenuOpen(false);
                         }}
                         className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-[11px] px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
+                          'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
                           selectedBranchId === null
-                            ? 'bg-[var(--brand-yellow)]/15 text-[var(--text-primary)] font-semibold'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--glass-pill-hover)] hover:text-[var(--text-primary)]',
+                            ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
+                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                         )}
                       >
                         <span className="flex items-center gap-2">
-                          <Globe2 className="h-4 w-4 text-[var(--brand-yellow)]" />
-                          <span>Todas las sucursales (Global)</span>
+                          <Globe2 className="h-4 w-4" />
+                          <span>Todas las sucursales</span>
                         </span>
                         {selectedBranchId === null && (
-                          <Check className="h-3.5 w-3.5 text-[var(--brand-yellow)]" />
+                          <Check className="h-3.5 w-3.5" />
                         )}
                       </button>
 
@@ -479,20 +510,27 @@ export function AdminLayout() {
                                 setWorkspaceMenuOpen(false);
                               }}
                               className={cn(
-                                'flex w-full items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
+                                'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
                                 isCurrent
-                                  ? 'bg-[var(--brand-yellow)]/15 text-[var(--text-primary)] font-semibold'
-                                  : 'text-[var(--text-secondary)] hover:bg-[var(--glass-pill-hover)] hover:text-[var(--text-primary)]',
+                                  ? 'bg-[#DBF168] text-[#0B0B0D] font-semibold'
+                                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                               )}
                             >
                               <span className="flex items-center gap-2 truncate">
-                                <span className="tabular-nums rounded-md bg-[var(--status-neutral-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-primary)]">
+                                <span
+                                  className={cn(
+                                    'tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-bold',
+                                    isCurrent
+                                      ? 'bg-[#0B0B0D]/12 text-[#0B0B0D]'
+                                      : 'bg-[var(--status-neutral-bg)] text-[var(--text-primary)]',
+                                  )}
+                                >
                                   {item.departmentCode}
                                 </span>
                                 <span className="truncate">{item.name}</span>
                               </span>
                               {isCurrent && (
-                                <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand-yellow)]" />
+                                <Check className="h-3.5 w-3.5 shrink-0" />
                               )}
                             </button>
                           );
@@ -503,7 +541,7 @@ export function AdminLayout() {
                         <Link
                           to="/branches"
                           onClick={() => setWorkspaceMenuOpen(false)}
-                          className="flex w-full items-center justify-center gap-1.5 rounded-[10px] px-3 py-2 text-xs font-semibold text-[var(--brand-yellow)] hover:bg-[var(--brand-yellow)]/10"
+                          className="flex w-full items-center justify-center gap-1.5 rounded-[12px] px-3 py-2 text-xs font-semibold text-[#688AF1] hover:bg-[#688AF1]/10"
                         >
                           <Building2 className="h-3.5 w-3.5" />
                           <span>Gestionar sucursales</span>
@@ -513,64 +551,19 @@ export function AdminLayout() {
                   )}
                 </>
               ) : (
-                <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                  {workspaceLabel}
+                <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                  <Building2 className="h-4 w-4 text-[#688AF1]" strokeWidth={1.9} />
+                  <span className="truncate">{workspaceLabel}</span>
                 </span>
               )}
-            </div>
+              </div>
+            )}
           </div>
 
-          <GlobalSearchBar />
-
-          <div className="flex items-center gap-2.5">
-            <div className="hidden md:block">
-              <Badge
-                variant={
-                  healthLoading
-                    ? 'warning'
-                    : apiHealthy
-                      ? 'success'
-                      : 'danger'
-                }
-              >
-                {healthLoading
-                  ? 'Verificando API'
-                  : apiHealthy
-                    ? 'API operativa'
-                    : 'API desconectada'}
-              </Badge>
-            </div>
-
-            <ThemeToggleButton showLabel />
-
-            <Link
-              to="/profile"
-              className="glass-pill flex items-center gap-2.5 rounded-full py-1 pl-1.5 pr-3.5 transition-transform active:scale-[0.98]"
-            >
-              <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--brand-yellow)] text-xs font-bold text-[#111311]">
-                {user?.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.fullName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  getInitials(user?.fullName)
-                )}
-              </span>
-              <span className="hidden text-left sm:block">
-                <span className="block text-[13px] font-semibold leading-tight text-[var(--text-primary)]">
-                  {user?.fullName}
-                </span>
-                <span className="block text-[11px] leading-tight text-[var(--text-secondary)]">
-                  {user ? formatRoleLabel(user.role) : ''}
-                </span>
-              </span>
-            </Link>
-          </div>
+          <ThemeToggleButton showLabel />
         </header>
 
-        <main className="flex-1">
+        <main className="min-w-0 flex-1">
           <Outlet />
         </main>
       </div>

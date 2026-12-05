@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
-  Calendar,
   CarFront,
   Hash,
   Loader2,
@@ -25,8 +24,10 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  DatePicker,
+  DropdownSelect,
   Input,
-  Select,
+  Modal,
   type AsyncComboboxItem,
 } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
@@ -44,6 +45,8 @@ import {
   type UpdateMobileUnitFormValues,
 } from '../../../lib/validators';
 import type {
+  MobileGroupView,
+  MobileTypeView,
   MobileUnitDriverSummary,
   MobileUnitVehicleSummary,
 } from '../../../types/mobile-unit.types';
@@ -56,7 +59,6 @@ import { partnersApi } from '../../partners/api/partners.api';
 import { PartnerFormModal } from '../../partners/components/PartnerFormModal';
 import { vehiclesApi } from '../../vehicles/api/vehicles.api';
 import { mobileUnitsApi } from '../api/mobile-units.api';
-import { MobileCatalogsModal } from '../components/MobileCatalogsModal';
 
 interface DriverOptionItem extends AsyncComboboxItem {
   driver: MobileUnitDriverSummary;
@@ -102,7 +104,18 @@ export function MobileUnitFormPage() {
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [rangeIndex, setRangeIndex] = useState(0);
-  const [catalogsOpen, setCatalogsOpen] = useState(false);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [newGroupCode, setNewGroupCode] = useState('');
+  const [newGroupName, setNewGroupName] = useState('');
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [groupModalError, setGroupModalError] = useState<string | null>(null);
+
+  const [typeModalOpen, setTypeModalOpen] = useState(false);
+  const [newTypeName, setNewTypeName] = useState('');
+  const [newTypeDescription, setNewTypeDescription] = useState('');
+  const [savingType, setSavingType] = useState(false);
+  const [typeModalError, setTypeModalError] = useState<string | null>(null);
+
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
 
   const [driverSearch, setDriverSearch] = useState('');
@@ -247,6 +260,12 @@ export function MobileUnitFormPage() {
   const currentMobileNumber = isEdit
     ? editForm.watch('mobileNumber')
     : createForm.watch('mobileNumber');
+  const currentGroupId = isEdit
+    ? editForm.watch('groupId')
+    : createForm.watch('groupId');
+  const currentMobileTypeId = isEdit
+    ? editForm.watch('mobileTypeId')
+    : createForm.watch('mobileTypeId');
   const currentDriverId = isEdit
     ? editForm.watch('driverId')
     : createForm.watch('driverId');
@@ -268,6 +287,9 @@ export function MobileUnitFormPage() {
   const currentAffiliateType = isEdit
     ? editForm.watch('affiliateType')
     : createForm.watch('affiliateType');
+  const currentEntryDate = isEdit
+    ? editForm.watch('entryDate')
+    : createForm.watch('entryDate');
   const currentIsActive = isEdit ? editForm.watch('isActive') : true;
 
   const activeRange = NUMBER_RANGES[rangeIndex];
@@ -532,17 +554,96 @@ export function MobileUnitFormPage() {
     return mapped;
   }, [activePartners, selectedPartnerObj]);
 
-  const handleBranchChange = (nextBranchId: string) => {
-    createForm.setValue('branchId', nextBranchId, { shouldValidate: true });
-    createForm.setValue('mobileNumber', '');
-    createForm.setValue('driverId', '');
-    createForm.setValue('vehicleId', '');
-    createForm.setValue('ownerPartnerId', null);
-    createForm.setValue('ownerDriverId', null);
-    setSelectedDriverObj(null);
-    setSelectedVehicleObj(null);
-    setSelectedPartnerObj(null);
-    setSelectedOwnerDriverObj(null);
+  const setFieldGroupId = (groupId: string) => {
+    if (isEdit) {
+      editForm.setValue('groupId', groupId, { shouldValidate: true });
+    } else {
+      createForm.setValue('groupId', groupId, { shouldValidate: true });
+    }
+  };
+
+  const setFieldMobileTypeId = (mobileTypeId: string) => {
+    if (isEdit) {
+      editForm.setValue('mobileTypeId', mobileTypeId, { shouldValidate: true });
+    } else {
+      createForm.setValue('mobileTypeId', mobileTypeId, { shouldValidate: true });
+    }
+  };
+
+  const handleCreateGroupSubmit = async () => {
+    const code = newGroupCode.trim().toUpperCase();
+    const name = newGroupName.trim();
+    if (!code) {
+      setGroupModalError('Ingresa el código del grupo (ej. AA).');
+      return;
+    }
+    setGroupModalError(null);
+    setSavingGroup(true);
+    try {
+      const created = await mobileUnitsApi.createGroup({
+        code,
+        name: name || undefined,
+      });
+      queryClient.setQueryData<MobileGroupView[]>(
+        ['mobile-groups'],
+        (prev = []) => {
+          const exists = prev.some((g) => g.id === created.id);
+          return exists ? prev : [...prev, created];
+        },
+      );
+      await queryClient.invalidateQueries({ queryKey: ['mobile-groups'] });
+      setFieldGroupId(created.id);
+      setNewGroupCode('');
+      setNewGroupName('');
+      setGroupModalOpen(false);
+      toast.success(`Grupo "${created.name}" creado y seleccionado.`);
+    } catch (error) {
+      setGroupModalError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo crear el grupo.',
+      );
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const handleCreateTypeSubmit = async () => {
+    const name = newTypeName.trim();
+    const description = newTypeDescription.trim();
+    if (name.length < 2) {
+      setTypeModalError('Ingresa un nombre válido (mínimo 2 caracteres).');
+      return;
+    }
+    setTypeModalError(null);
+    setSavingType(true);
+    try {
+      const created = await mobileUnitsApi.createType({
+        name,
+        description: description || undefined,
+      });
+      queryClient.setQueryData<MobileTypeView[]>(
+        ['mobile-types'],
+        (prev = []) => {
+          const exists = prev.some((t) => t.id === created.id);
+          return exists ? prev : [...prev, created];
+        },
+      );
+      await queryClient.invalidateQueries({ queryKey: ['mobile-types'] });
+      setFieldMobileTypeId(created.id);
+      setNewTypeName('');
+      setNewTypeDescription('');
+      setTypeModalOpen(false);
+      toast.success(`Tipo "${created.name}" creado y seleccionado.`);
+    } catch (error) {
+      setTypeModalError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo crear el tipo de móvil.',
+      );
+    } finally {
+      setSavingType(false);
+    }
   };
 
   const setFieldMobileNumber = (num: string) => {
@@ -601,18 +702,21 @@ export function MobileUnitFormPage() {
 
   const handleCreate = async (values: CreateMobileUnitFormValues) => {
     setServerError(null);
-    if (isGlobalAdmin && !values.branchId) {
-      createForm.setError('branchId', {
-        type: 'manual',
-        message: 'Selecciona la sucursal del móvil.',
-      });
+    const branchToSend = isGlobalAdmin
+      ? values.branchId || defaultBranchId
+      : undefined;
+
+    if (isGlobalAdmin && !branchToSend) {
+      setServerError(
+        'No hay una sucursal activa disponible para registrar el móvil.',
+      );
       return;
     }
 
     try {
       const ownerKind = values.ownerKind ?? 'PARTNER';
       const created = await mobileUnitsApi.createMobileUnit({
-        branchId: isGlobalAdmin ? values.branchId : undefined,
+        branchId: branchToSend,
         mobileNumber: values.mobileNumber,
         driverId: values.driverId,
         vehicleId: values.vehicleId,
@@ -670,7 +774,7 @@ export function MobileUnitFormPage() {
 
       await invalidateFleetCaches(id);
       toast.success(`Móvil #${updated.mobileNumber} actualizado.`);
-      navigate(`/mobile-units/${id}`, { replace: true });
+      navigate('/mobile-units', { replace: true });
     } catch (error) {
       setServerError(
         error instanceof ApiError
@@ -699,7 +803,7 @@ export function MobileUnitFormPage() {
   if (isEdit && loadingUnit) {
     return (
       <div className="flex items-center justify-center gap-2.5 py-20 text-sm text-[var(--text-secondary)]">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-yellow)]" />
+        <Loader2 className="h-5 w-5 animate-spin text-[var(--text-primary)]" />
         <span>Cargando datos del móvil...</span>
       </div>
     );
@@ -709,41 +813,38 @@ export function MobileUnitFormPage() {
     ? editForm.formState.isSubmitting
     : createForm.formState.isSubmitting;
 
-  const branchOptions = activeBranches.map((branch) => ({
-    value: branch.id,
-    label: `${branch.departmentCode} — ${branch.name}`,
-  }));
-
   const groupOptions = groups.map((g) => ({ value: g.id, label: g.name }));
   const typeOptions = types.map((t) => ({ value: t.id, label: t.name }));
 
   const quickNumbers = availableNumbersData?.availableNumbers ?? [];
 
   return (
-    <div className="mx-auto flex max-w-[980px] flex-col gap-6 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link to={isEdit && id ? `/mobile-units/${id}` : '/mobile-units'}>
+    <div className="mx-auto flex max-w-[940px] flex-col gap-6 pb-10">
+      <div className="flex flex-col gap-3">
+        <div>
+          <Link to="/mobile-units" className="inline-flex">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               leftIcon={<ArrowLeft className="h-4 w-4" />}
+              className="-ml-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Volver
+              Volver a móviles
             </Button>
           </Link>
-          <div>
-            <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[var(--text-primary)]">
-              {isEdit
-                ? `Editar móvil #${existingUnit?.mobileNumber ?? ''}`
-                : 'Registrar nuevo móvil'}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {isEdit
-                ? 'Cambiar de vehículo o desactivar el móvil libera automáticamente el vehículo anterior.'
-                : 'Empareja un conductor disponible, un vehículo libre, grupo, tipo y propietario.'}
-            </p>
-          </div>
+        </div>
+
+        <div>
+          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+            {isEdit
+              ? `Editar móvil #${existingUnit?.mobileNumber ?? ''}`
+              : 'Registrar nuevo móvil'}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {isEdit
+              ? 'Actualiza la asignación de conductor, vehículo, grupo, tipo o estado operativo.'
+              : 'Empareja un conductor disponible, un vehículo libre, grupo, tipo y propietario.'}
+          </p>
         </div>
       </div>
 
@@ -766,46 +867,24 @@ export function MobileUnitFormPage() {
         noValidate
         className="flex flex-col gap-6"
       >
-        {/* Bloque 1: Sucursal, Nro de Móvil Disponible, Grupo y Tipo */}
+        {/* Bloque 1: Nro de Móvil Disponible, Grupo y Tipo */}
         <Card>
           <CardHeader>
             <CardTitle>Identificación del móvil</CardTitle>
             <CardDescription>
-              Elige la sucursal, selecciona un número disponible y clasifica la unidad por grupo y tipo.
+              Selecciona un número disponible y clasifica la unidad por grupo y tipo.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5 pt-4">
-            {!isEdit &&
-              (isGlobalAdmin ? (
-                <Select
-                  label="Sucursal"
-                  placeholder="Selecciona una sucursal"
-                  options={branchOptions}
-                  value={formBranchId ?? ''}
-                  onChange={(e) => handleBranchChange(e.target.value)}
-                  error={createForm.formState.errors.branchId?.message}
-                />
-              ) : (
-                <Input
-                  label="Sucursal"
-                  readOnly
-                  value={
-                    userBranch
-                      ? `${userBranch.name} (${userBranch.departmentCode})`
-                      : 'Tu sucursal actual'
-                  }
-                />
-              ))}
-
             {/* Selector de número de móvil + disponibilidad en vivo */}
-            <div className="flex flex-col gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4">
+            <div className="flex flex-col gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">
                     Número de móvil disponible
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Consulta en vivo de <code>/mobile-units/available-numbers</code>.
+                    Elige un número libre del rango o escríbelo manualmente.
                   </p>
                 </div>
 
@@ -816,10 +895,10 @@ export function MobileUnitFormPage() {
                       type="button"
                       onClick={() => setRangeIndex(idx)}
                       className={cn(
-                        'tabular-nums rounded-[8px] px-2.5 py-1 text-[11.5px] font-semibold transition-all cursor-pointer',
+                        'tabular-nums rounded-full px-3 py-1 text-[11.5px] font-semibold transition-all cursor-pointer',
                         idx === rangeIndex
-                          ? 'bg-[var(--brand-yellow)] text-[#111311]'
-                          : 'glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                          ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-sm'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                       )}
                     >
                       {range.label}
@@ -860,10 +939,10 @@ export function MobileUnitFormPage() {
                   <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
                     Selección rápida (rango {activeRange.label}):
                   </p>
-                  <div className="max-h-32 overflow-y-auto rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
+                  <div className="max-h-32 overflow-y-auto rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
                     {loadingNumbers ? (
                       <div className="flex items-center justify-center gap-2 py-5 text-xs text-[var(--text-secondary)]">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand-yellow)]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--text-primary)]" />
                         Consultando números libres...
                       </div>
                     ) : quickNumbers.length === 0 ? (
@@ -879,10 +958,10 @@ export function MobileUnitFormPage() {
                               setFieldMobileNumber(existingUnit.mobileNumber)
                             }
                             className={cn(
-                              'tabular-nums rounded-[8px] border px-2.5 py-1 text-xs font-bold transition-all cursor-pointer',
+                              'tabular-nums rounded-[10px] border px-2.5 py-1 text-xs font-bold transition-all cursor-pointer',
                               currentMobileNumber === existingUnit.mobileNumber
-                                ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)] text-[#111311]'
-                                : 'border-[var(--brand-yellow)]/40 bg-[var(--brand-yellow)]/10 text-[var(--brand-yellow)]',
+                                ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]'
+                                : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)]',
                             )}
                           >
                             #{existingUnit.mobileNumber} (Actual)
@@ -896,10 +975,10 @@ export function MobileUnitFormPage() {
                               type="button"
                               onClick={() => setFieldMobileNumber(num)}
                               className={cn(
-                                'tabular-nums min-w-[40px] rounded-[8px] border px-2 py-1 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
+                                'tabular-nums min-w-[40px] rounded-[10px] border px-2 py-1 text-xs font-semibold transition-all active:scale-95 cursor-pointer',
                                 isSelected
-                                  ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)] text-[#111311] shadow-xs'
-                                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:border-[var(--brand-yellow)]/60',
+                                  ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] shadow-xs'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:border-[var(--border-strong)]',
                               )}
                             >
                               {num}
@@ -913,66 +992,80 @@ export function MobileUnitFormPage() {
               </div>
             </div>
 
-            {/* Grupo y Tipo de Móvil */}
+            {/* Grupo y Tipo de Móvil con DropdownSelect + botón + con modal separado */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-end gap-2">
-                <Select
+                <DropdownSelect
                   label="Grupo de móvil"
                   placeholder={
                     loadingGroups ? 'Cargando grupos...' : 'Selecciona un grupo'
                   }
+                  searchPlaceholder="Buscar grupo..."
+                  emptyMessage="No se encontraron grupos"
+                  searchable
                   disabled={loadingGroups}
+                  isLoading={loadingGroups}
                   options={groupOptions}
+                  value={currentGroupId}
+                  onChange={setFieldGroupId}
                   containerClassName="flex-1"
                   error={
                     isEdit
                       ? editForm.formState.errors.groupId?.message
                       : createForm.formState.errors.groupId?.message
                   }
-                  {...(isEdit
-                    ? editForm.register('groupId')
-                    : createForm.register('groupId'))}
                 />
-                <Button
-                  variant="secondary"
+                <button
+                  type="button"
                   title="Crear nuevo grupo"
-                  aria-label="Gestionar grupos y tipos"
-                  onClick={() => setCatalogsOpen(true)}
-                  className="h-[44px] w-[44px] shrink-0 px-0"
-                  leftIcon={<Plus className="h-4 w-4" />}
+                  aria-label="Crear nuevo grupo"
+                  onClick={() => {
+                    setNewGroupCode('');
+                    setNewGroupName('');
+                    setGroupModalError(null);
+                    setGroupModalOpen(true);
+                  }}
+                  className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] active:scale-95 cursor-pointer"
                 >
-                  <span className="sr-only">Nuevo grupo</span>
-                </Button>
+                  <Plus className="h-4 w-4" strokeWidth={2.2} />
+                </button>
               </div>
 
               <div className="flex items-end gap-2">
-                <Select
+                <DropdownSelect
                   label="Tipo de móvil"
                   placeholder={
                     loadingTypes ? 'Cargando tipos...' : 'Selecciona un tipo'
                   }
+                  searchPlaceholder="Buscar tipo..."
+                  emptyMessage="No se encontraron tipos"
+                  searchable
                   disabled={loadingTypes}
+                  isLoading={loadingTypes}
                   options={typeOptions}
+                  value={currentMobileTypeId}
+                  onChange={setFieldMobileTypeId}
                   containerClassName="flex-1"
                   error={
                     isEdit
                       ? editForm.formState.errors.mobileTypeId?.message
                       : createForm.formState.errors.mobileTypeId?.message
                   }
-                  {...(isEdit
-                    ? editForm.register('mobileTypeId')
-                    : createForm.register('mobileTypeId'))}
                 />
-                <Button
-                  variant="secondary"
+                <button
+                  type="button"
                   title="Crear nuevo tipo de móvil"
-                  aria-label="Gestionar tipos de móvil"
-                  onClick={() => setCatalogsOpen(true)}
-                  className="h-[44px] w-[44px] shrink-0 px-0"
-                  leftIcon={<Plus className="h-4 w-4" />}
+                  aria-label="Crear nuevo tipo de móvil"
+                  onClick={() => {
+                    setNewTypeName('');
+                    setNewTypeDescription('');
+                    setTypeModalError(null);
+                    setTypeModalOpen(true);
+                  }}
+                  className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] transition-all hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] active:scale-95 cursor-pointer"
                 >
-                  <span className="sr-only">Nuevo tipo</span>
-                </Button>
+                  <Plus className="h-4 w-4" strokeWidth={2.2} />
+                </button>
               </div>
             </div>
           </CardContent>
@@ -983,7 +1076,7 @@ export function MobileUnitFormPage() {
           <CardHeader>
             <CardTitle>Emparejamiento: Conductor y Vehículo</CardTitle>
             <CardDescription>
-              Solo aparecen conductores activos sin móvil y vehículos disponibles (`onlyAvailable=true`).
+              Solo aparecen conductores activos sin móvil asignado y vehículos disponibles.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5 pt-4">
@@ -1157,14 +1250,16 @@ export function MobileUnitFormPage() {
                 className={cn(
                   'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
                   currentDriverIsOwner
-                    ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]'
+                    ? 'border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)]'
                     : 'border-[var(--border-input)] bg-[var(--status-neutral-bg)]',
                 )}
               >
                 <span
                   className={cn(
-                    'inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform',
-                    currentDriverIsOwner ? 'translate-x-5.5' : 'translate-x-0.5',
+                    'inline-block h-4.5 w-4.5 rounded-full shadow-sm transition-transform',
+                    currentDriverIsOwner
+                      ? 'translate-x-5.5 bg-[var(--action-primary-ink)]'
+                      : 'translate-x-0.5 bg-white',
                   )}
                 />
               </button>
@@ -1213,8 +1308,8 @@ export function MobileUnitFormPage() {
                         className={cn(
                           'h-[42px] rounded-[12px] border px-3 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer',
                           currentOwnerKind === opt.value
-                            ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/14 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--brand-yellow)]'
-                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                            ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] ring-1 ring-[var(--action-primary-bg)]'
+                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
                         )}
                       >
                         {opt.label}
@@ -1276,7 +1371,7 @@ export function MobileUnitFormPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="w-full justify-center text-[var(--brand-yellow)]"
+                        className="w-full justify-center text-[var(--text-primary)]"
                         leftIcon={<UserPlus className="h-3.5 w-3.5" />}
                         onClick={() => setPartnerModalOpen(true)}
                       >
@@ -1337,19 +1432,26 @@ export function MobileUnitFormPage() {
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input
+              <DatePicker
                 label="Fecha de ingreso"
-                type="date"
-                className="tabular-nums"
-                leftIcon={<Calendar className="h-4 w-4" strokeWidth={1.75} />}
+                placeholder="Selecciona fecha de ingreso"
+                value={currentEntryDate ?? ''}
+                onChange={(nextIso) => {
+                  if (isEdit) {
+                    editForm.setValue('entryDate', nextIso, {
+                      shouldValidate: true,
+                    });
+                  } else {
+                    createForm.setValue('entryDate', nextIso, {
+                      shouldValidate: true,
+                    });
+                  }
+                }}
                 error={
                   isEdit
                     ? editForm.formState.errors.entryDate?.message
                     : createForm.formState.errors.entryDate?.message
                 }
-                {...(isEdit
-                  ? editForm.register('entryDate')
-                  : createForm.register('entryDate'))}
               />
 
               <div className="flex flex-col gap-1.5">
@@ -1373,8 +1475,8 @@ export function MobileUnitFormPage() {
                         className={cn(
                           'h-[44px] rounded-[12px] border text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer',
                           isSelected
-                            ? 'border-[var(--brand-yellow)] bg-[var(--brand-yellow)]/14 text-[var(--text-primary)] shadow-[0_0_0_1px_var(--brand-yellow)]'
-                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--glass-border-strong)]',
+                            ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] ring-1 ring-[var(--action-primary-bg)]'
+                            : 'border-[var(--border-input)] bg-[var(--bg-input)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
                         )}
                       >
                         {type === 'SOCIO' ? 'Socio' : 'Inquilino'}
@@ -1392,7 +1494,7 @@ export function MobileUnitFormPage() {
                     Móvil activo
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Desactivar el móvil libera automáticamente el vehículo asignado (`isAssigned = false`).
+                    Desactivar el móvil libera automáticamente el vehículo asignado.
                   </p>
                 </div>
                 <button
@@ -1420,7 +1522,7 @@ export function MobileUnitFormPage() {
         </Card>
 
         <div className="flex items-center justify-end gap-3">
-          <Link to={isEdit && id ? `/mobile-units/${id}` : '/mobile-units'}>
+          <Link to="/mobile-units">
             <Button variant="secondary" disabled={isSubmitting}>
               Cancelar
             </Button>
@@ -1437,18 +1539,117 @@ export function MobileUnitFormPage() {
         </div>
       </form>
 
-      <MobileCatalogsModal
-        open={catalogsOpen}
-        onClose={() => setCatalogsOpen(false)}
-        onGroupCreated={(group) => {
-          if (isEdit) editForm.setValue('groupId', group.id);
-          else createForm.setValue('groupId', group.id);
-        }}
-        onTypeCreated={(type) => {
-          if (isEdit) editForm.setValue('mobileTypeId', type.id);
-          else createForm.setValue('mobileTypeId', type.id);
-        }}
-      />
+      {/* Modal separado: Nuevo grupo de móvil */}
+      <Modal
+        open={groupModalOpen}
+        onClose={() => setGroupModalOpen(false)}
+        title="Nuevo grupo de móvil"
+        description="Registra un nuevo grupo para clasificar tus unidades móviles."
+        size="sm"
+      >
+        <div className="flex flex-col gap-4">
+          {groupModalError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{groupModalError}</span>
+            </div>
+          )}
+
+          <Input
+            label="Código del grupo"
+            placeholder="Ej. AA"
+            value={newGroupCode}
+            onChange={(e) => {
+              setNewGroupCode(e.target.value);
+              if (groupModalError) setGroupModalError(null);
+            }}
+            className="uppercase"
+          />
+
+          <Input
+            label="Nombre (opcional)"
+            placeholder="Ej. Grupo AA"
+            hint="Si se omite, se genera automáticamente como 'Grupo <código>'."
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+          />
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] pt-4">
+            <Button
+              variant="secondary"
+              onClick={() => setGroupModalOpen(false)}
+              disabled={savingGroup}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={savingGroup}
+              onClick={() => void handleCreateGroupSubmit()}
+            >
+              Guardar grupo
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal separado: Nuevo tipo de móvil */}
+      <Modal
+        open={typeModalOpen}
+        onClose={() => setTypeModalOpen(false)}
+        title="Nuevo tipo de móvil"
+        description="Agrega una nueva categoría de vehículo para los móviles."
+        size="sm"
+      >
+        <div className="flex flex-col gap-4">
+          {typeModalError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-[14px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{typeModalError}</span>
+            </div>
+          )}
+
+          <Input
+            label="Nombre del tipo"
+            placeholder="Ej. Camioneta"
+            value={newTypeName}
+            onChange={(e) => {
+              setNewTypeName(e.target.value);
+              if (typeModalError) setTypeModalError(null);
+            }}
+          />
+
+          <Input
+            label="Descripción (opcional)"
+            placeholder="Ej. Vehículo tipo camioneta 4x4"
+            value={newTypeDescription}
+            onChange={(e) => setNewTypeDescription(e.target.value)}
+          />
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-[var(--border-subtle)] pt-4">
+            <Button
+              variant="secondary"
+              onClick={() => setTypeModalOpen(false)}
+              disabled={savingType}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={savingType}
+              onClick={() => void handleCreateTypeSubmit()}
+            >
+              Guardar tipo
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <PartnerFormModal
         open={partnerModalOpen}
