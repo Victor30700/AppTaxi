@@ -26,10 +26,32 @@ export interface UpdateUserByAdminInput extends UpdateOwnUserInput {
   branchId?: string | null;
 }
 
+export interface BranchAdminCursor {
+  createdAt: Date;
+  id: string;
+}
+
+export interface BranchAdminFilter {
+  branchId?: string;
+  status?: UserStatus;
+  search?: string;
+  cursor?: BranchAdminCursor;
+  limit?: number;
+}
+
+export interface BranchAdminWithBranch {
+  user: User;
+  branchName: string;
+  branchDepartmentCode: string;
+}
+
 export abstract class UserRepositoryPort {
   abstract findById(id: string): Promise<User | null>;
   abstract findByEmail(email: string): Promise<User | null>;
   abstract findByPhone(phone: string): Promise<User | null>;
+  abstract findBranchAdmins(
+    filter?: BranchAdminFilter,
+  ): Promise<BranchAdminWithBranch[]>;
   abstract create(input: CreateUserRecordInput): Promise<User>;
   abstract updateOwnProfile(
     userId: string,

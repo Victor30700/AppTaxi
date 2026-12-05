@@ -2,7 +2,7 @@
 
 Base URL: `/api/v1/users`
 
-Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edición de datos básicos propios y el cambio de estado de cuentas.
+Gestiona la creación y listado de administradores regionales (`BRANCH_ADMIN`), la edición de datos básicos propios y el cambio de estado de cuentas.
 
 ---
 
@@ -65,7 +65,63 @@ Gestiona la creación de administradores regionales (`BRANCH_ADMIN`), la edició
 
 ---
 
-## 2. Actualizar perfil propio
+## 2. Listar administradores de sucursal (`BRANCH_ADMIN`)
+
+- **Método y ruta:** `GET /api/v1/users/branch-admins`
+- **Quién puede usarlo:** Solo `ADMIN` (administrador global).
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+- **Query Params (opcionales):**
+  - `branchId` (`uuid`): filtra los administradores de una sucursal específica. Si se omite, lista los de todas las sucursales.
+  - `status` (`"ACTIVE" | "INACTIVE" | "SUSPENDED" | "PENDING_VERIFICATION"`): filtra por estado.
+  - `search` (`string`): busca por nombre, apellido, nombre completo, correo electrónico o celular. Al cambiar `search`, omitir `cursor`.
+  - `limit` (`integer`, `1..100`, default `25`): registros por página.
+  - `cursor` (`string`): token opaco Base64URL devuelto en `pagination.nextCursor`.
+
+### Body
+No requiere.
+
+### Respuesta (`200 OK`)
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "branchId": "uuid",
+      "branchName": "Sucursal La Paz",
+      "branchDepartmentCode": "LP",
+      "firstName": "Carlos",
+      "lastName": "Quispe Flores",
+      "email": "admin.lp@taxiapp.bo",
+      "phone": "+59171500001",
+      "phoneCountryCode": "+591",
+      "phoneNumber": "71500001",
+      "avatarUrl": null,
+      "status": "ACTIVE",
+      "mustChangePassword": true,
+      "lastLoginAt": null,
+      "createdAt": "2026-12-04T18:00:00.000Z"
+    }
+  ],
+  "pagination": {
+    "limit": 25,
+    "nextCursor": null,
+    "hasMore": false
+  }
+}
+```
+
+### Errores
+| HTTP | `code` | Motivo |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` / `VALIDATION_ERROR` | Query params con formato inválido o `cursor` corrupto. |
+| `401` | `UNAUTHORIZED` | Token faltante o inválido. |
+| `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | El usuario no tiene rol `ADMIN`. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+
+---
+
+## 3. Actualizar perfil propio
 
 - **Método y ruta:** `PATCH /api/v1/users/me`
 - **Quién puede usarlo:** Cualquier usuario autenticado (`ADMIN`, `BRANCH_ADMIN`, `DRIVER`, `PASSENGER`). Solo modifica la cuenta del token actual.
@@ -101,7 +157,7 @@ Devuelve el objeto `UserSummaryView` actualizado (`id`, `role`, `branchId`, `fir
 
 ---
 
-## 3. Cambiar estado de un usuario
+## 4. Cambiar estado de un usuario
 
 - **Método y ruta:** `PATCH /api/v1/users/:id/status`
 - **Quién puede usarlo:**

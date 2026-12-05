@@ -1,4 +1,14 @@
-import { Body, Controller, Inject, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -13,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { ChangeUserStatusUseCase } from '../../application/use-cases/users/change-user-status.use-case';
 import { CreateBranchAdminUseCase } from '../../application/use-cases/users/create-branch-admin.use-case';
+import { ListBranchAdminsUseCase } from '../../application/use-cases/users/list-branch-admins.use-case';
 import { UpdateOwnProfileUseCase } from '../../application/use-cases/users/update-own-profile.use-case';
 import { User } from '../../domain/entities/user.entity';
 import { UserRole } from '../../domain/enums/user-role.enum';
@@ -20,6 +31,7 @@ import { CurrentUser, Roles } from '../decorators/auth.decorators';
 import {
   ChangeUserStatusDto,
   CreateBranchAdminDto,
+  ListBranchAdminsQueryDto,
   UpdateOwnProfileDto,
 } from '../dto/user.dto';
 
@@ -30,11 +42,33 @@ export class UsersController {
   constructor(
     @Inject(CreateBranchAdminUseCase)
     private readonly createBranchAdminUseCase: CreateBranchAdminUseCase,
+    @Inject(ListBranchAdminsUseCase)
+    private readonly listBranchAdminsUseCase: ListBranchAdminsUseCase,
     @Inject(UpdateOwnProfileUseCase)
     private readonly updateOwnProfileUseCase: UpdateOwnProfileUseCase,
     @Inject(ChangeUserStatusUseCase)
     private readonly changeUserStatusUseCase: ChangeUserStatusUseCase,
   ) {}
+
+  @Get('branch-admins')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({
+    summary:
+      'Lista y busca administradores de sucursal (BRANCH_ADMIN) con paginación por cursor (solo ADMIN)',
+  })
+  @ApiOkResponse({
+    description:
+      'Listado paginado por cursor ({ data: BranchAdminListItemView[], pagination: { limit, nextCursor, hasMore } }).',
+  })
+  @ApiBadRequestResponse({ description: 'Filtros o cursor de paginación inválidos.' })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN.' })
+  listBranchAdmins(
+    @CurrentUser() actor: User,
+    @Query() query: ListBranchAdminsQueryDto,
+  ) {
+    return this.listBranchAdminsUseCase.execute(actor, query);
+  }
 
   @Post('branch-admins')
   @Roles(UserRole.ADMIN)

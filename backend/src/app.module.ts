@@ -53,6 +53,7 @@ import {
 } from './application/use-cases/uploads/upload-media.use-cases';
 import { ChangeUserStatusUseCase } from './application/use-cases/users/change-user-status.use-case';
 import { CreateBranchAdminUseCase } from './application/use-cases/users/create-branch-admin.use-case';
+import { ListBranchAdminsUseCase } from './application/use-cases/users/list-branch-admins.use-case';
 import { UpdateOwnProfileUseCase } from './application/use-cases/users/update-own-profile.use-case';
 import {
   GetVehicleDetailUseCase,
@@ -288,6 +289,12 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         BranchRepositoryPort,
         EmailSenderPort,
       ],
+    },
+    {
+      provide: ListBranchAdminsUseCase,
+      useFactory: (users: UserRepositoryPort) =>
+        new ListBranchAdminsUseCase(users),
+      inject: [UserRepositoryPort],
     },
     {
       provide: UpdateOwnProfileUseCase,
