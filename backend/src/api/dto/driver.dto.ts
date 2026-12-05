@@ -13,7 +13,6 @@ import {
   Matches,
   Max,
   Min,
-  MinLength,
 } from 'class-validator';
 import {
   AffiliateType,
@@ -42,10 +41,13 @@ export class RegisterDriverDto {
   @IsNotEmpty()
   lastName!: string;
 
-  @ApiPropertyOptional({ example: 'juan.conductor@taxiapp.bo' })
-  @IsOptional()
+  @ApiProperty({
+    description:
+      'Correo electrónico obligatorio; allí se enviará la contraseña temporal autogenerada',
+    example: 'juan.conductor@taxiapp.bo',
+  })
   @IsEmail()
-  email?: string;
+  email!: string;
 
   @ApiPropertyOptional({
     description: 'Código telefónico de país (default "+591" para Bolivia)',
@@ -66,11 +68,6 @@ export class RegisterDriverDto {
   @IsString()
   @IsNotEmpty()
   phone!: string;
-
-  @ApiProperty({ minLength: 6, example: 'Conductor2026*' })
-  @IsString()
-  @MinLength(6)
-  password!: string;
 
   @ApiProperty({ example: '1992-05-14' })
   @IsDateString()

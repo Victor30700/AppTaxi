@@ -49,6 +49,11 @@ export abstract class AuthGatewayPort {
 
   abstract updateAuthUserEmail(userId: string, email: string): Promise<void>;
 
+  abstract updateAuthUserPassword(
+    userId: string,
+    newPassword: string,
+  ): Promise<void>;
+
   abstract updateAuthUserMetadata(
     userId: string,
     metadata: { role: UserRole; branchId: string | null },

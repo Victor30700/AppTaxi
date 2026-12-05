@@ -7,10 +7,12 @@ import {
 } from '../../../domain/exceptions/domain.exception';
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
+import { EmailSenderPort } from '../../../domain/ports/email-sender.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
 import { Email } from '../../../domain/value-objects/email.vo';
 import { PhoneNumber } from '../../../domain/value-objects/phone-number.vo';
 import { toUserSummaryView, UserSummaryView } from '../auth/auth-views';
+import { generateTemporaryPassword } from '../auth/password.utils';
 
 export interface CreateBranchAdminCommand {
   branchId: string;
@@ -19,7 +21,6 @@ export interface CreateBranchAdminCommand {
   email: string;
   phoneCountryCode?: string;
   phone: string;
-  password: string;
 }
 
 export class CreateBranchAdminUseCase {
@@ -27,6 +28,7 @@ export class CreateBranchAdminUseCase {
     private readonly authGateway: AuthGatewayPort,
     private readonly userRepo: UserRepositoryPort,
     private readonly branchRepo: BranchRepositoryPort,
+    private readonly emailSender: EmailSenderPort,
   ) {}
 
   async execute(
@@ -61,10 +63,12 @@ export class CreateBranchAdminUseCase {
       );
     }
 
+    const temporaryPassword = generateTemporaryPassword();
+
     const { userId } = await this.authGateway.createAuthUser({
       email: normalizedEmail,
       phone: normalizedPhone,
-      password: command.password,
+      password: temporaryPassword,
       role: UserRole.BRANCH_ADMIN,
       branchId: branch.id,
     });
@@ -79,10 +83,20 @@ export class CreateBranchAdminUseCase {
         email: normalizedEmail,
         phone: normalizedPhone,
         status: UserStatus.ACTIVE,
+        mustChangePassword: true,
+      });
+
+      await this.emailSender.sendTemporaryPasswordEmail({
+        toEmail: normalizedEmail,
+        fullName: created.fullName,
+        roleLabel: `Administrador de Sucursal (${branch.name})`,
+        phone: normalizedPhone,
+        temporaryPassword,
       });
 
       return toUserSummaryView(created);
     } catch (error) {
+      await this.userRepo.deleteById(userId).catch(() => undefined);
       await this.authGateway.deleteAuthUser(userId).catch(() => undefined);
       throw error;
     }

@@ -14,6 +14,7 @@ import {
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
+import { EmailSenderPort } from '../../../domain/ports/email-sender.port';
 import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
 import { BolivianCi } from '../../../domain/value-objects/bolivian-ci.vo';
@@ -24,15 +25,15 @@ import {
   toDriverProfileView,
   toUserSummaryView,
 } from '../auth/auth-views';
+import { generateTemporaryPassword } from '../auth/password.utils';
 
 export interface RegisterDriverCommand {
   branchId?: string;
   firstName: string;
   lastName: string;
-  email?: string | null;
+  email: string;
   phoneCountryCode?: string;
   phone: string;
-  password: string;
   birthDate: string;
   ciNumber: string;
   ciComplement?: string | null;
@@ -51,6 +52,7 @@ export class RegisterDriverUseCase {
     private readonly branchRepo: BranchRepositoryPort,
     private readonly driverRepo: DriverProfileRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
+    private readonly emailSender: EmailSenderPort,
   ) {}
 
   async execute(
@@ -93,14 +95,14 @@ export class RegisterDriverUseCase {
       command.phone,
       command.phoneCountryCode,
     ).e164;
-    const normalizedEmail = Email.createOptional(command.email)?.value ?? null;
+    const normalizedEmail = Email.create(command.email).value;
 
     if (await this.userRepo.findByPhone(normalizedPhone)) {
       throw new ConflictDomainException(
         'Ya existe una cuenta registrada con ese número de celular.',
       );
     }
-    if (normalizedEmail && (await this.userRepo.findByEmail(normalizedEmail))) {
+    if (await this.userRepo.findByEmail(normalizedEmail)) {
       throw new ConflictDomainException(
         'Ya existe una cuenta registrada con ese correo electrónico.',
       );
@@ -117,10 +119,12 @@ export class RegisterDriverUseCase {
       );
     }
 
+    const temporaryPassword = generateTemporaryPassword();
+
     const { userId } = await this.authGateway.createAuthUser({
       email: normalizedEmail,
       phone: normalizedPhone,
-      password: command.password,
+      password: temporaryPassword,
       role: UserRole.DRIVER,
       branchId: targetBranchId,
     });
@@ -136,6 +140,7 @@ export class RegisterDriverUseCase {
         phone: normalizedPhone,
         avatarUrl: command.avatarUrl ?? null,
         status: UserStatus.ACTIVE,
+        mustChangePassword: true,
       });
 
       const profile = await this.driverRepo.create({
@@ -151,6 +156,14 @@ export class RegisterDriverUseCase {
         affiliateType: command.affiliateType ?? AffiliateType.SOCIO_TITULAR,
       });
 
+      await this.emailSender.sendTemporaryPasswordEmail({
+        toEmail: normalizedEmail,
+        fullName: user.fullName,
+        roleLabel: `Conductor (${branch.name})`,
+        phone: normalizedPhone,
+        temporaryPassword,
+      });
+
       const [ciFrontUrl, ciBackUrl] = await Promise.all([
         this.mediaStorage.getSignedDriverDocumentUrl(profile.ciFrontPath),
         this.mediaStorage.getSignedDriverDocumentUrl(profile.ciBackPath),
@@ -161,6 +174,7 @@ export class RegisterDriverUseCase {
         profile: toDriverProfileView(profile, ciFrontUrl, ciBackUrl),
       };
     } catch (error) {
+      await this.userRepo.deleteById(userId).catch(() => undefined);
       await this.authGateway.deleteAuthUser(userId).catch(() => undefined);
       throw error;
     }

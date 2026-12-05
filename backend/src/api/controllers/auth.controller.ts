@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -10,16 +19,22 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { ChangePasswordUseCase } from '../../application/use-cases/auth/change-password.use-case';
+import { ForgotPasswordUseCase } from '../../application/use-cases/auth/forgot-password.use-case';
 import { GetCurrentUserUseCase } from '../../application/use-cases/auth/get-current-user.use-case';
 import { LoginUseCase } from '../../application/use-cases/auth/login.use-case';
 import { RefreshTokenUseCase } from '../../application/use-cases/auth/refresh-token.use-case';
 import { RegisterPassengerUseCase } from '../../application/use-cases/auth/register-passenger.use-case';
+import { ResetPasswordUseCase } from '../../application/use-cases/auth/reset-password.use-case';
 import { User } from '../../domain/entities/user.entity';
 import { CurrentUser, Public } from '../decorators/auth.decorators';
 import {
+  ChangePasswordDto,
+  ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
   RegisterPassengerDto,
+  ResetPasswordDto,
 } from '../dto/auth.dto';
 
 @ApiTags('Auth')
@@ -33,6 +48,12 @@ export class AuthController {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     @Inject(GetCurrentUserUseCase)
     private readonly getCurrentUserUseCase: GetCurrentUserUseCase,
+    @Inject(ChangePasswordUseCase)
+    private readonly changePasswordUseCase: ChangePasswordUseCase,
+    @Inject(ForgotPasswordUseCase)
+    private readonly forgotPasswordUseCase: ForgotPasswordUseCase,
+    @Inject(ResetPasswordUseCase)
+    private readonly resetPasswordUseCase: ResetPasswordUseCase,
   ) {}
 
   @Public()
@@ -110,5 +131,65 @@ export class AuthController {
   })
   me(@CurrentUser() user: User) {
     return this.getCurrentUserUseCase.execute(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Patch('password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Cambia la contraseña del usuario autenticado, limpia mustChangePassword y devuelve nuevos tokens',
+  })
+  @ApiOkResponse({
+    description: 'Contraseña actualizada correctamente y sesión renovada ({ message, tokens }).',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Nueva contraseña inválida (mín. 6 caracteres con letras y números) o igual a la contraseña actual.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Token inválido o la contraseña actual es incorrecta.',
+  })
+  changePassword(
+    @CurrentUser() user: User,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.changePasswordUseCase.execute(user, dto);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Envía por correo (Brevo) un código OTP de 6 dígitos válido por 60 segundos para restablecer la contraseña',
+  })
+  @ApiOkResponse({
+    description:
+      'Respuesta genérica de envío de código OTP ({ message, expiresInSeconds }).',
+  })
+  @ApiBadRequestResponse({
+    description: 'Correo electrónico faltante o con formato inválido.',
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.forgotPasswordUseCase.execute(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Valida el código OTP de 6 dígitos (vigente 60s) y establece la nueva contraseña',
+  })
+  @ApiOkResponse({
+    description: 'Contraseña restablecida correctamente.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Código inválido/expirado/intentos agotados o nueva contraseña no cumple reglas (mín. 6 caracteres con letras y números).',
+  })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.resetPasswordUseCase.execute(dto);
   }
 }

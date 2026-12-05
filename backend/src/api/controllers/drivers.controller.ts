@@ -57,9 +57,12 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
   @ApiOperation({
     summary:
-      'Registra cuenta y perfil completo de conductor (CI boliviano, complemento, expedido, dirección)',
+      'Registra cuenta y perfil de conductor, genera contraseña temporal y la envía por correo (mustChangePassword=true)',
   })
-  @ApiCreatedResponse({ description: 'Conductor registrado con perfil inicial en PENDING.' })
+  @ApiCreatedResponse({
+    description:
+      'Conductor registrado con perfil inicial en PENDING y credenciales temporales enviadas al correo.',
+  })
   @ApiBadRequestResponse({ description: 'Datos inválidos, menor de 18 años o formato de CI/celular incorrecto.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Sin rol permitido o fuera de alcance de sucursal.' })
