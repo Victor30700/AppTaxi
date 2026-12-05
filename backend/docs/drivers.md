@@ -23,7 +23,6 @@ Endpoints del **Panel Admin** para alta, listado paginado por cursor, búsqueda 
   "email": "juan.conductor@taxiapp.bo",
   "phoneCountryCode": "+591",
   "phone": "72011223",
-  "password": "Conductor2026*",
   "birthDate": "1992-05-14",
   "ciNumber": "8345120",
   "ciComplement": "1A",
@@ -35,10 +34,9 @@ Endpoints del **Panel Admin** para alta, listado paginado por cursor, búsqueda 
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
 - `firstName` (`string`, requerido).
 - `lastName` (`string`, requerido).
-- `email` (`string`, opcional, único, validado en entidad `User`).
+- `email` (`string`, **requerido**, único, validado en entidad `User`): el servidor genera automáticamente una contraseña temporal, marca `mustChangePassword = true` y la envía a este correo vía Brevo (el administrador nunca conoce la contraseña).
 - `phoneCountryCode` (`string`, opcional, default `"+591"`).
 - `phone` (`string`, requerido, único): para Bolivia (`+591`) exige **8 dígitos comenzando con `5`, `6` o `7`** (validado en entidad/modelo `PhoneNumber`).
-- `password` (`string`, requerido, mínimo 6 caracteres).
 - `birthDate` (`YYYY-MM-DD`, requerido, mayor o igual a 18 años).
 - `ciNumber` (`string`, requerido, 4–15 dígitos).
 - `ciComplement` (`string`, opcional, hasta 6 caracteres alfanuméricos).
@@ -62,6 +60,7 @@ Endpoints del **Panel Admin** para alta, listado paginado por cursor, búsqueda 
     "phoneNumber": "72011223",
     "avatarUrl": null,
     "status": "ACTIVE",
+    "mustChangePassword": true,
     "lastLoginAt": null,
     "createdAt": "2026-11-30T16:00:00.000Z"
   },
@@ -94,7 +93,7 @@ Endpoints del **Panel Admin** para alta, listado paginado por cursor, búsqueda 
 | `403` | `FORBIDDEN` / `FORBIDDEN_SCOPE` | Sin rol permitido, `ADMIN` sin `branchId`, o `BRANCH_ADMIN` intentando registrar en otra sucursal. |
 | `404` | `NOT_FOUND` | Sucursal no encontrada. |
 | `409` | `CONFLICT` | Celular, correo o combinación de CI (`ciNumber + ciComplement + ciIssuedDept`) ya registrada. |
-| `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+| `500` | `INTERNAL_SERVER_ERROR` | Error al enviar correo de credenciales con Brevo (se revierte el registro automáticamente) o error interno. |
 
 ---
 

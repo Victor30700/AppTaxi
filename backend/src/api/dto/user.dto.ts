@@ -1,13 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsEmail,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  MinLength,
+  Max,
+  Min,
 } from 'class-validator';
 import { UserStatus } from '../../domain/enums/user-role.enum';
 
@@ -26,7 +29,11 @@ export class CreateBranchAdminDto {
   @IsNotEmpty()
   lastName!: string;
 
-  @ApiProperty({ example: 'admin.lp@taxiapp.bo' })
+  @ApiProperty({
+    description:
+      'Correo electrónico obligatorio; allí se enviará la contraseña temporal autogenerada',
+    example: 'admin.lp@taxiapp.bo',
+  })
   @IsEmail()
   email!: string;
 
@@ -49,11 +56,6 @@ export class CreateBranchAdminDto {
   @IsString()
   @IsNotEmpty()
   phone!: string;
-
-  @ApiProperty({ minLength: 6, example: 'AdminSucursal2026*' })
-  @IsString()
-  @MinLength(6)
-  password!: string;
 }
 
 export class UpdateOwnProfileDto {
@@ -94,4 +96,52 @@ export class ChangeUserStatusDto {
   @ApiProperty({ enum: UserStatus, example: UserStatus.SUSPENDED })
   @IsEnum(UserStatus)
   status!: UserStatus;
+}
+
+export class ListBranchAdminsQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Filtra administradores por sucursal específica',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
+  @ApiPropertyOptional({
+    enum: UserStatus,
+    description: 'Filtra por estado de la cuenta',
+  })
+  @IsOptional()
+  @IsEnum(UserStatus)
+  status?: UserStatus;
+
+  @ApiPropertyOptional({
+    description: 'Búsqueda por nombre, apellido, correo o celular',
+    example: 'Carlos',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (default 25, máx. 100)',
+    example: 25,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
