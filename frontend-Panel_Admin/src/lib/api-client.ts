@@ -227,7 +227,7 @@ export async function apiRequest<T>(
       throw new ApiError(
         0,
         'NETWORK_ERROR',
-        'No se pudo conectar con el servidor. Verifica que el backend esté activo en localhost:3000.',
+        'Error de conexion, intenta mas tarde',
       );
     }
   };

@@ -82,7 +82,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
           }
           className={cn(
-            'h-[46px] w-full rounded-[14px] border text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
+            'h-[46px] w-full rounded-[14px] border text-base sm:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
             readOnly
               ? 'border-dashed border-[var(--border-dashed)] bg-[var(--bg-input-readonly)] text-[var(--text-secondary)] font-medium'
               : disabled

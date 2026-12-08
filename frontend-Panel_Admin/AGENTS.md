@@ -156,7 +156,25 @@ Si durante el desarrollo o rediseño del frontend se descubre una **funcionalida
 
 ---
 
-## 6. Checklist Obligatorio antes de Entregar Cambios
+## 6. Estándares Web Modernos y Soporte de Navegadores
+
+- **Política de navegadores:** Objetivo **Baseline Widely Available** por defecto; se permiten capacidades **Baseline Newly Available** (como `popover="manual"`, `scrollbar-width`/`scrollbar-color` o `closedby`) **siempre** con detección de características y degradación elegante sin dependencias externas pesadas.
+- **Modales y overlays:** `Modal` usa `<dialog>` nativo (`showModal()`, `::backdrop`, `overscroll-behavior: contain`, `closedby="any"` + fallback de puntero). No usar `body.style.overflow = 'hidden'` ni focus traps manuales. Los popovers (`DatePicker`, `DropdownSelect`, `PhoneInput`) se promueven al top-layer con `popover="manual"` (con fallback al `<dialog>` padre o `document.body`).
+- **Accesibilidad y teclado:**
+  - Enlace `Saltar al contenido principal` en `AdminShell` apuntando a `<main id="main-content">`.
+  - Todas las tablas de datos deben llevar `<caption className="sr-only">` y `scope="col"` en sus `<th>`.
+  - Las barras de búsqueda y filtrado deben envolverse en `<search>`.
+  - Todo control personalizado con lista (`DropdownSelect`) soporta navegación por flechas (`ArrowUp`/`ArrowDown`, `Home`/`End`, `Enter`, `Escape`) y `aria-activedescendant`.
+  - Mantener `:focus-visible` y respaldo `outline` en `@media (forced-colors: active)`.
+- **Formularios móviles y entrada de texto:**
+  - Usar `text-base sm:text-[14px]` (≥ 16px en móvil) en inputs y buscadores para evitar zoom automático en Safari iOS.
+  - Declarar `autoComplete` apropiado (`given-name`, `family-name`, `email`, `street-address`, `current-password`, `new-password`, `one-time-code`) y `autoCorrect="off"` / `spellCheck={false}` en correos, placas y buscadores.
+  - Cualquier handler `onKeyDown` que intercepte `Enter` en un `<input>` o `<textarea>` debe verificar `e.nativeEvent.isComposing || e.keyCode === 229`.
+- **Scrollbars y fuentes:** Usar `scrollbar-width` y `scrollbar-color` estándar (con `::-webkit-scrollbar` dentro de `@supports not (scrollbar-color: auto)`) y cargar únicamente la familia tipográfica en uso (`Sora`).
+
+---
+
+## 7. Checklist Obligatorio antes de Entregar Cambios
 
 - [ ] `npx tsc -b` pasa sin errores de TypeScript.
 - [ ] `npx vite build` compila limpio.

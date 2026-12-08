@@ -464,6 +464,9 @@ export function VehicleFormPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
+                            if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                              return;
+                            }
                             void handleSaveInlineBrand();
                           } else if (e.key === 'Escape') {
                             setAddingBrand(false);
@@ -572,6 +575,9 @@ export function VehicleFormPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
+                            if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                              return;
+                            }
                             void handleSaveInlineModel();
                           } else if (e.key === 'Escape') {
                             setAddingModel(false);

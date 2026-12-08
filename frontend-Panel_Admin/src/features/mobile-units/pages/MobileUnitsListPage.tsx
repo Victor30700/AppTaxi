@@ -252,7 +252,7 @@ export function MobileUnitsListPage() {
                 triggerClassName="h-[42px]"
               />
 
-              <div className="relative flex items-center">
+              <search className="relative flex items-center">
                 <Search
                   className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-tertiary)]"
                   strokeWidth={1.8}
@@ -263,9 +263,12 @@ export function MobileUnitsListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Nro. móvil, placa o CI..."
                   aria-label="Buscar móviles"
-                  className="h-[42px] w-full rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-[42px] w-full rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-base sm:text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
-              </div>
+              </search>
             </div>
           </div>
         </CardHeader>
@@ -355,13 +358,14 @@ export function MobileUnitsListPage() {
               {/* Vista escritorio */}
               <div className="hidden overflow-x-auto rounded-[18px] border border-[var(--border-subtle)] md:block">
                 <table className="w-full min-w-[660px] border-collapse text-left">
+                  <caption className="sr-only">Listado de móviles</caption>
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                      <th className="px-4 py-3">Móvil</th>
-                      <th className="px-4 py-3">Conductor</th>
-                      <th className="px-4 py-3">Placa</th>
-                      <th className="px-4 py-3">Grupo</th>
-                      <th className="px-4 py-3 text-right">Acciones</th>
+                      <th scope="col" className="px-4 py-3">Móvil</th>
+                      <th scope="col" className="px-4 py-3">Conductor</th>
+                      <th scope="col" className="px-4 py-3">Placa</th>
+                      <th scope="col" className="px-4 py-3">Grupo</th>
+                      <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-row)] bg-[var(--bg-surface)] text-[13.5px]">

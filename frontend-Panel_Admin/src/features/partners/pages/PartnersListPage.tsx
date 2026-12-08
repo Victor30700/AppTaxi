@@ -212,7 +212,7 @@ export function PartnersListPage() {
               />
             </div>
 
-            <div className="relative w-full sm:w-64">
+            <search className="relative w-full sm:w-64">
               <Search
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]"
                 strokeWidth={1.75}
@@ -223,9 +223,12 @@ export function PartnersListPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar por nombre o celular..."
                 aria-label="Buscar socios"
-                className="glass-pill h-10 w-full rounded-full pl-10 pr-4 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="glass-pill h-10 w-full rounded-full pl-10 pr-4 text-base sm:text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--brand-yellow)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
               />
-            </div>
+            </search>
           </div>
         </CardHeader>
 
@@ -256,14 +259,15 @@ export function PartnersListPage() {
             <>
               <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] border-collapse text-left">
+                <caption className="sr-only">Listado de socios e inquilinos</caption>
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    <th className="py-3 pr-4">Nombre completo</th>
-                    <th className="px-4 py-3">Celular</th>
-                    <th className="px-4 py-3">Fecha de ingreso</th>
-                    <th className="px-4 py-3">Tipo</th>
-                    <th className="px-4 py-3">Estado</th>
-                    <th className="py-3 pl-4 text-right">Acciones</th>
+                    <th scope="col" className="py-3 pr-4">Nombre completo</th>
+                    <th scope="col" className="px-4 py-3">Celular</th>
+                    <th scope="col" className="px-4 py-3">Fecha de ingreso</th>
+                    <th scope="col" className="px-4 py-3">Tipo</th>
+                    <th scope="col" className="px-4 py-3">Estado</th>
+                    <th scope="col" className="py-3 pl-4 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">

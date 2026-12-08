@@ -396,7 +396,7 @@ export function BranchesPage() {
 
           <CardContent className="flex flex-col gap-4 pt-4">
             {/* Buscador y filtros por estado */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <search className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="relative w-full lg:max-w-sm">
                 <Search
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]"
@@ -408,7 +408,10 @@ export function BranchesPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar por nombre, correo o celular..."
                   aria-label="Buscar administradores de sucursal"
-                  className="h-[42px] w-full rounded-full border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-[42px] w-full rounded-full border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none"
                 />
               </div>
 
@@ -418,7 +421,7 @@ export function BranchesPage() {
                 value={statusFilter}
                 onChange={setStatusFilter}
               />
-            </div>
+            </search>
 
             {/* Tabla / Tarjetas */}
             {isLoadingAdmins ? (
@@ -511,13 +514,16 @@ export function BranchesPage() {
                 {/* Vista escritorio */}
                 <div className="hidden overflow-x-auto rounded-[18px] border border-[var(--border-subtle)] md:block">
                   <table className="w-full border-collapse text-left">
+                    <caption className="sr-only">
+                      Listado de administradores de sucursal
+                    </caption>
                     <thead>
                       <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                        <th className="px-4 py-3">Administrador</th>
-                        <th className="px-4 py-3">Sucursal</th>
-                        <th className="px-4 py-3">Contacto</th>
-                        <th className="px-4 py-3">Estado</th>
-                        <th className="px-4 py-3 text-right">Acciones</th>
+                        <th scope="col" className="px-4 py-3">Administrador</th>
+                        <th scope="col" className="px-4 py-3">Sucursal</th>
+                        <th scope="col" className="px-4 py-3">Contacto</th>
+                        <th scope="col" className="px-4 py-3">Estado</th>
+                        <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-row)] bg-[var(--bg-surface)] text-sm">

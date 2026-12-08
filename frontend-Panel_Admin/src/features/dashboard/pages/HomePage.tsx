@@ -382,13 +382,14 @@ export function HomePage() {
                   {/* Vista escritorio/tablet en tabla aireada */}
                   <div className="hidden overflow-x-auto sm:block">
                     <table className="w-full border-collapse text-left text-[13.5px]">
+                      <caption className="sr-only">Móviles recientes</caption>
                       <thead>
                         <tr className="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                          <th className="py-2.5 pr-3">Móvil</th>
-                          <th className="px-3 py-2.5">Conductor</th>
-                          <th className="px-3 py-2.5">Placa</th>
-                          <th className="px-3 py-2.5">Grupo</th>
-                          <th className="py-2.5 pl-3 text-right">Ficha</th>
+                          <th scope="col" className="py-2.5 pr-3">Móvil</th>
+                          <th scope="col" className="px-3 py-2.5">Conductor</th>
+                          <th scope="col" className="px-3 py-2.5">Placa</th>
+                          <th scope="col" className="px-3 py-2.5">Grupo</th>
+                          <th scope="col" className="py-2.5 pl-3 text-right">Ficha</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--border-row)]">

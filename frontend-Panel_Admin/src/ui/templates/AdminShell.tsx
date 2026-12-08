@@ -138,6 +138,13 @@ export function AdminShell() {
 
   return (
     <div className="ambient-canvas flex min-h-dvh gap-4 p-3 sm:gap-5 sm:p-5">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-[var(--action-primary-bg)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--action-primary-ink)] focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+      >
+        Saltar al contenido principal
+      </a>
+
       {/* Reserva de espacio desktop: solo cambia al fijar/plegar */}
       <div
         className={cn(
@@ -544,7 +551,7 @@ export function AdminShell() {
           <ThemeToggleButton showLabel />
         </header>
 
-        <main className="min-w-0 flex-1">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
           <Outlet />
         </main>
       </div>

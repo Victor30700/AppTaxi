@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
@@ -18,7 +18,8 @@ const SIZE_CLASSES = {
 } as const;
 
 /**
- * Modal de cristal esmerilado con scrim oscurecido, cierre por ESC y clic fuera.
+ * Modal nativo basado en <dialog> con showModal(), top-layer, gestión automática de foco,
+ * retorno de foco al invocador, ::backdrop y cierre por ESC / clic fuera (closedby="any" + fallback).
  */
 export function Modal({
   open,
@@ -28,71 +29,114 @@ export function Modal({
   size = 'md',
   children,
 }: ModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Sincroniza la prop `open` con el estado nativo top-layer de <dialog>
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  // Sincroniza cierre nativo (ESC, gesto atrás, closedby="any") y fallback de clic fuera para Safari
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleNativeClose = () => {
+      onCloseRef.current();
+    };
+    dialog.addEventListener('close', handleNativeClose);
+
+    // Fallback de light-dismiss donde HTMLDialogElement.prototype.closedBy no existe (ej. Safari)
+    const supportsClosedBy =
+      typeof HTMLDialogElement !== 'undefined' &&
+      'closedBy' in HTMLDialogElement.prototype;
+
+    if (supportsClosedBy) {
+      return () => {
+        dialog.removeEventListener('close', handleNativeClose);
+      };
+    }
+
+    let pressedOutside = false;
+    const isPointerOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
     };
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
+    const handlePointerDown = (e: PointerEvent) => {
+      // Solo cuenta si el click fue directamente sobre el backdrop del dialog
+      pressedOutside = e.target === dialog && isPointerOutside(e);
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (pressedOutside && e.target === dialog && isPointerOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
 
+    dialog.addEventListener('pointerdown', handlePointerDown);
+    dialog.addEventListener('pointerup', handlePointerUp);
     return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
+      dialog.removeEventListener('close', handleNativeClose);
+      dialog.removeEventListener('pointerdown', handlePointerDown);
+      dialog.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [open, onClose]);
+  }, []);
 
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      className={cn(
+        'apptaxi-dialog glass-modal overflow-hidden rounded-[24px]',
+        SIZE_CLASSES[size],
+      )}
     >
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        style={{ backgroundColor: 'var(--modal-scrim)' }}
-        className="fixed inset-0 backdrop-blur-[3px] transition-opacity"
-      />
-
-      <div
-        className={cn(
-          'glass-modal relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[24px]',
-          SIZE_CLASSES[size],
-        )}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-6 py-5">
-          <div>
-            <h2
-              id="modal-title"
-              className="text-[18px] font-bold tracking-[-0.02em] text-[var(--text-primary)]"
-            >
-              {title}
-            </h2>
-            {description && (
-              <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
-                {description}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar ventana"
-            className="glass-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform hover:text-[var(--text-primary)] active:scale-95 cursor-pointer"
+      <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-6 py-5">
+        <div>
+          <h1
+            id={titleId}
+            className="text-[18px] font-bold tracking-[-0.02em] text-[var(--text-primary)]"
           >
-            <X className="h-4 w-4" strokeWidth={1.9} />
-          </button>
+            {title}
+          </h1>
+          {description && (
+            <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
+              {description}
+            </p>
+          )}
         </div>
-
-        <div className="overflow-y-auto p-6">{children}</div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar ventana"
+          className="glass-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-transform hover:text-[var(--text-primary)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer"
+        >
+          <X className="h-4 w-4" strokeWidth={1.9} />
+        </button>
       </div>
-    </div>
+
+      <div className="overflow-y-auto p-6">{children}</div>
+    </dialog>
   );
 }

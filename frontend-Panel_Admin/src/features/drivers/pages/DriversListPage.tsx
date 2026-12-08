@@ -234,7 +234,7 @@ export function DriversListPage() {
               onChange={setVerificationFilter}
             />
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <search className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-full sm:w-64">
                 <Search
                   className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-tertiary)]"
@@ -246,7 +246,10 @@ export function DriversListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Nombre, CI o celular..."
                   aria-label="Buscar conductores"
-                  className="h-10 w-full rounded-full border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:outline-none focus:ring-4 focus:ring-[var(--focus-ring)]"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-10 w-full rounded-full border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-base sm:text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:outline-none focus:ring-4 focus:ring-[var(--focus-ring)]"
                 />
               </div>
 
@@ -264,7 +267,7 @@ export function DriversListPage() {
                 <UserCheck className="h-3.5 w-3.5" />
                 <span>Sin móvil asignado</span>
               </button>
-            </div>
+            </search>
           </div>
         </div>
 
@@ -372,13 +375,14 @@ export function DriversListPage() {
               {/* Vista escritorio/tablet en tabla */}
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[680px] border-collapse text-left">
+                  <caption className="sr-only">Listado de conductores</caption>
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                      <th className="py-3 pr-4">Conductor</th>
-                      <th className="px-4 py-3">CI / Expedido</th>
-                      <th className="px-4 py-3">Verificación</th>
-                      <th className="px-4 py-3">Cuenta</th>
-                      <th className="py-3 pl-4 text-right">Acciones</th>
+                      <th scope="col" className="py-3 pr-4">Conductor</th>
+                      <th scope="col" className="px-4 py-3">CI / Expedido</th>
+                      <th scope="col" className="px-4 py-3">Verificación</th>
+                      <th scope="col" className="px-4 py-3">Cuenta</th>
+                      <th scope="col" className="py-3 pl-4 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-row)] text-[13.5px]">

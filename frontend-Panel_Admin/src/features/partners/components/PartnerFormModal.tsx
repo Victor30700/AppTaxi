@@ -283,6 +283,7 @@ export function PartnerFormModal({
           <Input
             label="Nombre(s)"
             placeholder="Roberto"
+            autoComplete="given-name"
             leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
             error={
               isEdit
@@ -296,6 +297,7 @@ export function PartnerFormModal({
           <Input
             label="Apellido(s)"
             placeholder="Vargas Torrico"
+            autoComplete="family-name"
             leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
             error={
               isEdit

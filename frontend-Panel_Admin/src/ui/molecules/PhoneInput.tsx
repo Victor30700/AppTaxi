@@ -52,6 +52,8 @@ export function PhoneInput({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const selected = getPhoneCountryByDialCode(countryCode);
+  const supportsPopover =
+    typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype;
 
   const updateMenuPosition = useCallback(() => {
     if (!triggerRef.current) return;
@@ -90,6 +92,30 @@ export function PhoneInput({
     updateMenuPosition();
   }, [menuOpen, updateMenuPosition]);
 
+  useLayoutEffect(() => {
+    const el = menuRef.current as (HTMLDivElement & {
+      showPopover?: () => void;
+      hidePopover?: () => void;
+    }) | null;
+    if (!menuOpen || !menuStyle || !el || !supportsPopover) return;
+    try {
+      if (!el.matches(':popover-open')) {
+        el.showPopover?.();
+      }
+    } catch {
+      // noop
+    }
+    return () => {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover?.();
+        }
+      } catch {
+        // noop
+      }
+    };
+  }, [menuOpen, menuStyle, supportsPopover]);
+
   useEffect(() => {
     if (!menuOpen) return;
     const handleOutside = (event: MouseEvent) => {
@@ -104,6 +130,7 @@ export function PhoneInput({
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         setMenuOpen(false);
       }
@@ -143,7 +170,7 @@ export function PhoneInput({
             aria-haspopup="listbox"
             aria-label={`Código de país: ${selected.name} ${selected.dialCode}`}
             className={cn(
-              'flex h-[46px] items-center gap-2 rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] px-3 text-[13.5px] font-semibold text-[var(--text-primary)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[var(--border-input-hover)] focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:outline-none focus:ring-4 focus:ring-[var(--focus-ring)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-55',
+              'flex h-[46px] items-center gap-2 rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] px-3 text-base sm:text-[13.5px] font-semibold text-[var(--text-primary)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-[var(--border-input-hover)] focus-visible:border-[var(--focus-border)] focus-visible:bg-[var(--bg-input-focus)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--focus-ring)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-55',
               error && !disabled && 'border-[var(--status-danger-dot)]',
             )}
           >
@@ -165,8 +192,9 @@ export function PhoneInput({
                 ref={menuRef}
                 role="listbox"
                 aria-label="Seleccionar país"
+                {...(supportsPopover ? ({ popover: 'manual' } as Record<string, string>) : {})}
                 style={menuStyle}
-                className="bento-card overflow-hidden rounded-[18px] p-1.5 shadow-[var(--modal-shadow)]"
+                className="apptaxi-popover bento-card overflow-hidden rounded-[18px] p-1.5 shadow-[var(--modal-shadow)]"
               >
               {PHONE_COUNTRIES.map((country) => {
                 const isSelected = country.dialCode === selected.dialCode;
@@ -201,7 +229,7 @@ export function PhoneInput({
                 );
               })}
               </div>,
-              document.body,
+              triggerRef.current?.closest('dialog') ?? document.body,
             )}
         </div>
 
@@ -224,7 +252,7 @@ export function PhoneInput({
             error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
           }
           className={cn(
-            'tabular-nums h-[46px] min-w-0 flex-1 rounded-[14px] border px-4 text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
+            'tabular-nums h-[46px] min-w-0 flex-1 rounded-[14px] border px-4 text-base sm:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
             disabled
               ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-input-disabled)] text-[var(--text-tertiary)]'
               : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-input-hover)] focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:ring-4 focus:ring-[var(--focus-ring)]',

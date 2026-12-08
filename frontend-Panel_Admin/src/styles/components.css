@@ -47,6 +47,44 @@
   box-shadow: var(--modal-shadow);
 }
 
+dialog.apptaxi-dialog {
+  padding: 0;
+  color: var(--text-primary);
+  max-height: 90dvh;
+  width: calc(100% - 2rem);
+}
+
+dialog.apptaxi-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.apptaxi-dialog:modal {
+  margin: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.apptaxi-dialog::backdrop {
+  background-color: var(--modal-scrim);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.apptaxi-popover[popover] {
+  margin: 0;
+  inset: auto;
+  overflow: visible;
+  color: inherit;
+}
+
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [role='option'], [role='switch']):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
+
 .glass-panel-warm {
   background: var(--glass-bg-warm);
   border: 1px solid var(--glass-border);
@@ -74,7 +112,7 @@
    Sonner Toasts — Warm Bento Editorial & Obsidian Contrast
    ============================================================================ */
 [data-sonner-toaster] {
-  font-family: 'Sora', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-family: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
 [data-sonner-toast] {

@@ -125,6 +125,8 @@ export function DatePicker({
 
   const [open, setOpen] = useState(false);
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
+  const supportsPopover =
+    typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype;
   const [view, setView] = useState<CalendarView>('days');
   const [viewYear, setViewYear] = useState<number>(
     () =>
@@ -178,6 +180,31 @@ export function DatePicker({
     updatePosition();
   }, [open, view, updatePosition]);
 
+  // Promueve al top-layer nativo cuando Popover API está disponible (se pinta sobre <dialog>)
+  useLayoutEffect(() => {
+    const el = popoverRef.current as (HTMLDivElement & {
+      showPopover?: () => void;
+      hidePopover?: () => void;
+    }) | null;
+    if (!open || !popoverStyle || !el || !supportsPopover) return;
+    try {
+      if (!el.matches(':popover-open')) {
+        el.showPopover?.();
+      }
+    } catch {
+      // Fallback silencioso si el navegador rechaza showPopover
+    }
+    return () => {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover?.();
+        }
+      } catch {
+        // noop
+      }
+    };
+  }, [open, popoverStyle, supportsPopover]);
+
   // Sincroniza el mes/año visible al abrir el calendario
   useEffect(() => {
     if (!open) {
@@ -204,6 +231,7 @@ export function DatePicker({
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         setOpen(false);
       }
@@ -322,12 +350,12 @@ export function DatePicker({
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'flex h-[46px] w-full items-center gap-2.5 rounded-[14px] border bg-[var(--bg-input)] px-3.5 text-left text-[13.5px] transition-all cursor-pointer',
+          'flex h-[46px] w-full items-center gap-2.5 rounded-[14px] border bg-[var(--bg-input)] px-3.5 text-left text-base sm:text-[13.5px] transition-all cursor-pointer',
           error
-            ? 'border-[var(--status-danger-border)] focus:outline-none focus:ring-2 focus:ring-[var(--status-danger-bg)]'
+            ? 'border-[var(--status-danger-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-bg)]'
             : open
               ? 'border-[var(--action-primary-bg)] ring-2 ring-[var(--focus-ring)]'
-              : 'border-[var(--border-input)] hover:border-[var(--border-strong)] focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]',
+              : 'border-[var(--border-input)] hover:border-[var(--border-strong)] focus-visible:border-[var(--action-primary-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
           disabled && 'cursor-not-allowed opacity-60',
         )}
       >
@@ -358,8 +386,9 @@ export function DatePicker({
             ref={popoverRef}
             role="dialog"
             aria-label={label ?? 'Selector de fecha'}
+            {...(supportsPopover ? ({ popover: 'manual' } as Record<string, string>) : {})}
             style={popoverStyle}
-            className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-[var(--modal-shadow)]"
+            className="apptaxi-popover rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-[var(--modal-shadow)]"
           >
           {/* Cabecera del calendario */}
           <div className="mb-3 flex items-center justify-between gap-1">
@@ -556,7 +585,7 @@ export function DatePicker({
             </button>
           </div>
         </div>,
-        document.body,
+        triggerRef.current?.closest('dialog') ?? document.body,
       )}
 
       {error ? (

@@ -260,7 +260,7 @@ export function VehiclesListPage() {
                 triggerClassName="h-[42px]"
               />
 
-              <div className="relative flex items-center">
+              <search className="relative flex items-center">
                 <Search
                   className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--text-tertiary)]"
                   strokeWidth={1.8}
@@ -271,9 +271,12 @@ export function VehiclesListPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar por placa (ej. 2458)..."
                   aria-label="Buscar vehículos por placa"
-                  className="h-[42px] w-full rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-[42px] w-full rounded-[14px] border border-[var(--border-input)] bg-[var(--bg-input)] pl-10 pr-4 text-base sm:text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
-              </div>
+              </search>
             </div>
           </div>
         </CardHeader>
@@ -393,14 +396,15 @@ export function VehiclesListPage() {
               {/* Vista escritorio */}
               <div className="hidden overflow-x-auto rounded-[18px] border border-[var(--border-subtle)] md:block">
                 <table className="w-full min-w-[700px] border-collapse text-left">
+                  <caption className="sr-only">Listado de vehículos</caption>
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                      <th className="px-4 py-3">Vehículo / Placa</th>
-                      <th className="px-4 py-3">Marca y Modelo</th>
-                      <th className="px-4 py-3">Año / Color</th>
-                      <th className="px-4 py-3">Estado</th>
-                      <th className="px-4 py-3">Asignación</th>
-                      <th className="px-4 py-3 text-right">Acciones</th>
+                      <th scope="col" className="px-4 py-3">Vehículo / Placa</th>
+                      <th scope="col" className="px-4 py-3">Marca y Modelo</th>
+                      <th scope="col" className="px-4 py-3">Año / Color</th>
+                      <th scope="col" className="px-4 py-3">Estado</th>
+                      <th scope="col" className="px-4 py-3">Asignación</th>
+                      <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-row)] bg-[var(--bg-surface)] text-[13.5px]">

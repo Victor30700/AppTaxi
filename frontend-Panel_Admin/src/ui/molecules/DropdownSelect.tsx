@@ -62,6 +62,7 @@ export function DropdownSelect({
   ariaLabel,
 }: DropdownSelectProps) {
   const triggerId = useId();
+  const listboxId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +70,10 @@ export function DropdownSelect({
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState<number>(-1);
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
+  const supportsPopover =
+    typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype;
 
   const showSearch = searchable ?? options.length >= 6;
   const selectedOption = useMemo(
@@ -124,11 +128,55 @@ export function DropdownSelect({
     updatePosition();
   }, [open, updatePosition]);
 
+  // Promueve al top-layer nativo cuando Popover API está disponible (se pinta sobre <dialog>)
+  useLayoutEffect(() => {
+    const el = popoverRef.current as (HTMLDivElement & {
+      showPopover?: () => void;
+      hidePopover?: () => void;
+    }) | null;
+    if (!open || !popoverStyle || !el || !supportsPopover) return;
+    try {
+      if (!el.matches(':popover-open')) {
+        el.showPopover?.();
+      }
+    } catch {
+      // noop
+    }
+    return () => {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover?.();
+        }
+      } catch {
+        // noop
+      }
+    };
+  }, [open, popoverStyle, supportsPopover]);
+
   useEffect(() => {
     if (!open) {
       setQuery('');
+      setActiveIndex(-1);
       return;
     }
+
+    const selectedIdx = filteredOptions.findIndex(
+      (opt) => opt.value === value && !opt.disabled,
+    );
+    const firstEnabledIdx = filteredOptions.findIndex((opt) => !opt.disabled);
+    setActiveIndex(selectedIdx >= 0 ? selectedIdx : firstEnabledIdx);
+  }, [open, filteredOptions, value]);
+
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    const activeEl = popoverRef.current?.querySelector<HTMLElement>(
+      `[data-option-index="${activeIndex}"]`,
+    );
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIndex]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -142,8 +190,10 @@ export function DropdownSelect({
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         event.stopPropagation();
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
 
@@ -162,6 +212,59 @@ export function DropdownSelect({
       window.removeEventListener('scroll', updatePosition, true);
     };
   }, [open, showSearch, updatePosition]);
+
+  const moveActive = (delta: 1 | -1) => {
+    const len = filteredOptions.length;
+    if (len === 0) return;
+    let next = activeIndex;
+    for (let i = 0; i < len; i += 1) {
+      next = (next + delta + len) % len;
+      if (!filteredOptions[next]?.disabled) {
+        setActiveIndex(next);
+        return;
+      }
+    }
+  };
+
+  const handleNavigationKeyDown = (event: React.KeyboardEvent) => {
+    if (disabled || isLoading) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+      } else {
+        moveActive(1);
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+      } else {
+        moveActive(-1);
+      }
+    } else if (event.key === 'Home' && open) {
+      event.preventDefault();
+      const first = filteredOptions.findIndex((opt) => !opt.disabled);
+      if (first >= 0) setActiveIndex(first);
+    } else if (event.key === 'End' && open) {
+      event.preventDefault();
+      for (let i = filteredOptions.length - 1; i >= 0; i -= 1) {
+        if (!filteredOptions[i]?.disabled) {
+          setActiveIndex(i);
+          break;
+        }
+      }
+    } else if (event.key === 'Enter' && open) {
+      const nativeEvent = event.nativeEvent as KeyboardEvent;
+      if (nativeEvent.isComposing || event.keyCode === 229) return;
+      const candidate = filteredOptions[activeIndex];
+      if (candidate && !candidate.disabled) {
+        event.preventDefault();
+        handleSelect(candidate.value);
+        triggerRef.current?.focus();
+      }
+    }
+  };
 
   const handleSelect = (nextValue: string) => {
     onChange(nextValue);
@@ -189,15 +292,20 @@ export function DropdownSelect({
         disabled={disabled || isLoading}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={
+          open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+        }
         aria-label={ariaLabel ?? label}
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={handleNavigationKeyDown}
         className={cn(
-          'flex h-[46px] w-full items-center justify-between gap-2 rounded-[14px] border bg-[var(--bg-input)] px-3.5 text-left text-[13.5px] transition-all cursor-pointer',
+          'flex h-[46px] w-full items-center justify-between gap-2 rounded-[14px] border bg-[var(--bg-input)] px-3.5 text-left text-base sm:text-[13.5px] transition-all cursor-pointer',
           error
-            ? 'border-[var(--status-danger-border)] focus:outline-none focus:ring-2 focus:ring-[var(--status-danger-bg)]'
+            ? 'border-[var(--status-danger-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-danger-bg)]'
             : open
               ? 'border-[var(--action-primary-bg)] ring-2 ring-[var(--focus-ring)]'
-              : 'border-[var(--border-input)] hover:border-[var(--border-strong)] focus:border-[var(--action-primary-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]',
+              : 'border-[var(--border-input)] hover:border-[var(--border-strong)] focus-visible:border-[var(--action-primary-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
           (disabled || isLoading) && 'cursor-not-allowed opacity-60',
           triggerClassName,
         )}
@@ -249,23 +357,29 @@ export function DropdownSelect({
         createPortal(
           <div
             ref={popoverRef}
+            id={listboxId}
             role="listbox"
+            {...(supportsPopover ? ({ popover: 'manual' } as Record<string, string>) : {})}
             style={popoverStyle}
-            className="overflow-hidden rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-[var(--modal-shadow)]"
+            className="apptaxi-popover overflow-hidden rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-1.5 shadow-[var(--modal-shadow)]"
           >
-          {showSearch && (
-            <div className="relative mb-1.5 px-0.5">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="h-9 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--action-primary-bg)] focus:outline-none"
-              />
-            </div>
-          )}
+            {showSearch && (
+              <div className="relative mb-1.5 px-0.5">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-tertiary)]" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={handleNavigationKeyDown}
+                  placeholder={searchPlaceholder}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-9 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] pl-8 pr-3 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-[var(--action-primary-bg)] focus:outline-none"
+                />
+              </div>
+            )}
 
           <div className="max-h-60 overflow-y-auto">
             {clearable && !query.trim() && (
@@ -293,15 +407,21 @@ export function DropdownSelect({
                 {emptyMessage}
               </p>
             ) : (
-              filteredOptions.map((option) => {
+              filteredOptions.map((option, idx) => {
                 const isSelected = option.value === value;
+                const isActive = idx === activeIndex;
                 return (
                   <button
                     key={option.value}
+                    id={`${listboxId}-opt-${idx}`}
+                    data-option-index={idx}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
                     disabled={option.disabled}
+                    onMouseEnter={() => {
+                      if (!option.disabled) setActiveIndex(idx);
+                    }}
                     onClick={() => handleSelect(option.value)}
                     className={cn(
                       'flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-[13px] transition-colors cursor-pointer',
@@ -309,7 +429,9 @@ export function DropdownSelect({
                         ? 'cursor-not-allowed opacity-45'
                         : isSelected
                           ? 'bg-[var(--action-primary-bg)] font-semibold text-[var(--action-primary-ink)]'
-                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]',
+                          : isActive
+                            ? 'bg-[var(--bg-surface-muted)] text-[var(--text-primary)]'
+                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]',
                     )}
                   >
                     <span className="min-w-0">
@@ -334,7 +456,7 @@ export function DropdownSelect({
             )}
           </div>
         </div>,
-        document.body,
+        triggerRef.current?.closest('dialog') ?? document.body,
       )}
 
       {error ? (

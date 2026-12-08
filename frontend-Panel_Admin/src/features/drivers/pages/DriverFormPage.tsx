@@ -320,6 +320,7 @@ export function DriverFormPage() {
               <Input
                 label="Nombre(s)"
                 placeholder="Juan Pablo"
+                autoComplete="given-name"
                 leftIcon={<User className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
@@ -334,6 +335,7 @@ export function DriverFormPage() {
               <Input
                 label="Apellido(s)"
                 placeholder="Mamani Condori"
+                autoComplete="family-name"
                 leftIcon={<User className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit
@@ -351,6 +353,10 @@ export function DriverFormPage() {
                 label="Correo electrónico"
                 type="email"
                 placeholder="conductor@ejemplo.com"
+                autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 hint={
                   isEdit
                     ? undefined
@@ -526,6 +532,7 @@ export function DriverFormPage() {
               <Input
                 label="Dirección de domicilio"
                 placeholder="Av. 6 de Agosto #1420, Sopocachi"
+                autoComplete="street-address"
                 leftIcon={<MapPin className="h-4 w-4" strokeWidth={1.8} />}
                 error={
                   isEdit

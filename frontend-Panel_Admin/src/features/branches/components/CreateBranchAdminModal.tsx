@@ -154,6 +154,7 @@ export function CreateBranchAdminModal({
           <Input
             label="Nombre(s)"
             placeholder="Carlos"
+            autoComplete="given-name"
             leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
             error={errors.firstName?.message}
             {...register('firstName')}
@@ -161,6 +162,7 @@ export function CreateBranchAdminModal({
           <Input
             label="Apellido(s)"
             placeholder="Quispe Flores"
+            autoComplete="family-name"
             leftIcon={<User className="h-4 w-4" strokeWidth={1.75} />}
             error={errors.lastName?.message}
             {...register('lastName')}
@@ -171,6 +173,10 @@ export function CreateBranchAdminModal({
           label="Correo electrónico"
           type="email"
           placeholder="carlos.quispe@ejemplo.com"
+          autoComplete="email"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           leftIcon={<Mail className="h-4 w-4" strokeWidth={1.75} />}
           error={errors.email?.message}
           {...register('email')}
