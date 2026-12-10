@@ -4,6 +4,7 @@ import { AppController } from './api/app.controller';
 import { AuthController } from './api/controllers/auth.controller';
 import { BranchesController } from './api/controllers/branches.controller';
 import { DriversController } from './api/controllers/drivers.controller';
+import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
 import { UploadsController } from './api/controllers/uploads.controller';
@@ -27,6 +28,14 @@ import { ListDriversUseCase } from './application/use-cases/drivers/list-drivers
 import { RegisterDriverUseCase } from './application/use-cases/drivers/register-driver.use-case';
 import { UpdateDriverUseCase } from './application/use-cases/drivers/update-driver.use-case';
 import { VerifyDriverUseCase } from './application/use-cases/drivers/verify-driver.use-case';
+import {
+  GetDriverKardexByDriverUseCase,
+  ListDriverKardexUseCase,
+} from './application/use-cases/kardex/driver-kardex.use-case';
+import {
+  GetVehicleKardexByPlateUseCase,
+  ListVehicleKardexUseCase,
+} from './application/use-cases/kardex/vehicle-kardex.use-cases';
 import {
   CreateMobileGroupUseCase,
   CreateMobileTypeUseCase,
@@ -61,6 +70,7 @@ import {
 } from './application/use-cases/vehicles/list-vehicles.use-case';
 import { RegisterVehicleUseCase } from './application/use-cases/vehicles/register-vehicle.use-case';
 import { UpdateVehicleUseCase } from './application/use-cases/vehicles/update-vehicle.use-case';
+import { VerifyVehiclePlateUseCase } from './application/use-cases/vehicles/verify-vehicle-plate.use-case';
 import {
   CreateVehicleBrandUseCase,
   CreateVehicleModelUseCase,
@@ -72,6 +82,7 @@ import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
 import { EmailSenderPort } from './domain/ports/email-sender.port';
 import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
+import { KardexRepositoryPort } from './domain/ports/kardex-repository.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
@@ -84,6 +95,7 @@ import { SupabaseAuthAdapter } from './infrastructure/auth/supabase-auth.adapter
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { PgBranchRepository } from './infrastructure/database/repositories/pg-branch.repository';
 import { PgDriverProfileRepository } from './infrastructure/database/repositories/pg-driver-profile.repository';
+import { PgKardexRepository } from './infrastructure/database/repositories/pg-kardex.repository';
 import { PgMobileUnitRepository } from './infrastructure/database/repositories/pg-mobile-unit.repository';
 import { PgPartnerRepository } from './infrastructure/database/repositories/pg-partner.repository';
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
@@ -107,6 +119,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     VehiclesController,
     PartnersController,
     MobileUnitsController,
+    KardexController,
     UploadsController,
   ],
   providers: [
@@ -137,6 +150,10 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     {
       provide: MobileUnitRepositoryPort,
       useClass: PgMobileUnitRepository,
+    },
+    {
+      provide: KardexRepositoryPort,
+      useClass: PgKardexRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
@@ -357,13 +374,23 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         branches: BranchRepositoryPort,
         storage: MediaStoragePort,
         auth: AuthGatewayPort,
-      ) => new UpdateDriverUseCase(users, drivers, branches, storage, auth),
+        mobileUnits: MobileUnitRepositoryPort,
+      ) =>
+        new UpdateDriverUseCase(
+          users,
+          drivers,
+          branches,
+          storage,
+          auth,
+          mobileUnits,
+        ),
       inject: [
         UserRepositoryPort,
         DriverProfileRepositoryPort,
         BranchRepositoryPort,
         MediaStoragePort,
         AuthGatewayPort,
+        MobileUnitRepositoryPort,
       ],
     },
     {
@@ -371,8 +398,13 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (
         drivers: DriverProfileRepositoryPort,
         storage: MediaStoragePort,
-      ) => new VerifyDriverUseCase(drivers, storage),
-      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new VerifyDriverUseCase(drivers, storage, mobileUnits),
+      inject: [
+        DriverProfileRepositoryPort,
+        MediaStoragePort,
+        MobileUnitRepositoryPort,
+      ],
     },
     {
       provide: UploadProfileAvatarUseCase,
@@ -387,11 +419,14 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       provide: UploadDriverDocumentUseCase,
       useFactory: (
         drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
         storage: MediaStoragePort,
         optimizer: ImageOptimizerPort,
-      ) => new UploadDriverDocumentUseCase(drivers, storage, optimizer),
+      ) =>
+        new UploadDriverDocumentUseCase(drivers, mobileUnits, storage, optimizer),
       inject: [
         DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
         MediaStoragePort,
         ImageOptimizerPort,
       ],
@@ -466,8 +501,21 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (
         vehicles: VehicleRepositoryPort,
         catalog: VehicleCatalogRepositoryPort,
-      ) => new UpdateVehicleUseCase(vehicles, catalog),
-      inject: [VehicleRepositoryPort, VehicleCatalogRepositoryPort],
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new UpdateVehicleUseCase(vehicles, catalog, mobileUnits),
+      inject: [
+        VehicleRepositoryPort,
+        VehicleCatalogRepositoryPort,
+        MobileUnitRepositoryPort,
+      ],
+    },
+    {
+      provide: VerifyVehiclePlateUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new VerifyVehiclePlateUseCase(vehicles, mobileUnits),
+      inject: [VehicleRepositoryPort, MobileUnitRepositoryPort],
     },
     {
       provide: RegisterPartnerUseCase,
@@ -582,6 +630,52 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         DriverProfileRepositoryPort,
         VehicleRepositoryPort,
         PartnerRepositoryPort,
+      ],
+    },
+    {
+      provide: ListVehicleKardexUseCase,
+      useFactory: (kardex: KardexRepositoryPort) =>
+        new ListVehicleKardexUseCase(kardex),
+      inject: [KardexRepositoryPort],
+    },
+    {
+      provide: GetVehicleKardexByPlateUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+      ) => new GetVehicleKardexByPlateUseCase(vehicles, mobileUnits, kardex),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+      ],
+    },
+    {
+      provide: ListDriverKardexUseCase,
+      useFactory: (kardex: KardexRepositoryPort, storage: MediaStoragePort) =>
+        new ListDriverKardexUseCase(kardex, storage),
+      inject: [KardexRepositoryPort, MediaStoragePort],
+    },
+    {
+      provide: GetDriverKardexByDriverUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        storage: MediaStoragePort,
+      ) =>
+        new GetDriverKardexByDriverUseCase(
+          drivers,
+          mobileUnits,
+          kardex,
+          storage,
+        ),
+      inject: [
+        DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        MediaStoragePort,
       ],
     },
 

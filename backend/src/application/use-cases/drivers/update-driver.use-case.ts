@@ -1,9 +1,11 @@
 import { DriverProfile } from '../../../domain/entities/driver-profile.entity';
 import { User } from '../../../domain/entities/user.entity';
+import { DriverKardexType } from '../../../domain/enums/kardex.enum';
 import {
   AffiliateType,
   ExpedidoCode,
   UserRole,
+  VerificationStatus,
 } from '../../../domain/enums/user-role.enum';
 import {
   ConflictDomainException,
@@ -14,7 +16,9 @@ import {
 import { AuthGatewayPort } from '../../../domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
+import { CreateDriverKardexEntryInput } from '../../../domain/ports/kardex-repository.port';
 import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
+import { MobileUnitRepositoryPort } from '../../../domain/ports/mobile-unit-repository.port';
 import { UserRepositoryPort } from '../../../domain/ports/user-repository.port';
 import { BolivianCi } from '../../../domain/value-objects/bolivian-ci.vo';
 import { Email } from '../../../domain/value-objects/email.vo';
@@ -38,6 +42,7 @@ export interface UpdateDriverCommand {
   ciIssuedDept?: ExpedidoCode;
   address?: string;
   affiliateType?: AffiliateType;
+  reason?: string;
 }
 
 export class UpdateDriverUseCase {
@@ -47,6 +52,7 @@ export class UpdateDriverUseCase {
     private readonly branchRepo: BranchRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
     private readonly authGateway: AuthGatewayPort,
+    private readonly mobileUnitRepo: MobileUnitRepositoryPort,
   ) {}
 
   async execute(
@@ -70,7 +76,10 @@ export class UpdateDriverUseCase {
 
     let nextBranchId: string | undefined;
     let shouldSyncBranchMetadata = false;
-    if (command.branchId !== undefined && command.branchId !== existing.profile.branchId) {
+    if (
+      command.branchId !== undefined &&
+      command.branchId !== existing.profile.branchId
+    ) {
       if (!isAdmin) {
         throw new ForbiddenBranchScopeException(
           'Solo el administrador general puede trasladar un conductor a otra sucursal.',
@@ -144,17 +153,191 @@ export class UpdateDriverUseCase {
       );
     }
 
+    const [activeMobile, currentDocs] = await Promise.all([
+      this.mobileUnitRepo.findActiveByDriverId(driverUserId),
+      this.driverRepo.findCurrentDocuments(driverUserId),
+    ]);
+
+    const targetBranchId = nextBranchId ?? existing.profile.branchId;
+    const mobileUnitId = activeMobile?.id ?? null;
+    const mobileNumber = activeMobile?.mobileNumber ?? null;
+    const mobileSuffix = mobileNumber ? ` (móvil #${mobileNumber})` : '';
+    const customReason = command.reason?.trim() || null;
+
+    const baseEntry = {
+      branchId: targetBranchId,
+      mobileUnitId,
+      mobileNumber,
+      incomingDriverId: driverUserId,
+      recordedByUserId: actor.id,
+    };
+
+    const kardexEntries: CreateDriverKardexEntryInput[] = [];
+
+    if (normalizedPhone !== undefined && normalizedPhone !== existing.user.phone) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'phone',
+        previousValue: existing.user.phone,
+        newValue: normalizedPhone,
+        reason:
+          customReason ??
+          `Edición de celular del conductor: ${existing.user.phone} → ${normalizedPhone}${mobileSuffix}`,
+      });
+    }
+
+    if (normalizedEmail !== undefined && normalizedEmail !== existing.user.email) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'email',
+        previousValue: existing.user.email,
+        newValue: normalizedEmail,
+        reason:
+          customReason ??
+          `Edición de correo del conductor: ${existing.user.email ?? 'N/A'} → ${normalizedEmail}${mobileSuffix}`,
+      });
+    }
+
+    const oldBirthDateIso = existing.profile.birthDate
+      .toISOString()
+      .slice(0, 10);
+    const nextBirthDateIso = parsedBirthDate?.toISOString().slice(0, 10);
+    if (nextBirthDateIso !== undefined && nextBirthDateIso !== oldBirthDateIso) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'birth_date',
+        previousValue: oldBirthDateIso,
+        newValue: nextBirthDateIso,
+        reason:
+          customReason ??
+          `Edición de fecha de nacimiento del conductor: ${oldBirthDateIso} → ${nextBirthDateIso}${mobileSuffix}`,
+      });
+    }
+
+    const trimmedAddress = command.address?.trim();
+    if (trimmedAddress !== undefined && trimmedAddress !== existing.profile.address) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'address',
+        previousValue: existing.profile.address,
+        newValue: trimmedAddress,
+        reason:
+          customReason ??
+          `Edición de dirección del conductor: ${existing.profile.address} → ${trimmedAddress}${mobileSuffix}`,
+      });
+    }
+
+    if (
+      command.affiliateType !== undefined &&
+      command.affiliateType !== existing.profile.affiliateType
+    ) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'affiliate_type',
+        previousValue: existing.profile.affiliateType,
+        newValue: command.affiliateType,
+        reason:
+          customReason ??
+          `Edición de tipo de afiliado del conductor: ${existing.profile.affiliateType} → ${command.affiliateType}${mobileSuffix}`,
+      });
+    }
+
+    const ciNumberChanged = ci.ciNumber !== existing.profile.ciNumber;
+    const ciComplementChanged =
+      (ci.ciComplement ?? null) !== (existing.profile.ciComplement ?? null);
+    const ciIssuedDeptChanged =
+      ci.ciIssuedDept !== existing.profile.ciIssuedDept;
+    const ciIdentityChanged = ciNumberChanged || ciComplementChanged;
+
+    if (ciNumberChanged) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'ci_number',
+        previousValue: existing.profile.ciNumber,
+        newValue: ci.ciNumber,
+        previousDocumentId: currentDocs.ciFront?.id ?? null,
+        reason:
+          customReason ??
+          `Cambio de número de CI del conductor: ${existing.profile.ciNumber} → ${ci.ciNumber}${mobileSuffix}`,
+      });
+    }
+
+    if (ciComplementChanged) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'ci_complement',
+        previousValue: existing.profile.ciComplement,
+        newValue: ci.ciComplement,
+        previousDocumentId: currentDocs.ciFront?.id ?? null,
+        reason:
+          customReason ??
+          `Cambio de complemento de CI del conductor: ${existing.profile.ciComplement ?? 'Sin complemento'} → ${ci.ciComplement ?? 'Sin complemento'}${mobileSuffix}`,
+      });
+    }
+
+    if (ciIssuedDeptChanged) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'ci_issued_dept',
+        previousValue: existing.profile.ciIssuedDept,
+        newValue: ci.ciIssuedDept,
+        reason:
+          customReason ??
+          `Edición de expedido de CI del conductor: ${existing.profile.ciIssuedDept} → ${ci.ciIssuedDept}${mobileSuffix}`,
+      });
+    }
+
+    if (ciIdentityChanged) {
+      if (currentDocs.ciBack) {
+        kardexEntries.push({
+          ...baseEntry,
+          movementType: DriverKardexType.DOCUMENT_UPDATE,
+          changedField: 'ci_back_archived',
+          previousValue: currentDocs.ciBack.storagePath,
+          newValue: null,
+          previousDocumentId: currentDocs.ciBack.id,
+          reason: `Foto reverso de CI archivada por cambio de CI del conductor${mobileSuffix}`,
+        });
+      }
+
+      if (existing.profile.verificationStatus !== VerificationStatus.PENDING) {
+        kardexEntries.push({
+          ...baseEntry,
+          movementType: DriverKardexType.VERIFICATION_CHANGE,
+          changedField: 'verification_status',
+          previousValue: existing.profile.verificationStatus,
+          newValue: VerificationStatus.PENDING,
+          previousDocumentId: currentDocs.ciFront?.id ?? null,
+          reason: `Reinicio de verificación de CI por cambio de número/complemento de CI${mobileSuffix}`,
+        });
+      }
+    }
+
     let authPhoneUpdated = false;
     let authEmailUpdated = false;
     let authMetaUpdated = false;
 
     try {
       if (shouldSyncAuthPhone && normalizedPhone) {
-        await this.authGateway.updateAuthUserPhone(driverUserId, normalizedPhone);
+        await this.authGateway.updateAuthUserPhone(
+          driverUserId,
+          normalizedPhone,
+        );
         authPhoneUpdated = true;
       }
       if (shouldSyncAuthEmail && normalizedEmail) {
-        await this.authGateway.updateAuthUserEmail(driverUserId, normalizedEmail);
+        await this.authGateway.updateAuthUserEmail(
+          driverUserId,
+          normalizedEmail,
+        );
         authEmailUpdated = true;
       }
       if (shouldSyncBranchMetadata && nextBranchId) {
@@ -179,12 +362,24 @@ export class UpdateDriverUseCase {
         ciNumber: ci.ciNumber,
         ciComplement: ci.ciComplement,
         ciIssuedDept: ci.ciIssuedDept,
-        address: command.address?.trim(),
+        address: trimmedAddress,
         affiliateType: command.affiliateType,
+        ...(ciIdentityChanged
+          ? {
+              ciFrontPath: null,
+              ciBackPath: null,
+              verificationStatus: VerificationStatus.PENDING,
+              verificationNotes: null,
+              archiveCurrentCiDocuments: true,
+            }
+          : {}),
+        driverKardexEntries: kardexEntries,
       });
 
       const [ciFrontUrl, ciBackUrl] = await Promise.all([
-        this.mediaStorage.getSignedDriverDocumentUrl(updatedProfile.ciFrontPath),
+        this.mediaStorage.getSignedDriverDocumentUrl(
+          updatedProfile.ciFrontPath,
+        ),
         this.mediaStorage.getSignedDriverDocumentUrl(updatedProfile.ciBackPath),
       ]);
 

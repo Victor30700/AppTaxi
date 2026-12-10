@@ -1,10 +1,23 @@
 import { DriverProfile } from '../entities/driver-profile.entity';
 import { User } from '../entities/user.entity';
+import { DriverDocumentType } from '../enums/kardex.enum';
 import {
   AffiliateType,
   ExpedidoCode,
   VerificationStatus,
 } from '../enums/user-role.enum';
+import { CreateDriverKardexEntryInput } from './kardex-repository.port';
+
+export interface DriverCurrentDocumentRef {
+  id: string;
+  documentType: DriverDocumentType;
+  storagePath: string;
+}
+
+export interface DriverCurrentDocuments {
+  ciFront: DriverCurrentDocumentRef | null;
+  ciBack: DriverCurrentDocumentRef | null;
+}
 
 export interface DriverWithUser {
   user: User;
@@ -34,6 +47,15 @@ export interface UpdateDriverProfileInput {
   ciFrontPath?: string | null;
   ciBackPath?: string | null;
   affiliateType?: AffiliateType;
+  verificationStatus?: VerificationStatus;
+  verificationNotes?: string | null;
+  archiveCurrentCiDocuments?: boolean;
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
+}
+
+export interface UpsertDriverDocumentOptions {
+  resetVerification?: boolean;
+  kardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface DriverCursor {
@@ -52,6 +74,10 @@ export interface DriverFilter {
 
 export abstract class DriverProfileRepositoryPort {
   abstract findByUserId(userId: string): Promise<DriverWithUser | null>;
+  abstract findWithUserByCiNumber(
+    ciNumber: string,
+    ciComplement?: string | null,
+  ): Promise<DriverWithUser | null>;
   abstract findByCi(
     ciNumber: string,
     ciComplement: string | null,
@@ -63,13 +89,17 @@ export abstract class DriverProfileRepositoryPort {
     userId: string,
     input: UpdateDriverProfileInput,
   ): Promise<DriverProfile>;
+  abstract findCurrentDocuments(userId: string): Promise<DriverCurrentDocuments>;
   abstract updateVerification(
     userId: string,
     status: VerificationStatus,
     notes: string | null,
+    kardexEntries?: CreateDriverKardexEntryInput[],
   ): Promise<DriverProfile>;
-  abstract updateDocumentPaths(
+  abstract upsertCiDocument(
     userId: string,
-    paths: { ciFrontPath?: string; ciBackPath?: string },
-  ): Promise<DriverProfile>;
+    documentType: DriverDocumentType,
+    storagePath: string,
+    options?: UpsertDriverDocumentOptions,
+  ): Promise<{ profile: DriverProfile; documentId: string }>;
 }

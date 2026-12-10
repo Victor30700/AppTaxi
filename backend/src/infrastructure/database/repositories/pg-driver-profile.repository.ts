@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DriverProfile } from '../../../domain/entities/driver-profile.entity';
 import {
+  DriverDocumentType,
+  DriverKardexType,
+} from '../../../domain/enums/kardex.enum';
+import {
   AffiliateType,
   ExpedidoCode,
   UserRole,
@@ -9,11 +13,14 @@ import {
 } from '../../../domain/enums/user-role.enum';
 import {
   CreateDriverProfileInput,
+  DriverCurrentDocuments,
   DriverFilter,
   DriverProfileRepositoryPort,
   DriverWithUser,
   UpdateDriverProfileInput,
+  UpsertDriverDocumentOptions,
 } from '../../../domain/ports/driver-profile-repository.port';
+import { CreateDriverKardexEntryInput } from '../../../domain/ports/kardex-repository.port';
 import { DatabaseService } from '../database.service';
 import { mapUserRow } from './pg-user.repository';
 
@@ -136,6 +143,32 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
     return res.rows[0] ? mapJoinedDriverRow(res.rows[0]) : null;
   }
 
+  async findWithUserByCiNumber(
+    ciNumber: string,
+    ciComplement?: string | null,
+  ): Promise<DriverWithUser | null> {
+    const cleanedCi = ciNumber.trim();
+    const cleanedComplement = ciComplement?.trim().toUpperCase();
+    const params: unknown[] = [cleanedCi];
+    let complementClause = '';
+    if (cleanedComplement) {
+      params.push(cleanedComplement);
+      complementClause = `AND UPPER(COALESCE(dp.ci_complement, '')) = $${params.length}`;
+    }
+
+    const res = await this.db.query<JoinedDriverRow>(
+      `
+      ${this.baseSelectSql()}
+      WHERE dp.ci_number = $1
+        ${complementClause}
+      ORDER BY dp.created_at DESC
+      LIMIT 1
+      `,
+      params,
+    );
+    return res.rows[0] ? mapJoinedDriverRow(res.rows[0]) : null;
+  }
+
   async findByCi(
     ciNumber: string,
     ciComplement: string | null,
@@ -229,106 +262,333 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
     return mapDriverProfileRow(res.rows[0]);
   }
 
+  async findCurrentDocuments(userId: string): Promise<DriverCurrentDocuments> {
+    const res = await this.db.query<{
+      id: string;
+      document_type: DriverDocumentType;
+      storage_path: string;
+    }>(
+      `
+      SELECT id, document_type, storage_path
+      FROM ${this.db.table('driver_documents')}
+      WHERE driver_user_id = $1 AND is_current = TRUE
+      `,
+      [userId],
+    );
+
+    let ciFront: DriverCurrentDocuments['ciFront'] = null;
+    let ciBack: DriverCurrentDocuments['ciBack'] = null;
+    for (const row of res.rows) {
+      if (row.document_type === DriverDocumentType.CI_FRONT) {
+        ciFront = {
+          id: row.id,
+          documentType: row.document_type,
+          storagePath: row.storage_path,
+        };
+      } else if (row.document_type === DriverDocumentType.CI_BACK) {
+        ciBack = {
+          id: row.id,
+          documentType: row.document_type,
+          storagePath: row.storage_path,
+        };
+      }
+    }
+    return { ciFront, ciBack };
+  }
+
   async update(
     userId: string,
     input: UpdateDriverProfileInput,
   ): Promise<DriverProfile> {
-    const sets: string[] = [];
-    const params: unknown[] = [];
+    const client = await this.db.getClient();
+    let updatedRow: DriverProfileRow | undefined;
+    try {
+      await client.query('BEGIN');
 
-    if (input.branchId !== undefined) {
-      params.push(input.branchId);
-      sets.push(`branch_id = $${params.length}`);
-    }
-    if (input.birthDate !== undefined) {
-      params.push(input.birthDate.toISOString().slice(0, 10));
-      sets.push(`birth_date = $${params.length}`);
-    }
-    if (input.ciNumber !== undefined) {
-      params.push(input.ciNumber);
-      sets.push(`ci_number = $${params.length}`);
-    }
-    if (input.ciComplement !== undefined) {
-      params.push(input.ciComplement);
-      sets.push(`ci_complement = $${params.length}`);
-    }
-    if (input.ciIssuedDept !== undefined) {
-      params.push(input.ciIssuedDept);
-      sets.push(`ci_issued_dept = $${params.length}`);
-    }
-    if (input.address !== undefined) {
-      params.push(input.address);
-      sets.push(`address = $${params.length}`);
-    }
-    if (input.affiliateType !== undefined) {
-      params.push(input.affiliateType);
-      sets.push(`affiliate_type = $${params.length}`);
-    }
+      const sets: string[] = [];
+      const params: unknown[] = [];
 
-    if (sets.length === 0) {
-      const found = await this.findByUserId(userId);
-      if (!found) {
-        throw new Error(`Perfil de conductor ${userId} no encontrado.`);
+      if (input.branchId !== undefined) {
+        params.push(input.branchId);
+        sets.push(`branch_id = $${params.length}`);
       }
-      return found.profile;
+      if (input.birthDate !== undefined) {
+        params.push(input.birthDate.toISOString().slice(0, 10));
+        sets.push(`birth_date = $${params.length}`);
+      }
+      if (input.ciNumber !== undefined) {
+        params.push(input.ciNumber);
+        sets.push(`ci_number = $${params.length}`);
+      }
+      if (input.ciComplement !== undefined) {
+        params.push(input.ciComplement);
+        sets.push(`ci_complement = $${params.length}`);
+      }
+      if (input.ciIssuedDept !== undefined) {
+        params.push(input.ciIssuedDept);
+        sets.push(`ci_issued_dept = $${params.length}`);
+      }
+      if (input.address !== undefined) {
+        params.push(input.address);
+        sets.push(`address = $${params.length}`);
+      }
+      if (input.ciFrontPath !== undefined) {
+        params.push(input.ciFrontPath);
+        sets.push(`ci_front_path = $${params.length}`);
+      }
+      if (input.ciBackPath !== undefined) {
+        params.push(input.ciBackPath);
+        sets.push(`ci_back_path = $${params.length}`);
+      }
+      if (input.affiliateType !== undefined) {
+        params.push(input.affiliateType);
+        sets.push(`affiliate_type = $${params.length}`);
+      }
+      if (input.verificationStatus !== undefined) {
+        params.push(input.verificationStatus);
+        sets.push(`verification_status = $${params.length}`);
+      }
+      if (input.verificationNotes !== undefined) {
+        params.push(input.verificationNotes);
+        sets.push(`verification_notes = $${params.length}`);
+      }
+
+      if (sets.length > 0) {
+        params.push(userId);
+        const res = await client.query<DriverProfileRow>(
+          `
+          UPDATE ${this.db.table('driver_profiles')}
+          SET ${sets.join(', ')}
+          WHERE user_id = $${params.length}
+          RETURNING *
+          `,
+          params,
+        );
+        updatedRow = res.rows[0];
+      }
+
+      if (input.archiveCurrentCiDocuments) {
+        await client.query(
+          `
+          UPDATE ${this.db.table('driver_documents')}
+          SET is_current = FALSE, archived_at = NOW()
+          WHERE driver_user_id = $1 AND is_current = TRUE
+          `,
+          [userId],
+        );
+      }
+
+      for (const entry of input.driverKardexEntries ?? []) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('driver_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, incoming_driver_id, outgoing_driver_id,
+            reason, changed_field, previous_value, new_value,
+            previous_document_id, new_document_id, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          `,
+          [
+            entry.branchId,
+            entry.mobileUnitId ?? null,
+            entry.mobileNumber ?? null,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.incomingDriverId ?? null,
+            entry.outgoingDriverId ?? null,
+            entry.reason,
+            entry.changedField ?? null,
+            entry.previousValue ?? null,
+            entry.newValue ?? null,
+            entry.previousDocumentId ?? null,
+            entry.newDocumentId ?? null,
+            entry.recordedByUserId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
 
-    params.push(userId);
-    const res = await this.db.query<DriverProfileRow>(
-      `
-      UPDATE ${this.db.table('driver_profiles')}
-      SET ${sets.join(', ')}
-      WHERE user_id = $${params.length}
-      RETURNING *
-      `,
-      params,
-    );
-    return mapDriverProfileRow(res.rows[0]);
+    if (updatedRow) {
+      return mapDriverProfileRow(updatedRow);
+    }
+
+    const found = await this.findByUserId(userId);
+    if (!found) {
+      throw new Error(`Perfil de conductor ${userId} no encontrado.`);
+    }
+    return found.profile;
   }
 
   async updateVerification(
     userId: string,
     status: VerificationStatus,
     notes: string | null,
+    kardexEntries: CreateDriverKardexEntryInput[] = [],
   ): Promise<DriverProfile> {
-    const res = await this.db.query<DriverProfileRow>(
-      `
-      UPDATE ${this.db.table('driver_profiles')}
-      SET verification_status = $1, verification_notes = $2
-      WHERE user_id = $3
-      RETURNING *
-      `,
-      [status, notes, userId],
-    );
-    return mapDriverProfileRow(res.rows[0]);
+    const client = await this.db.getClient();
+    let updatedRow: DriverProfileRow;
+    try {
+      await client.query('BEGIN');
+
+      const res = await client.query<DriverProfileRow>(
+        `
+        UPDATE ${this.db.table('driver_profiles')}
+        SET verification_status = $1, verification_notes = $2
+        WHERE user_id = $3
+        RETURNING *
+        `,
+        [status, notes, userId],
+      );
+      updatedRow = res.rows[0];
+
+      for (const entry of kardexEntries) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('driver_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, incoming_driver_id, outgoing_driver_id,
+            reason, changed_field, previous_value, new_value,
+            previous_document_id, new_document_id, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          `,
+          [
+            entry.branchId,
+            entry.mobileUnitId ?? null,
+            entry.mobileNumber ?? null,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.incomingDriverId ?? null,
+            entry.outgoingDriverId ?? null,
+            entry.reason,
+            entry.changedField ?? null,
+            entry.previousValue ?? null,
+            entry.newValue ?? null,
+            entry.previousDocumentId ?? null,
+            entry.newDocumentId ?? null,
+            entry.recordedByUserId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    return mapDriverProfileRow(updatedRow);
   }
 
-  async updateDocumentPaths(
+  async upsertCiDocument(
     userId: string,
-    paths: { ciFrontPath?: string; ciBackPath?: string },
-  ): Promise<DriverProfile> {
-    const sets: string[] = [];
-    const params: unknown[] = [];
+    documentType: DriverDocumentType,
+    storagePath: string,
+    options: UpsertDriverDocumentOptions = {},
+  ): Promise<{ profile: DriverProfile; documentId: string }> {
+    const client = await this.db.getClient();
+    let updatedRow: DriverProfileRow;
+    let newDocumentId: string;
+    try {
+      await client.query('BEGIN');
 
-    if (paths.ciFrontPath !== undefined) {
-      params.push(paths.ciFrontPath);
-      sets.push(`ci_front_path = $${params.length}`);
-    }
-    if (paths.ciBackPath !== undefined) {
-      params.push(paths.ciBackPath);
-      sets.push(`ci_back_path = $${params.length}`);
+      await client.query(
+        `
+        UPDATE ${this.db.table('driver_documents')}
+        SET is_current = FALSE, archived_at = NOW()
+        WHERE driver_user_id = $1 AND document_type = $2 AND is_current = TRUE
+        `,
+        [userId, documentType],
+      );
+
+      const insertedDoc = await client.query<{ id: string }>(
+        `
+        INSERT INTO ${this.db.table('driver_documents')} (
+          driver_user_id, document_type, storage_path, is_current
+        )
+        VALUES ($1, $2, $3, TRUE)
+        RETURNING id
+        `,
+        [userId, documentType, storagePath],
+      );
+      newDocumentId = insertedDoc.rows[0].id;
+
+      const pathColumn =
+        documentType === DriverDocumentType.CI_FRONT
+          ? 'ci_front_path'
+          : 'ci_back_path';
+
+      const resetSql = options.resetVerification
+        ? `, verification_status = 'PENDING', verification_notes = NULL`
+        : '';
+
+      const res = await client.query<DriverProfileRow>(
+        `
+        UPDATE ${this.db.table('driver_profiles')}
+        SET ${pathColumn} = $1${resetSql}
+        WHERE user_id = $2
+        RETURNING *
+        `,
+        [storagePath, userId],
+      );
+      updatedRow = res.rows[0];
+
+      for (const entry of options.kardexEntries ?? []) {
+        const resolvedNewDocId =
+          entry.movementType === DriverKardexType.DOCUMENT_UPDATE
+            ? newDocumentId
+            : (entry.newDocumentId ?? null);
+
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('driver_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, incoming_driver_id, outgoing_driver_id,
+            reason, changed_field, previous_value, new_value,
+            previous_document_id, new_document_id, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          `,
+          [
+            entry.branchId,
+            entry.mobileUnitId ?? null,
+            entry.mobileNumber ?? null,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.incomingDriverId ?? null,
+            entry.outgoingDriverId ?? null,
+            entry.reason,
+            entry.changedField ?? null,
+            entry.previousValue ?? null,
+            entry.newValue ?? null,
+            entry.previousDocumentId ?? null,
+            resolvedNewDocId,
+            entry.recordedByUserId,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
 
-    params.push(userId);
-    const res = await this.db.query<DriverProfileRow>(
-      `
-      UPDATE ${this.db.table('driver_profiles')}
-      SET ${sets.join(', ')}
-      WHERE user_id = $${params.length}
-      RETURNING *
-      `,
-      params,
-    );
-    return mapDriverProfileRow(res.rows[0]);
+    return {
+      profile: mapDriverProfileRow(updatedRow),
+      documentId: newDocumentId,
+    };
   }
 }

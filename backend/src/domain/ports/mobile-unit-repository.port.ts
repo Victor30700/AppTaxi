@@ -4,12 +4,17 @@ import {
   MobileUnit,
 } from '../entities/mobile-unit.entity';
 import { PartnerAffiliateType } from '../enums/fleet.enum';
+import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from './kardex-repository.port';
 
 export interface CreateMobileUnitInput {
   branchId: string;
   mobileNumber: string;
   driverId: string;
   vehicleId: string;
+  primaryVehicleId: string;
   groupId: string;
   mobileTypeId: string;
   driverIsOwner: boolean;
@@ -17,12 +22,15 @@ export interface CreateMobileUnitInput {
   ownerDriverId: string | null;
   entryDate: Date;
   affiliateType: PartnerAffiliateType;
+  vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface UpdateMobileUnitInput {
   mobileNumber?: string;
   driverId?: string;
   vehicleId?: string;
+  primaryVehicleId?: string;
   groupId?: string;
   mobileTypeId?: string;
   driverIsOwner?: boolean;
@@ -31,6 +39,8 @@ export interface UpdateMobileUnitInput {
   entryDate?: Date;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
+  vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface MobileUnitCursor {
