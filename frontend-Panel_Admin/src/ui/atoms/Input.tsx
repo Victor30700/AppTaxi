@@ -18,7 +18,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 /**
- * Campo de texto translúcido con foco luminoso, soporte de solo lectura y toggle de contraseña.
+ * Campo de texto limpio con contraste accesible, soporte de solo lectura y toggle de contraseña navegable por teclado.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   {
@@ -55,7 +55,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {label && (
         <label
           htmlFor={inputId}
-          className="text-[13px] font-medium text-[var(--text-primary)]"
+          className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]"
         >
           {label}
         </label>
@@ -82,17 +82,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
           }
           className={cn(
-            'h-[44px] w-full rounded-[12px] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] backdrop-blur-md transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
+            'h-[46px] w-full rounded-[14px] border text-base sm:text-[14px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-[border-color,background-color,box-shadow] duration-150 focus:outline-none',
             readOnly
               ? 'border-dashed border-[var(--border-dashed)] bg-[var(--bg-input-readonly)] text-[var(--text-secondary)] font-medium'
               : disabled
                 ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-input-disabled)] text-[var(--text-tertiary)]'
-                : 'border-[var(--border-input)] bg-[var(--bg-input)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-[var(--glass-border-strong)] focus:border-[var(--brand-yellow)] focus:ring-2 focus:ring-[var(--focus-ring)]',
+                : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-input-hover)] focus:border-[var(--focus-border)] focus:bg-[var(--bg-input-focus)] focus:ring-4 focus:ring-[var(--focus-ring)]',
             error &&
               !disabled &&
-              'border-[var(--status-danger-dot)] focus:border-[var(--status-danger-dot)] focus:ring-red-500/25',
-            leftIcon ? 'pl-10' : 'pl-3.5',
-            hasRightElement ? 'pr-10' : 'pr-3.5',
+              'border-[var(--status-danger-dot)] focus:border-[var(--status-danger-dot)] focus:ring-red-500/20',
+            leftIcon ? 'pl-10' : 'pl-4',
+            hasRightElement ? 'pr-11' : 'pr-4',
             className,
           )}
           {...props}
@@ -101,17 +101,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         {isPasswordField ? (
           <button
             type="button"
-            tabIndex={-1}
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={
               showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
             }
-            className="absolute right-2.5 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-[var(--glass-pill-bg)] hover:text-[var(--text-primary)] active:scale-95 cursor-pointer"
+            aria-pressed={showPassword}
+            className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] active:scale-95 cursor-pointer"
           >
             {showPassword ? (
-              <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+              <EyeOff className="h-4 w-4" strokeWidth={1.8} />
             ) : (
-              <Eye className="h-4 w-4" strokeWidth={1.75} />
+              <Eye className="h-4 w-4" strokeWidth={1.8} />
             )}
           </button>
         ) : (

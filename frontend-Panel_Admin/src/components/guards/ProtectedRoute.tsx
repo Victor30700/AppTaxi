@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { BrandMark } from '../ui/BrandMark';
+import { BrandMark } from '../../ui';
 
 function SessionLoadingScreen() {
   return (

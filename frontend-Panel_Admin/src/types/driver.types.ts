@@ -59,10 +59,9 @@ export interface CreateDriverPayload {
   branchId?: string;
   firstName: string;
   lastName: string;
-  email?: string;
+  email: string;
   phoneCountryCode?: string;
   phone: string;
-  password: string;
   birthDate: string;
   ciNumber: string;
   ciComplement?: string;
@@ -88,7 +87,7 @@ export interface UpdateDriverPayload {
 
 export interface VerifyDriverPayload {
   status: VerificationStatus;
-  notes?: string;
+  notes: string;
 }
 
 export interface UploadDriverCiResponse {

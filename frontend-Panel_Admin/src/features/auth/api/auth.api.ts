@@ -2,8 +2,14 @@ import { apiRequest, cleanPayload } from '../../../lib/api-client';
 import type {
   AuthMeResponse,
   AuthSessionResponse,
+  ChangePasswordPayload,
+  ChangePasswordResponse,
+  ForgotPasswordPayload,
+  ForgotPasswordResponse,
   HealthResponse,
   LoginPayload,
+  ResetPasswordPayload,
+  ResetPasswordResponse,
   UpdateMePayload,
   UploadAvatarResponse,
   UserSummary,
@@ -48,6 +54,44 @@ export const authApi = {
     return apiRequest<UploadAvatarResponse>('/uploads/profile-avatar', {
       method: 'POST',
       body: formData,
+    });
+  },
+
+  changePassword(
+    payload: ChangePasswordPayload,
+  ): Promise<ChangePasswordResponse> {
+    return apiRequest<ChangePasswordResponse>('/auth/password', {
+      method: 'PATCH',
+      body: {
+        currentPassword: payload.currentPassword,
+        newPassword: payload.newPassword,
+      },
+    });
+  },
+
+  forgotPassword(
+    payload: ForgotPasswordPayload,
+  ): Promise<ForgotPasswordResponse> {
+    return apiRequest<ForgotPasswordResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: {
+        email: payload.email.trim(),
+      },
+      skipAuth: true,
+      skipAuthRefresh: true,
+    });
+  },
+
+  resetPassword(payload: ResetPasswordPayload): Promise<ResetPasswordResponse> {
+    return apiRequest<ResetPasswordResponse>('/auth/reset-password', {
+      method: 'POST',
+      body: {
+        email: payload.email.trim(),
+        code: payload.code.trim(),
+        newPassword: payload.newPassword,
+      },
+      skipAuth: true,
+      skipAuthRefresh: true,
     });
   },
 
