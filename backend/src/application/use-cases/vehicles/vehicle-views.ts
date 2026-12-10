@@ -17,6 +17,7 @@ export interface VehicleModelView {
 }
 
 export interface VehiclePhotoView {
+  id: string;
   tag: string;
   photoUrl: string;
   updatedAt: string;
@@ -35,6 +36,9 @@ export interface VehicleView {
   photoUrl: string | null;
   photos: VehiclePhotoView[];
   status: string;
+  plateVerificationStatus: string;
+  plateVerificationNotes: string | null;
+  plateVerifiedAt: string | null;
   isAssigned: boolean;
   createdAt: string;
   updatedAt: string;
@@ -67,6 +71,7 @@ export interface VehicleListItemView {
   color: string;
   photoUrl: string | null;
   status: string;
+  plateVerificationStatus: string;
   isAssigned: boolean;
 }
 
@@ -91,6 +96,7 @@ export function toVehicleListItemView(vehicle: Vehicle): VehicleListItemView {
     color: vehicle.color,
     photoUrl: vehicle.photoUrl,
     status: vehicle.status,
+    plateVerificationStatus: vehicle.plateVerificationStatus,
     isAssigned: vehicle.isAssigned,
   };
 }
@@ -108,11 +114,17 @@ export function toVehicleView(vehicle: Vehicle): VehicleView {
     color: vehicle.color,
     photoUrl: vehicle.photoUrl,
     photos: vehicle.photos.map((p) => ({
+      id: p.id,
       tag: p.tag,
       photoUrl: p.photoUrl,
       updatedAt: p.updatedAt.toISOString(),
     })),
     status: vehicle.status,
+    plateVerificationStatus: vehicle.plateVerificationStatus,
+    plateVerificationNotes: vehicle.plateVerificationNotes,
+    plateVerifiedAt: vehicle.plateVerifiedAt
+      ? vehicle.plateVerifiedAt.toISOString()
+      : null,
     isAssigned: vehicle.isAssigned,
     createdAt: vehicle.createdAt.toISOString(),
     updatedAt: vehicle.updatedAt.toISOString(),

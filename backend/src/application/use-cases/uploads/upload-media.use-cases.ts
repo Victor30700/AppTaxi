@@ -1,6 +1,14 @@
 import { User } from '../../../domain/entities/user.entity';
 import { VehiclePhotoTag } from '../../../domain/enums/fleet.enum';
-import { UserRole } from '../../../domain/enums/user-role.enum';
+import {
+  DriverDocumentType,
+  DriverKardexType,
+  VehicleKardexType,
+} from '../../../domain/enums/kardex.enum';
+import {
+  UserRole,
+  VerificationStatus,
+} from '../../../domain/enums/user-role.enum';
 import {
   EntityNotFoundException,
   ForbiddenBranchScopeException,
@@ -8,6 +16,10 @@ import {
 } from '../../../domain/exceptions/domain.exception';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
 import { ImageOptimizerPort } from '../../../domain/ports/image-optimizer.port';
+import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from '../../../domain/ports/kardex-repository.port';
 import {
   MediaStoragePort,
   UploadFileInput,
@@ -91,6 +103,7 @@ export class UploadProfileAvatarUseCase {
 export class UploadDriverDocumentUseCase {
   constructor(
     private readonly driverRepo: DriverProfileRepositoryPort,
+    private readonly mobileUnitRepo: MobileUnitRepositoryPort,
     private readonly mediaStorage: MediaStoragePort,
     private readonly imageOptimizer: ImageOptimizerPort,
   ) {}
@@ -100,7 +113,7 @@ export class UploadDriverDocumentUseCase {
     driverUserId: string,
     side: 'ci-front' | 'ci-back',
     file: UploadFileInput,
-  ): Promise<{ path: string; signedUrl: string | null }> {
+  ): Promise<{ documentId: string; path: string; signedUrl: string | null }> {
     validateImage(file);
 
     const driver = await this.driverRepo.findByUserId(driverUserId);
@@ -118,10 +131,24 @@ export class UploadDriverDocumentUseCase {
       throw new ForbiddenBranchScopeException();
     }
 
-    const previousPath =
+    const documentType =
       side === 'ci-front'
+        ? DriverDocumentType.CI_FRONT
+        : DriverDocumentType.CI_BACK;
+
+    const [currentDocs, activeMobile] = await Promise.all([
+      this.driverRepo.findCurrentDocuments(driverUserId),
+      this.mobileUnitRepo.findActiveByDriverId(driverUserId),
+    ]);
+
+    const previousDoc =
+      side === 'ci-front' ? currentDocs.ciFront : currentDocs.ciBack;
+    const previousPath =
+      previousDoc?.storagePath ??
+      (side === 'ci-front'
         ? driver.profile.ciFrontPath
-        : driver.profile.ciBackPath;
+        : driver.profile.ciBackPath);
+
     const optimized = await this.imageOptimizer.optimize(file, 'DOCUMENT_OCR');
     const path = await this.mediaStorage.uploadDriverDocument(
       driver.profile.branchId,
@@ -130,22 +157,68 @@ export class UploadDriverDocumentUseCase {
       optimized,
     );
 
+    const mobileUnitId = activeMobile?.id ?? null;
+    const mobileNumber = activeMobile?.mobileNumber ?? null;
+    const mobileSuffix = mobileNumber ? ` (móvil #${mobileNumber})` : '';
+    const isFront = side === 'ci-front';
+
+    const kardexEntries: CreateDriverKardexEntryInput[] = [
+      {
+        branchId: driver.profile.branchId,
+        mobileUnitId,
+        mobileNumber,
+        movementType: DriverKardexType.DOCUMENT_UPDATE,
+        incomingDriverId: driverUserId,
+        changedField: isFront ? 'ci_front_photo' : 'ci_back_photo',
+        previousValue: previousPath,
+        newValue: path,
+        previousDocumentId: previousDoc?.id ?? null,
+        reason: isFront
+          ? previousPath
+            ? `Actualización de foto anverso de CI del conductor${mobileSuffix}`
+            : `Carga inicial de foto anverso de CI del conductor${mobileSuffix}`
+          : previousPath
+            ? `Actualización de foto reverso de CI del conductor${mobileSuffix}`
+            : `Carga inicial de foto reverso de CI del conductor${mobileSuffix}`,
+        recordedByUserId: actor.id,
+      },
+    ];
+
+    if (driver.profile.verificationStatus !== VerificationStatus.PENDING) {
+      kardexEntries.push({
+        branchId: driver.profile.branchId,
+        mobileUnitId,
+        mobileNumber,
+        movementType: DriverKardexType.VERIFICATION_CHANGE,
+        incomingDriverId: driverUserId,
+        changedField: 'verification_status',
+        previousValue: driver.profile.verificationStatus,
+        newValue: VerificationStatus.PENDING,
+        previousDocumentId: previousDoc?.id ?? null,
+        reason: `Reinicio de verificación de CI por carga de nueva foto de carnet${mobileSuffix}`,
+        recordedByUserId: actor.id,
+      });
+    }
+
+    let documentId: string;
     try {
-      await this.driverRepo.updateDocumentPaths(
+      const result = await this.driverRepo.upsertCiDocument(
         driverUserId,
-        side === 'ci-front' ? { ciFrontPath: path } : { ciBackPath: path },
+        documentType,
+        path,
+        {
+          resetVerification: true,
+          kardexEntries,
+        },
       );
+      documentId = result.documentId;
     } catch (error) {
       await this.mediaStorage.deleteDriverDocument(path);
       throw error;
     }
 
-    if (previousPath && previousPath !== path) {
-      await this.mediaStorage.deleteDriverDocument(previousPath);
-    }
-
     const signedUrl = await this.mediaStorage.getSignedDriverDocumentUrl(path);
-    return { path, signedUrl };
+    return { documentId, path, signedUrl };
   }
 }
 
@@ -162,7 +235,7 @@ export class UploadVehiclePhotoUseCase {
     vehicleId: string,
     tag: VehiclePhotoTag,
     file: UploadFileInput,
-  ): Promise<{ tag: VehiclePhotoTag; photoUrl: string }> {
+  ): Promise<{ photoId: string; tag: VehiclePhotoTag; photoUrl: string }> {
     validateImage(file);
 
     const vehicle = await this.vehicleRepo.findById(vehicleId);
@@ -191,8 +264,12 @@ export class UploadVehiclePhotoUseCase {
       );
     }
 
-    const previousTagPhotoUrl =
-      vehicle.photos.find((photo) => photo.tag === tag)?.photoUrl ?? null;
+    const previousTagPhoto =
+      vehicle.photos.find((photo) => photo.tag === tag) ?? null;
+    const previousTagPhotoUrl = previousTagPhoto?.photoUrl ?? null;
+    const isArchivalTag =
+      tag === VehiclePhotoTag.PLATE || tag === VehiclePhotoTag.FRONT;
+
     const preset = tag === VehiclePhotoTag.PLATE ? 'DOCUMENT_OCR' : 'VEHICLE';
     const optimized = await this.imageOptimizer.optimize(file, preset);
     const photoUrl = await this.mediaStorage.uploadVehiclePhoto(
@@ -202,22 +279,78 @@ export class UploadVehiclePhotoUseCase {
       optimized,
     );
 
+    const kardexEntries: CreateVehicleKardexEntryInput[] = [];
+    if (isArchivalTag) {
+      const activeMobile =
+        await this.mobileUnitRepo.findActiveByVehicleId(vehicleId);
+      const mobileUnitId = activeMobile?.id ?? null;
+      const mobileNumber = activeMobile?.mobileNumber ?? null;
+      const mobileSuffix = mobileNumber ? ` (móvil #${mobileNumber})` : '';
+
+      const isPlate = tag === VehiclePhotoTag.PLATE;
+      kardexEntries.push({
+        branchId: vehicle.branchId,
+        mobileUnitId,
+        mobileNumber,
+        movementType: VehicleKardexType.PHOTO_UPDATE,
+        primaryVehicleId: vehicle.id,
+        changedField: isPlate ? 'plate_photo' : 'front_photo',
+        previousValue: previousTagPhotoUrl,
+        newValue: photoUrl,
+        previousPhotoId: previousTagPhoto?.id ?? null,
+        reason: isPlate
+          ? previousTagPhoto
+            ? `Actualización de foto de placa del vehículo${mobileSuffix}`
+            : `Carga inicial de foto de placa del vehículo${mobileSuffix}`
+          : previousTagPhoto
+            ? `Actualización de foto frontal del vehículo${mobileSuffix}`
+            : `Carga inicial de foto frontal del vehículo${mobileSuffix}`,
+        recordedByUserId: actor.id,
+      });
+
+      if (
+        isPlate &&
+        vehicle.plateVerificationStatus !== VerificationStatus.PENDING
+      ) {
+        kardexEntries.push({
+          branchId: vehicle.branchId,
+          mobileUnitId,
+          mobileNumber,
+          movementType: VehicleKardexType.PLATE_VERIFICATION_CHANGE,
+          primaryVehicleId: vehicle.id,
+          changedField: 'plate_verification_status',
+          previousValue: vehicle.plateVerificationStatus,
+          newValue: VerificationStatus.PENDING,
+          previousPhotoId: previousTagPhoto?.id ?? null,
+          reason: `Reinicio de verificación de placa por carga de nueva foto de placa${mobileSuffix}`,
+          recordedByUserId: actor.id,
+        });
+      }
+    }
+
+    let photoId: string;
     try {
-      await this.vehicleRepo.upsertPhoto(
+      const result = await this.vehicleRepo.upsertPhoto(
         vehicleId,
         tag,
         photoUrl,
-        previousTagPhotoUrl,
+        {
+          previousTagPhotoUrl,
+          archivePrevious: isArchivalTag,
+          resetPlateVerification: tag === VehiclePhotoTag.PLATE,
+          kardexEntries,
+        },
       );
+      photoId = result.photoId;
     } catch (error) {
       await this.mediaStorage.deleteVehiclePhotoByUrl(photoUrl);
       throw error;
     }
 
-    if (previousTagPhotoUrl && previousTagPhotoUrl !== photoUrl) {
+    if (!isArchivalTag && previousTagPhotoUrl && previousTagPhotoUrl !== photoUrl) {
       await this.mediaStorage.deleteVehiclePhotoByUrl(previousTagPhotoUrl);
     }
 
-    return { tag, photoUrl };
+    return { photoId, tag, photoUrl };
   }
 }

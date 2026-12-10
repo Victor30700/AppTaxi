@@ -242,6 +242,7 @@ export class GetVehicleKardexByPlateUseCase {
         year: vehicle.year,
         color: vehicle.color,
         status: vehicle.status,
+        plateVerificationStatus: vehicle.plateVerificationStatus,
         isAssigned: vehicle.isAssigned,
       },
       currentAssignment: activeUnit

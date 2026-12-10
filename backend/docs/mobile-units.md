@@ -263,6 +263,11 @@ No requiere.
     "affiliateType": "SOCIO"
   },
   "isActive": true,
+  "canReceiveTrips": false,
+  "tripBlockingReasons": [
+    "Carnet del conductor pendiente de verificación.",
+    "Placa del vehículo pendiente de verificación."
+  ],
   "createdAt": "2026-11-30T21:00:00.000Z",
   "updatedAt": "2026-11-30T21:00:00.000Z"
 }

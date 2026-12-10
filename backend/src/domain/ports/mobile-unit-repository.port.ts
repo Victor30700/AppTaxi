@@ -4,7 +4,10 @@ import {
   MobileUnit,
 } from '../entities/mobile-unit.entity';
 import { PartnerAffiliateType } from '../enums/fleet.enum';
-import { CreateVehicleKardexEntryInput } from './kardex-repository.port';
+import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from './kardex-repository.port';
 
 export interface CreateMobileUnitInput {
   branchId: string;
@@ -20,6 +23,7 @@ export interface CreateMobileUnitInput {
   entryDate: Date;
   affiliateType: PartnerAffiliateType;
   vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface UpdateMobileUnitInput {
@@ -36,6 +40,7 @@ export interface UpdateMobileUnitInput {
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
   vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface MobileUnitCursor {

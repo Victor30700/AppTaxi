@@ -181,6 +181,15 @@ export class UpdateDriverDto {
   @IsOptional()
   @IsEnum(AffiliateType)
   affiliateType?: AffiliateType;
+
+  @ApiPropertyOptional({
+    example: 'Actualización de número celular a solicitud del conductor',
+    description:
+      'Motivo opcional para los registros automáticos en el kardex de conductores. Si se omite, se genera un motivo descriptivo por cada campo editado.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class VerifyDriverDto {

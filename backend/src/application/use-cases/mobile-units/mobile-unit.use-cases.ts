@@ -1,6 +1,9 @@
 import { User } from '../../../domain/entities/user.entity';
 import { PartnerAffiliateType } from '../../../domain/enums/fleet.enum';
-import { VehicleKardexType } from '../../../domain/enums/kardex.enum';
+import {
+  DriverKardexType,
+  VehicleKardexType,
+} from '../../../domain/enums/kardex.enum';
 import { UserRole } from '../../../domain/enums/user-role.enum';
 import { VehicleStatus } from '../../../domain/enums/vehicle-status.enum';
 import {
@@ -11,7 +14,10 @@ import {
 } from '../../../domain/exceptions/domain.exception';
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
-import { CreateVehicleKardexEntryInput } from '../../../domain/ports/kardex-repository.port';
+import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from '../../../domain/ports/kardex-repository.port';
 import {
   MobileUnitCursor,
   MobileUnitRepositoryPort,
@@ -281,6 +287,19 @@ export class CreateMobileUnitUseCase {
           incomingVehicleId: vehicle.id,
           reason:
             customReason ?? `Asignación de vehículo al móvil #${mobileNumber}`,
+          recordedByUserId: actor.id,
+        },
+      ],
+      driverKardexEntries: [
+        {
+          branchId: targetBranchId,
+          mobileNumber,
+          previousMobileNumber: null,
+          movementType: DriverKardexType.ENTRY,
+          incomingDriverId: driver.user.id,
+          outgoingDriverId: null,
+          reason:
+            customReason ?? `Asignación de conductor al móvil #${mobileNumber}`,
           recordedByUserId: actor.id,
         },
       ],
@@ -578,11 +597,13 @@ export class UpdateMobileUnitUseCase {
 
     const customReason = command.reason?.trim() || null;
     const vehicleKardexEntries: CreateVehicleKardexEntryInput[] = [];
+    const driverKardexEntries: CreateDriverKardexEntryInput[] = [];
     let nextPrimaryVehicleId = existing.primaryVehicleId;
 
     const isDeactivating = existing.isActive && !nextIsActive;
     const isReactivating = !existing.isActive && nextIsActive;
     const vehicleChanged = nextVehicleId !== existing.vehicleId;
+    const driverChanged = nextDriverId !== existing.driverId;
     const mobileNumberChanged = nextMobileNumber !== existing.mobileNumber;
 
     if (isDeactivating) {
@@ -598,6 +619,19 @@ export class UpdateMobileUnitUseCase {
         incomingVehicleId: null,
         reason:
           customReason ?? `Baja de vehículo del móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+      driverKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: DriverKardexType.EXIT,
+        incomingDriverId: null,
+        outgoingDriverId: existing.driverId,
+        reason:
+          customReason ?? `Retiro de conductor del móvil #${nextMobileNumber}`,
         recordedByUserId: actor.id,
       });
     } else if (isReactivating) {
@@ -617,6 +651,20 @@ export class UpdateMobileUnitUseCase {
         reason:
           customReason ??
           `Reactivación y asignación de vehículo al móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+      driverKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: DriverKardexType.ENTRY,
+        incomingDriverId: nextDriverId,
+        outgoingDriverId: null,
+        reason:
+          customReason ??
+          `Reactivación y asignación de conductor al móvil #${nextMobileNumber}`,
         recordedByUserId: actor.id,
       });
     } else if (nextIsActive) {
@@ -669,6 +717,20 @@ export class UpdateMobileUnitUseCase {
         }
       }
 
+      if (driverChanged) {
+        driverKardexEntries.push({
+          branchId: existing.branchId,
+          mobileNumber: nextMobileNumber,
+          previousMobileNumber: null,
+          movementType: DriverKardexType.SWAP,
+          incomingDriverId: nextDriverId,
+          outgoingDriverId: existing.driverId,
+          reason:
+            customReason ?? `Cambio de conductor en móvil #${nextMobileNumber}`,
+          recordedByUserId: actor.id,
+        });
+      }
+
       if (mobileNumberChanged) {
         vehicleKardexEntries.push({
           branchId: existing.branchId,
@@ -678,6 +740,18 @@ export class UpdateMobileUnitUseCase {
           primaryVehicleId: nextPrimaryVehicleId,
           outgoingVehicleId: null,
           incomingVehicleId: nextVehicleId,
+          reason:
+            customReason ??
+            `Cambio de número de móvil de #${existing.mobileNumber} a #${nextMobileNumber}`,
+          recordedByUserId: actor.id,
+        });
+        driverKardexEntries.push({
+          branchId: existing.branchId,
+          mobileNumber: nextMobileNumber,
+          previousMobileNumber: existing.mobileNumber,
+          movementType: DriverKardexType.MOBILE_NUMBER_CHANGE,
+          incomingDriverId: nextDriverId,
+          outgoingDriverId: null,
           reason:
             customReason ??
             `Cambio de número de móvil de #${existing.mobileNumber} a #${nextMobileNumber}`,
@@ -706,6 +780,7 @@ export class UpdateMobileUnitUseCase {
         affiliateType: command.affiliateType,
         isActive: command.isActive,
         vehicleKardexEntries,
+        driverKardexEntries,
       },
       existing.vehicleId,
     );

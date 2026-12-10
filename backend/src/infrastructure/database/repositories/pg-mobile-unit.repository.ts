@@ -5,6 +5,8 @@ import {
   MobileUnit,
 } from '../../../domain/entities/mobile-unit.entity';
 import { PartnerAffiliateType } from '../../../domain/enums/fleet.enum';
+import { VerificationStatus } from '../../../domain/enums/user-role.enum';
+import { VehicleStatus } from '../../../domain/enums/vehicle-status.enum';
 import {
   CreateMobileUnitInput,
   MobileUnitFilter,
@@ -54,6 +56,7 @@ interface MobileUnitRow {
   driver_ci_number: string;
   driver_ci_complement: string | null;
   driver_ci_issued_dept: string;
+  driver_verification_status: VerificationStatus;
   vehicle_id: string;
   vehicle_plate: string;
   vehicle_brand_name: string;
@@ -61,6 +64,8 @@ interface MobileUnitRow {
   vehicle_year: number;
   vehicle_color: string;
   vehicle_photo_url: string | null;
+  vehicle_status: VehicleStatus;
+  vehicle_plate_verification_status: VerificationStatus;
   primary_vehicle_id: string;
   primary_vehicle_plate: string;
   primary_vehicle_brand_name: string;
@@ -122,6 +127,7 @@ function mapMobileUnitRow(row: MobileUnitRow): MobileUnit {
     driverLastName: row.driver_last_name,
     driverPhone: row.driver_phone,
     driverCiFormatted: `${ciBase} ${row.driver_ci_issued_dept}`,
+    driverVerificationStatus: row.driver_verification_status,
     vehicleId: row.vehicle_id,
     vehiclePlate: row.vehicle_plate,
     vehicleBrandName: row.vehicle_brand_name,
@@ -129,6 +135,8 @@ function mapMobileUnitRow(row: MobileUnitRow): MobileUnit {
     vehicleYear: Number(row.vehicle_year),
     vehicleColor: row.vehicle_color,
     vehiclePhotoUrl: row.vehicle_photo_url,
+    vehicleStatus: row.vehicle_status,
+    vehiclePlateVerificationStatus: row.vehicle_plate_verification_status,
     primaryVehicleId: row.primary_vehicle_id,
     primaryVehiclePlate: row.primary_vehicle_plate,
     primaryVehicleBrandName: row.primary_vehicle_brand_name,
@@ -180,12 +188,15 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         dp.ci_number AS driver_ci_number,
         dp.ci_complement AS driver_ci_complement,
         dp.ci_issued_dept AS driver_ci_issued_dept,
+        dp.verification_status AS driver_verification_status,
         v.plate AS vehicle_plate,
         vb.name AS vehicle_brand_name,
         vm.name AS vehicle_model_name,
         v.year AS vehicle_year,
         v.color AS vehicle_color,
         v.photo_url AS vehicle_photo_url,
+        v.status AS vehicle_status,
+        v.plate_verification_status AS vehicle_plate_verification_status,
         pv.plate AS primary_vehicle_plate,
         pvb.name AS primary_vehicle_brand_name,
         pvm.name AS primary_vehicle_model_name,
@@ -480,6 +491,30 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
           ],
         );
       }
+
+      for (const entry of input.driverKardexEntries ?? []) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('driver_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, incoming_driver_id, outgoing_driver_id,
+            reason, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `,
+          [
+            entry.branchId,
+            createdId,
+            entry.mobileNumber,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.incomingDriverId ?? null,
+            entry.outgoingDriverId ?? null,
+            entry.reason,
+            entry.recordedByUserId,
+          ],
+        );
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -607,6 +642,30 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
             entry.primaryVehicleId,
             entry.outgoingVehicleId ?? null,
             entry.incomingVehicleId ?? null,
+            entry.reason,
+            entry.recordedByUserId,
+          ],
+        );
+      }
+
+      for (const entry of input.driverKardexEntries ?? []) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('driver_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, incoming_driver_id, outgoing_driver_id,
+            reason, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `,
+          [
+            entry.branchId,
+            id,
+            entry.mobileNumber,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.incomingDriverId ?? null,
+            entry.outgoingDriverId ?? null,
             entry.reason,
             entry.recordedByUserId,
           ],

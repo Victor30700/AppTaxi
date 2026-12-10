@@ -1,4 +1,6 @@
 import { PartnerAffiliateType } from '../enums/fleet.enum';
+import { VerificationStatus } from '../enums/user-role.enum';
+import { VehicleStatus } from '../enums/vehicle-status.enum';
 
 export interface MobileGroupProps {
   id: string;
@@ -63,6 +65,7 @@ export interface MobileUnitProps {
   driverLastName: string;
   driverPhone: string;
   driverCiFormatted: string;
+  driverVerificationStatus: VerificationStatus;
   vehicleId: string;
   vehiclePlate: string;
   vehicleBrandName: string;
@@ -70,6 +73,8 @@ export interface MobileUnitProps {
   vehicleYear: number;
   vehicleColor: string;
   vehiclePhotoUrl: string | null;
+  vehicleStatus: VehicleStatus;
+  vehiclePlateVerificationStatus: VerificationStatus;
   primaryVehicleId: string;
   primaryVehiclePlate: string;
   primaryVehicleBrandName: string;
@@ -101,6 +106,7 @@ export class MobileUnit {
   readonly driverLastName: string;
   readonly driverPhone: string;
   readonly driverCiFormatted: string;
+  readonly driverVerificationStatus: VerificationStatus;
   readonly vehicleId: string;
   readonly vehiclePlate: string;
   readonly vehicleBrandName: string;
@@ -108,6 +114,8 @@ export class MobileUnit {
   readonly vehicleYear: number;
   readonly vehicleColor: string;
   readonly vehiclePhotoUrl: string | null;
+  readonly vehicleStatus: VehicleStatus;
+  readonly vehiclePlateVerificationStatus: VerificationStatus;
   readonly primaryVehicleId: string;
   readonly primaryVehiclePlate: string;
   readonly primaryVehicleBrandName: string;
@@ -138,6 +146,7 @@ export class MobileUnit {
     this.driverLastName = props.driverLastName;
     this.driverPhone = props.driverPhone;
     this.driverCiFormatted = props.driverCiFormatted;
+    this.driverVerificationStatus = props.driverVerificationStatus;
     this.vehicleId = props.vehicleId;
     this.vehiclePlate = props.vehiclePlate;
     this.vehicleBrandName = props.vehicleBrandName;
@@ -145,6 +154,8 @@ export class MobileUnit {
     this.vehicleYear = props.vehicleYear;
     this.vehicleColor = props.vehicleColor;
     this.vehiclePhotoUrl = props.vehiclePhotoUrl;
+    this.vehicleStatus = props.vehicleStatus;
+    this.vehiclePlateVerificationStatus = props.vehiclePlateVerificationStatus;
     this.primaryVehicleId = props.primaryVehicleId;
     this.primaryVehiclePlate = props.primaryVehiclePlate;
     this.primaryVehicleBrandName = props.primaryVehicleBrandName;
