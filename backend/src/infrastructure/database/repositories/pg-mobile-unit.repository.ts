@@ -61,6 +61,10 @@ interface MobileUnitRow {
   vehicle_year: number;
   vehicle_color: string;
   vehicle_photo_url: string | null;
+  primary_vehicle_id: string;
+  primary_vehicle_plate: string;
+  primary_vehicle_brand_name: string;
+  primary_vehicle_model_name: string;
   group_id: string;
   group_code: string;
   group_name: string;
@@ -125,6 +129,10 @@ function mapMobileUnitRow(row: MobileUnitRow): MobileUnit {
     vehicleYear: Number(row.vehicle_year),
     vehicleColor: row.vehicle_color,
     vehiclePhotoUrl: row.vehicle_photo_url,
+    primaryVehicleId: row.primary_vehicle_id,
+    primaryVehiclePlate: row.primary_vehicle_plate,
+    primaryVehicleBrandName: row.primary_vehicle_brand_name,
+    primaryVehicleModelName: row.primary_vehicle_model_name,
     groupId: row.group_id,
     groupCode: row.group_code,
     groupName: row.group_name,
@@ -178,6 +186,9 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         v.year AS vehicle_year,
         v.color AS vehicle_color,
         v.photo_url AS vehicle_photo_url,
+        pv.plate AS primary_vehicle_plate,
+        pvb.name AS primary_vehicle_brand_name,
+        pvm.name AS primary_vehicle_model_name,
         mg.code AS group_code,
         mg.name AS group_name,
         mt.name AS mobile_type_name,
@@ -193,6 +204,9 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       INNER JOIN ${this.db.table('vehicles')} v ON v.id = mu.vehicle_id
       INNER JOIN ${this.db.table('vehicle_brands')} vb ON vb.id = v.brand_id
       INNER JOIN ${this.db.table('vehicle_models')} vm ON vm.id = v.model_id
+      INNER JOIN ${this.db.table('vehicles')} pv ON pv.id = mu.primary_vehicle_id
+      INNER JOIN ${this.db.table('vehicle_brands')} pvb ON pvb.id = pv.brand_id
+      INNER JOIN ${this.db.table('vehicle_models')} pvm ON pvm.id = pv.model_id
       INNER JOIN ${this.db.table('mobile_groups')} mg ON mg.id = mu.group_id
       INNER JOIN ${this.db.table('mobile_types')} mt ON mt.id = mu.mobile_type_id
       LEFT JOIN ${this.db.table('partners')} p ON p.id = mu.owner_partner_id
@@ -414,10 +428,10 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       const inserted = await client.query<{ id: string }>(
         `
         INSERT INTO ${this.db.table('mobile_units')} (
-          branch_id, mobile_number, driver_id, vehicle_id, group_id, mobile_type_id,
+          branch_id, mobile_number, driver_id, vehicle_id, primary_vehicle_id, group_id, mobile_type_id,
           driver_is_owner, owner_partner_id, owner_driver_id, entry_date, affiliate_type
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING id
         `,
         [
@@ -425,6 +439,7 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
           input.mobileNumber,
           input.driverId,
           input.vehicleId,
+          input.primaryVehicleId,
           input.groupId,
           input.mobileTypeId,
           input.driverIsOwner,
@@ -440,6 +455,31 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         `UPDATE ${this.db.table('vehicles')} SET is_assigned = TRUE WHERE id = $1`,
         [input.vehicleId],
       );
+
+      for (const entry of input.vehicleKardexEntries ?? []) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('vehicle_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, primary_vehicle_id, outgoing_vehicle_id, incoming_vehicle_id,
+            reason, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          `,
+          [
+            entry.branchId,
+            createdId,
+            entry.mobileNumber,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.primaryVehicleId,
+            entry.outgoingVehicleId ?? null,
+            entry.incomingVehicleId ?? null,
+            entry.reason,
+            entry.recordedByUserId,
+          ],
+        );
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -478,6 +518,10 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
       if (input.vehicleId !== undefined) {
         params.push(input.vehicleId);
         sets.push(`vehicle_id = $${params.length}`);
+      }
+      if (input.primaryVehicleId !== undefined) {
+        params.push(input.primaryVehicleId);
+        sets.push(`primary_vehicle_id = $${params.length}`);
       }
       if (input.groupId !== undefined) {
         params.push(input.groupId);
@@ -541,6 +585,31 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
         await client.query(
           `UPDATE ${this.db.table('vehicles')} SET is_assigned = TRUE WHERE id = $1`,
           [nextVehicleId],
+        );
+      }
+
+      for (const entry of input.vehicleKardexEntries ?? []) {
+        await client.query(
+          `
+          INSERT INTO ${this.db.table('vehicle_kardex')} (
+            branch_id, mobile_unit_id, mobile_number, previous_mobile_number,
+            movement_type, primary_vehicle_id, outgoing_vehicle_id, incoming_vehicle_id,
+            reason, recorded_by_user_id
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          `,
+          [
+            entry.branchId,
+            id,
+            entry.mobileNumber,
+            entry.previousMobileNumber ?? null,
+            entry.movementType,
+            entry.primaryVehicleId,
+            entry.outgoingVehicleId ?? null,
+            entry.incomingVehicleId ?? null,
+            entry.reason,
+            entry.recordedByUserId,
+          ],
         );
       }
 

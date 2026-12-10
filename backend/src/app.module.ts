@@ -4,6 +4,7 @@ import { AppController } from './api/app.controller';
 import { AuthController } from './api/controllers/auth.controller';
 import { BranchesController } from './api/controllers/branches.controller';
 import { DriversController } from './api/controllers/drivers.controller';
+import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
 import { UploadsController } from './api/controllers/uploads.controller';
@@ -27,6 +28,10 @@ import { ListDriversUseCase } from './application/use-cases/drivers/list-drivers
 import { RegisterDriverUseCase } from './application/use-cases/drivers/register-driver.use-case';
 import { UpdateDriverUseCase } from './application/use-cases/drivers/update-driver.use-case';
 import { VerifyDriverUseCase } from './application/use-cases/drivers/verify-driver.use-case';
+import {
+  GetVehicleKardexByPlateUseCase,
+  ListVehicleKardexUseCase,
+} from './application/use-cases/kardex/vehicle-kardex.use-cases';
 import {
   CreateMobileGroupUseCase,
   CreateMobileTypeUseCase,
@@ -72,6 +77,7 @@ import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
 import { EmailSenderPort } from './domain/ports/email-sender.port';
 import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
+import { KardexRepositoryPort } from './domain/ports/kardex-repository.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
@@ -84,6 +90,7 @@ import { SupabaseAuthAdapter } from './infrastructure/auth/supabase-auth.adapter
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { PgBranchRepository } from './infrastructure/database/repositories/pg-branch.repository';
 import { PgDriverProfileRepository } from './infrastructure/database/repositories/pg-driver-profile.repository';
+import { PgKardexRepository } from './infrastructure/database/repositories/pg-kardex.repository';
 import { PgMobileUnitRepository } from './infrastructure/database/repositories/pg-mobile-unit.repository';
 import { PgPartnerRepository } from './infrastructure/database/repositories/pg-partner.repository';
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
@@ -107,6 +114,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     VehiclesController,
     PartnersController,
     MobileUnitsController,
+    KardexController,
     UploadsController,
   ],
   providers: [
@@ -137,6 +145,10 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     {
       provide: MobileUnitRepositoryPort,
       useClass: PgMobileUnitRepository,
+    },
+    {
+      provide: KardexRepositoryPort,
+      useClass: PgKardexRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
@@ -582,6 +594,25 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         DriverProfileRepositoryPort,
         VehicleRepositoryPort,
         PartnerRepositoryPort,
+      ],
+    },
+    {
+      provide: ListVehicleKardexUseCase,
+      useFactory: (kardex: KardexRepositoryPort) =>
+        new ListVehicleKardexUseCase(kardex),
+      inject: [KardexRepositoryPort],
+    },
+    {
+      provide: GetVehicleKardexByPlateUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+      ) => new GetVehicleKardexByPlateUseCase(vehicles, mobileUnits, kardex),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
       ],
     },
 

@@ -131,6 +131,15 @@ export class CreateMobileUnitDto {
   @ApiProperty({ enum: PartnerAffiliateType, example: PartnerAffiliateType.SOCIO })
   @IsEnum(PartnerAffiliateType)
   affiliateType!: PartnerAffiliateType;
+
+  @ApiPropertyOptional({
+    example: 'Asignación inicial de vehículo al móvil #15',
+    description:
+      'Motivo opcional para el registro automático en el kardex de vehículos. Si se omite, se genera un motivo por defecto.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class UpdateMobileUnitDto {
@@ -200,6 +209,25 @@ export class UpdateMobileUnitDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description:
+      'Solo aplica cuando cambia vehicleId: true registra un reemplazo temporal conservando el vehículo principal; false (por defecto) realiza un cambio definitivo actualizando el vehículo principal.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isTemporaryVehicleReplacement?: boolean;
+
+  @ApiPropertyOptional({
+    example: 'Vehículo principal en mantenimiento mecánico',
+    description:
+      'Motivo opcional para el registro automático en el kardex de vehículos. Si se omite, se genera un motivo por defecto según la acción realizada.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class ListMobileUnitsQueryDto {

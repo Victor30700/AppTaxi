@@ -195,13 +195,14 @@ No requiere.
   "ownerPartnerId": null,
   "ownerDriverId": null,
   "entryDate": "2026-11-30",
-  "affiliateType": "SOCIO"
+  "affiliateType": "SOCIO",
+  "reason": "Asignación inicial de vehículo al móvil #15"
 }
 ```
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
 - `mobileNumber` (`string`, requerido, único entre móviles activos de la sucursal).
 - `driverId` (`uuid`, requerido): conductor activo y sin móvil activo asignado.
-- `vehicleId` (`uuid`, requerido): vehículo `ACTIVE` y `isAssigned = false` (al crearse se marca automáticamente `isAssigned = true`).
+- `vehicleId` (`uuid`, requerido): vehículo `ACTIVE` y `isAssigned = false` (al crearse se marca automáticamente `isAssigned = true` y `primaryVehicle` igual a este vehículo).
 - `groupId` (`uuid`, requerido): ID de `mobile_groups`.
 - `mobileTypeId` (`uuid`, requerido): ID único de `mobile_types`.
 - `driverIsOwner` (`boolean`, requerido): `true` si el propietario es el mismo conductor; `false` si pertenece a otra persona (socio externo o bien otro conductor ya registrado).
@@ -209,6 +210,7 @@ No requiere.
 - `ownerDriverId` (`uuid | null`): ID de conductor propietario (`users.id`) cuando `driverIsOwner = false` y el propietario es otro conductor ya registrado en la misma sucursal (sin necesidad de duplicarlo en `partners`). Mutuamente excluyente con `ownerPartnerId`.
 - `entryDate` (`YYYY-MM-DD`, requerido): fecha de ingreso.
 - `affiliateType` (`"SOCIO" | "INQUILINO"`, requerido).
+- `reason` (`string`, opcional): motivo para el registro automático `ENTRY` en el **Kardex de Vehículos** (si se omite, se registra `"Asignación de vehículo al móvil #<N>"`).
 
 ### Respuesta (`201 Created`)
 ```json
@@ -232,6 +234,12 @@ No requiere.
     "year": 2021,
     "color": "Blanco Perla",
     "photoUrl": "https://..."
+  },
+  "primaryVehicle": {
+    "id": "uuid",
+    "plate": "2458-XYZ",
+    "brandName": "Toyota",
+    "modelName": "Corolla"
   },
   "group": {
     "id": "uuid",
@@ -373,10 +381,12 @@ Todos los campos son opcionales:
   "ownerDriverId": null,
   "entryDate": "2026-11-30",
   "affiliateType": "INQUILINO",
-  "isActive": false
+  "isActive": false,
+  "isTemporaryVehicleReplacement": false,
+  "reason": "Cambio definitivo de vehículo por renovación"
 }
 ```
-*(Cambiar `vehicleId` o poner `isActive: false` libera automáticamente `isAssigned = false` en el vehículo anterior.)*
+*(Cambiar `vehicleId` o poner `isActive: false` libera automáticamente `isAssigned = false` en el vehículo anterior y registra automáticamente el movimiento en el **Kardex de Vehículos**. Si `isTemporaryVehicleReplacement: true`, se registra `TEMP_REPLACEMENT` y se conserva `primaryVehicle`; si se vuelve al `primaryVehicle`, se detecta automáticamente `RETURN_TO_PRIMARY`.)*
 
 ### Respuesta (`200 OK`)
 Objeto `MobileUnitView` actualizado.

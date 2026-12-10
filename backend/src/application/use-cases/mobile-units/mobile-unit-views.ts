@@ -41,6 +41,12 @@ export interface MobileUnitView {
     color: string;
     photoUrl: string | null;
   };
+  primaryVehicle: {
+    id: string;
+    plate: string;
+    brandName: string;
+    modelName: string;
+  };
   group: {
     id: string;
     code: string;
@@ -141,6 +147,12 @@ export function toMobileUnitView(unit: MobileUnit): MobileUnitView {
       year: unit.vehicleYear,
       color: unit.vehicleColor,
       photoUrl: unit.vehiclePhotoUrl,
+    },
+    primaryVehicle: {
+      id: unit.primaryVehicleId,
+      plate: unit.primaryVehiclePlate,
+      brandName: unit.primaryVehicleBrandName,
+      modelName: unit.primaryVehicleModelName,
     },
     group: {
       id: unit.groupId,

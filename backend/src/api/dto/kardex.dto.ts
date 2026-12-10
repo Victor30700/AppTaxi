@@ -1,0 +1,145 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import { VehicleKardexType } from '../../domain/enums/kardex.enum';
+
+export class ListVehicleKardexQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Filtro opcional de sucursal para ADMIN. Para BRANCH_ADMIN se aplica automáticamente su sucursal.',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
+  @ApiPropertyOptional({
+    example: '2458-XYZ',
+    description:
+      'Búsqueda parcial (sin distinguir mayúsculas) por placa en vehículo principal, entrante o saliente.',
+  })
+  @IsOptional()
+  @IsString()
+  plate?: string;
+
+  @ApiPropertyOptional({
+    example: 'Toyota Corolla',
+    description:
+      'Búsqueda parcial (sin distinguir mayúsculas) por marca o modelo en vehículo principal, entrante o saliente.',
+  })
+  @IsOptional()
+  @IsString()
+  brandModel?: string;
+
+  @ApiPropertyOptional({
+    example: 'móvil #15',
+    description: 'Búsqueda parcial (sin distinguir mayúsculas) por motivo del movimiento.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiPropertyOptional({
+    enum: VehicleKardexType,
+    description: 'Filtro opcional por tipo de movimiento del kardex.',
+  })
+  @IsOptional()
+  @IsEnum(VehicleKardexType)
+  movementType?: VehicleKardexType;
+
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Fecha inicial opcional (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'Fecha final opcional inclusive (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página.',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25).',
+    example: 25,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class VehicleKardexByPlateQueryDto {
+  @ApiProperty({
+    example: '2458-XYZ',
+    description: 'Placa obligatoria del vehículo a consultar (normalizada sin distinguir guiones ni mayúsculas).',
+  })
+  @IsString()
+  @IsNotEmpty()
+  plate!: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Fecha inicial opcional (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'Fecha final opcional inclusive (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Token cursor Base64URL devuelto en pagination.nextCursor para obtener la siguiente página.',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cantidad de registros por página (recomendado: 25, 50 o 100; default 25).',
+    example: 25,
+    default: 25,
+    minimum: 1,
+    maximum: 100,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}

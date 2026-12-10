@@ -70,6 +70,10 @@ export interface MobileUnitProps {
   vehicleYear: number;
   vehicleColor: string;
   vehiclePhotoUrl: string | null;
+  primaryVehicleId: string;
+  primaryVehiclePlate: string;
+  primaryVehicleBrandName: string;
+  primaryVehicleModelName: string;
   groupId: string;
   groupCode: string;
   groupName: string;
@@ -104,6 +108,10 @@ export class MobileUnit {
   readonly vehicleYear: number;
   readonly vehicleColor: string;
   readonly vehiclePhotoUrl: string | null;
+  readonly primaryVehicleId: string;
+  readonly primaryVehiclePlate: string;
+  readonly primaryVehicleBrandName: string;
+  readonly primaryVehicleModelName: string;
   readonly groupId: string;
   readonly groupCode: string;
   readonly groupName: string;
@@ -137,6 +145,10 @@ export class MobileUnit {
     this.vehicleYear = props.vehicleYear;
     this.vehicleColor = props.vehicleColor;
     this.vehiclePhotoUrl = props.vehiclePhotoUrl;
+    this.primaryVehicleId = props.primaryVehicleId;
+    this.primaryVehiclePlate = props.primaryVehiclePlate;
+    this.primaryVehicleBrandName = props.primaryVehicleBrandName;
+    this.primaryVehicleModelName = props.primaryVehicleModelName;
     this.groupId = props.groupId;
     this.groupCode = props.groupCode;
     this.groupName = props.groupName;
