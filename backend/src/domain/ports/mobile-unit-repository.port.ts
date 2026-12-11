@@ -73,7 +73,26 @@ export abstract class MobileUnitRepositoryPort {
   abstract findAllGroups(): Promise<MobileGroup[]>;
   abstract findGroupById(id: string): Promise<MobileGroup | null>;
   abstract findGroupByCode(code: string): Promise<MobileGroup | null>;
-  abstract createGroup(code: string, name: string): Promise<MobileGroup>;
+  abstract findOverlappingGroupRange(
+    rangeStart: number,
+    rangeEnd: number,
+    excludeId?: string,
+  ): Promise<MobileGroup | null>;
+  abstract createGroup(
+    code: string,
+    name: string,
+    rangeStart: number | null,
+    rangeEnd: number | null,
+  ): Promise<MobileGroup>;
+  abstract updateGroup(
+    id: string,
+    input: {
+      name?: string;
+      rangeStart?: number | null;
+      rangeEnd?: number | null;
+      isActive?: boolean;
+    },
+  ): Promise<MobileGroup | null>;
 
   abstract findAllTypes(): Promise<MobileType[]>;
   abstract findTypeById(id: string): Promise<MobileType | null>;
