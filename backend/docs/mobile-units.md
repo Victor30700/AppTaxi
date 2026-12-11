@@ -19,8 +19,8 @@ No requiere.
 ### Respuesta (`200 OK`)
 ```json
 [
-  { "id": "uuid", "code": "A", "name": "Grupo A", "isActive": true },
-  { "id": "uuid", "code": "B", "name": "Grupo B", "isActive": true }
+  { "id": "uuid", "code": "A", "name": "Grupo A", "rangeStart": 0, "rangeEnd": 17, "rangeLabel": "00-17", "isActive": true },
+  { "id": "uuid", "code": "B", "name": "Grupo B", "rangeStart": 18, "rangeEnd": 34, "rangeLabel": "18-34", "isActive": true }
 ]
 ```
 
@@ -33,15 +33,15 @@ No requiere.
 
 ---
 
-## 2. Crear grupo de móvil
+## 2. Crear / Editar grupo de móvil
 
-- **Método y ruta:** `POST /api/v1/mobile-groups`
-- **Quién puede usarlo:** `ADMIN` y `BRANCH_ADMIN`.
-- **Headers:**
-  - `Authorization: Bearer <accessToken>`
-  - `Content-Type: application/json`
+> **Decisión de producto (Grupos flexibles):** La operación utiliza **grupos con numeración flexible** (sin rangos fijos obligatorios). Cualquier número de móvil puede pertenecer a cualquier grupo para permitir balancear turnos sin obligar a cambiar el número pintado en el vehículo. El frontend **NO debe enviar** `rangeStart` ni `rangeEnd` (quedan en `null` por defecto) y **no requiere cambios** en los formularios de creación/edición de móviles. Los campos `rangeStart`/`rangeEnd` se conservan en el backend únicamente como soporte opcional a futuro.
 
-### Body
+- **Crear:** `POST /api/v1/mobile-groups` (`ADMIN`, `BRANCH_ADMIN`)
+- **Editar:** `PATCH /api/v1/mobile-groups/:id` (`ADMIN`, `BRANCH_ADMIN`) — permite actualizar `name` e `isActive` (y opcionalmente `rangeStart`/`rangeEnd` solo si a futuro se activara el modo por rangos).
+- **Números disponibles:** `GET /api/v1/mobile-units/available-numbers` sigue funcionando igual con `branchId`, `from` (ahora soporta `>= 0`) y `to` (el parámetro `groupId` es estrictamente opcional).
+
+### Body (`POST`)
 ```json
 {
   "code": "AA",
@@ -49,7 +49,8 @@ No requiere.
 }
 ```
 - `code` (`string`, requerido, único).
-- `name` (`string`, opcional; por defecto `"Grupo <code >"`).
+- `name` (`string`, opcional; por defecto `"Grupo <code>"`).
+- `rangeStart` / `rangeEnd` (`number | null`, **opcionales — no enviar desde frontend** en modo flexible).
 
 ### Respuesta (`201 Created`)
 ```json
@@ -57,6 +58,9 @@ No requiere.
   "id": "uuid",
   "code": "AA",
   "name": "Grupo AA",
+  "rangeStart": null,
+  "rangeEnd": null,
+  "rangeLabel": null,
   "isActive": true
 }
 ```
