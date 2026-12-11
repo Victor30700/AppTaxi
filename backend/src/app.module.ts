@@ -11,6 +11,7 @@ import { UploadsController } from './api/controllers/uploads.controller';
 import { UsersController } from './api/controllers/users.controller';
 import { VehicleCatalogController } from './api/controllers/vehicle-catalog.controller';
 import { VehiclesController } from './api/controllers/vehicles.controller';
+import { ZonesController } from './api/controllers/zones.controller';
 import { AllExceptionsFilter } from './api/filters/all-exceptions.filter';
 import { RolesGuard } from './api/guards/roles.guard';
 import { SupabaseAuthGuard } from './api/guards/supabase-auth.guard';
@@ -77,6 +78,14 @@ import {
   ListVehicleBrandsUseCase,
   ListVehicleModelsUseCase,
 } from './application/use-cases/vehicles/vehicle-catalog.use-cases';
+import {
+  CreateZoneUseCase,
+  DeleteZoneUseCase,
+  GetZoneByIdUseCase,
+  ListZonesUseCase,
+  LookupZoneByPointUseCase,
+  UpdateZoneUseCase,
+} from './application/use-cases/zones/zone.use-cases';
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
@@ -91,6 +100,7 @@ import { PasswordResetRepositoryPort } from './domain/ports/password-reset-repos
 import { UserRepositoryPort } from './domain/ports/user-repository.port';
 import { VehicleCatalogRepositoryPort } from './domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from './domain/ports/vehicle-repository.port';
+import { ZoneRepositoryPort } from './domain/ports/zone-repository.port';
 import { SupabaseAuthAdapter } from './infrastructure/auth/supabase-auth.adapter';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { PgBranchRepository } from './infrastructure/database/repositories/pg-branch.repository';
@@ -103,6 +113,7 @@ import { PgPasswordResetRepository } from './infrastructure/database/repositorie
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
+import { PgZoneRepository } from './infrastructure/database/repositories/pg-zone.repository';
 import { BrevoEmailAdapter } from './infrastructure/email/brevo-email.adapter';
 import { SharpImageOptimizerAdapter } from './infrastructure/media/sharp-image-optimizer.adapter';
 import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storage.adapter';
@@ -121,6 +132,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     MobileUnitsController,
     KardexController,
     UploadsController,
+    ZonesController,
   ],
   providers: [
     // Bindings de Puertos (domain) -> Adaptadores (infrastructure)
@@ -154,6 +166,10 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     {
       provide: KardexRepositoryPort,
       useClass: PgKardexRepository,
+    },
+    {
+      provide: ZoneRepositoryPort,
+      useClass: PgZoneRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
@@ -677,6 +693,40 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         KardexRepositoryPort,
         MediaStoragePort,
       ],
+    },
+    {
+      provide: ListZonesUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new ListZonesUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: GetZoneByIdUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new GetZoneByIdUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: CreateZoneUseCase,
+      useFactory: (
+        zones: ZoneRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new CreateZoneUseCase(zones, branches),
+      inject: [ZoneRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: UpdateZoneUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new UpdateZoneUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: DeleteZoneUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new DeleteZoneUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: LookupZoneByPointUseCase,
+      useFactory: (zones: ZoneRepositoryPort) =>
+        new LookupZoneByPointUseCase(zones),
+      inject: [ZoneRepositoryPort],
     },
 
     // Seguridad y Filtros Globales (api)
