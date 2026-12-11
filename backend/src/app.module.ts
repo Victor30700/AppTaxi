@@ -7,7 +7,6 @@ import { DriversController } from './api/controllers/drivers.controller';
 import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
-import { ShiftsController } from './api/controllers/shifts.controller';
 import { UploadsController } from './api/controllers/uploads.controller';
 import { UsersController } from './api/controllers/users.controller';
 import { VehicleCatalogController } from './api/controllers/vehicle-catalog.controller';
@@ -44,7 +43,6 @@ import {
   GetAvailableMobileNumbersUseCase,
   ListMobileGroupsUseCase,
   ListMobileTypesUseCase,
-  UpdateMobileGroupUseCase,
 } from './application/use-cases/mobile-units/mobile-catalog.use-cases';
 import {
   CreateMobileUnitUseCase,
@@ -81,17 +79,6 @@ import {
   ListVehicleModelsUseCase,
 } from './application/use-cases/vehicles/vehicle-catalog.use-cases';
 import {
-  CreateShiftAssignmentUseCase,
-  CreateShiftTemplateUseCase,
-  DeleteShiftAssignmentUseCase,
-  GenerateShiftScheduleUseCase,
-  GetCurrentActiveShiftsUseCase,
-  GetShiftCalendarUseCase,
-  ListShiftTemplatesUseCase,
-  UpdateShiftAssignmentUseCase,
-  UpdateShiftTemplateUseCase,
-} from './application/use-cases/shifts/shift.use-cases';
-import {
   CreateZoneUseCase,
   DeleteZoneUseCase,
   GetZoneByIdUseCase,
@@ -110,7 +97,6 @@ import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
 import { PassengerProfileRepositoryPort } from './domain/ports/passenger-profile-repository.port';
 import { PasswordResetRepositoryPort } from './domain/ports/password-reset-repository.port';
-import { ShiftRepositoryPort } from './domain/ports/shift-repository.port';
 import { UserRepositoryPort } from './domain/ports/user-repository.port';
 import { VehicleCatalogRepositoryPort } from './domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from './domain/ports/vehicle-repository.port';
@@ -124,7 +110,6 @@ import { PgMobileUnitRepository } from './infrastructure/database/repositories/p
 import { PgPartnerRepository } from './infrastructure/database/repositories/pg-partner.repository';
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
 import { PgPasswordResetRepository } from './infrastructure/database/repositories/pg-password-reset.repository';
-import { PgShiftRepository } from './infrastructure/database/repositories/pg-shift.repository';
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
@@ -148,7 +133,6 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     KardexController,
     UploadsController,
     ZonesController,
-    ShiftsController,
   ],
   providers: [
     // Bindings de Puertos (domain) -> Adaptadores (infrastructure)
@@ -186,10 +170,6 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     {
       provide: ZoneRepositoryPort,
       useClass: PgZoneRepository,
-    },
-    {
-      provide: ShiftRepositoryPort,
-      useClass: PgShiftRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
@@ -592,12 +572,6 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       inject: [MobileUnitRepositoryPort],
     },
     {
-      provide: UpdateMobileGroupUseCase,
-      useFactory: (mobileUnits: MobileUnitRepositoryPort) =>
-        new UpdateMobileGroupUseCase(mobileUnits),
-      inject: [MobileUnitRepositoryPort],
-    },
-    {
       provide: ListMobileTypesUseCase,
       useFactory: (mobileUnits: MobileUnitRepositoryPort) =>
         new ListMobileTypesUseCase(mobileUnits),
@@ -753,79 +727,6 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (zones: ZoneRepositoryPort) =>
         new LookupZoneByPointUseCase(zones),
       inject: [ZoneRepositoryPort],
-    },
-    {
-      provide: ListShiftTemplatesUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        branches: BranchRepositoryPort,
-      ) => new ListShiftTemplatesUseCase(shifts, branches),
-      inject: [ShiftRepositoryPort, BranchRepositoryPort],
-    },
-    {
-      provide: CreateShiftTemplateUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        branches: BranchRepositoryPort,
-      ) => new CreateShiftTemplateUseCase(shifts, branches),
-      inject: [ShiftRepositoryPort, BranchRepositoryPort],
-    },
-    {
-      provide: UpdateShiftTemplateUseCase,
-      useFactory: (shifts: ShiftRepositoryPort) =>
-        new UpdateShiftTemplateUseCase(shifts),
-      inject: [ShiftRepositoryPort],
-    },
-    {
-      provide: GetShiftCalendarUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        branches: BranchRepositoryPort,
-      ) => new GetShiftCalendarUseCase(shifts, branches),
-      inject: [ShiftRepositoryPort, BranchRepositoryPort],
-    },
-    {
-      provide: GenerateShiftScheduleUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        branches: BranchRepositoryPort,
-        mobileUnits: MobileUnitRepositoryPort,
-      ) => new GenerateShiftScheduleUseCase(shifts, branches, mobileUnits),
-      inject: [
-        ShiftRepositoryPort,
-        BranchRepositoryPort,
-        MobileUnitRepositoryPort,
-      ],
-    },
-    {
-      provide: CreateShiftAssignmentUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        mobileUnits: MobileUnitRepositoryPort,
-      ) => new CreateShiftAssignmentUseCase(shifts, mobileUnits),
-      inject: [ShiftRepositoryPort, MobileUnitRepositoryPort],
-    },
-    {
-      provide: UpdateShiftAssignmentUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        mobileUnits: MobileUnitRepositoryPort,
-      ) => new UpdateShiftAssignmentUseCase(shifts, mobileUnits),
-      inject: [ShiftRepositoryPort, MobileUnitRepositoryPort],
-    },
-    {
-      provide: DeleteShiftAssignmentUseCase,
-      useFactory: (shifts: ShiftRepositoryPort) =>
-        new DeleteShiftAssignmentUseCase(shifts),
-      inject: [ShiftRepositoryPort],
-    },
-    {
-      provide: GetCurrentActiveShiftsUseCase,
-      useFactory: (
-        shifts: ShiftRepositoryPort,
-        branches: BranchRepositoryPort,
-      ) => new GetCurrentActiveShiftsUseCase(shifts, branches),
-      inject: [ShiftRepositoryPort, BranchRepositoryPort],
     },
 
     // Seguridad y Filtros Globales (api)

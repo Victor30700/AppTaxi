@@ -6,8 +6,6 @@ export interface MobileGroupProps {
   id: string;
   code: string;
   name: string;
-  rangeStart: number | null;
-  rangeEnd: number | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -17,8 +15,6 @@ export class MobileGroup {
   readonly id: string;
   readonly code: string;
   readonly name: string;
-  readonly rangeStart: number | null;
-  readonly rangeEnd: number | null;
   readonly isActive: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -27,8 +23,6 @@ export class MobileGroup {
     this.id = props.id;
     this.code = props.code;
     this.name = props.name;
-    this.rangeStart = props.rangeStart;
-    this.rangeEnd = props.rangeEnd;
     this.isActive = props.isActive;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

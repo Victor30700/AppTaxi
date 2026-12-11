@@ -12,21 +12,7 @@ export interface MobileGroupView {
   id: string;
   code: string;
   name: string;
-  rangeStart: number | null;
-  rangeEnd: number | null;
-  rangeLabel: string | null;
   isActive: boolean;
-}
-
-export function formatMobileRangeLabel(
-  rangeStart: number | null,
-  rangeEnd: number | null,
-): string | null {
-  if (rangeStart === null || rangeEnd === null) {
-    return null;
-  }
-  const pad = (n: number) => (n < 10 ? String(n).padStart(2, '0') : String(n));
-  return `${pad(rangeStart)}-${pad(rangeEnd)}`;
 }
 
 export interface MobileTypeView {
@@ -134,9 +120,6 @@ export function toMobileGroupView(group: MobileGroup): MobileGroupView {
     id: group.id,
     code: group.code,
     name: group.name,
-    rangeStart: group.rangeStart,
-    rangeEnd: group.rangeEnd,
-    rangeLabel: formatMobileRangeLabel(group.rangeStart, group.rangeEnd),
     isActive: group.isActive,
   };
 }

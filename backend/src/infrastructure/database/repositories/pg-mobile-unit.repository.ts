@@ -20,8 +20,6 @@ interface MobileGroupRow {
   id: string;
   code: string;
   name: string;
-  range_start: number | null;
-  range_end: number | null;
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
@@ -98,8 +96,6 @@ function mapGroupRow(row: MobileGroupRow): MobileGroup {
     id: row.id,
     code: row.code,
     name: row.name,
-    rangeStart: row.range_start,
-    rangeEnd: row.range_end,
     isActive: row.is_active,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
@@ -252,89 +248,16 @@ export class PgMobileUnitRepository extends MobileUnitRepositoryPort {
     return res.rows[0] ? mapGroupRow(res.rows[0]) : null;
   }
 
-  async findOverlappingGroupRange(
-    rangeStart: number,
-    rangeEnd: number,
-    excludeId?: string,
-  ): Promise<MobileGroup | null> {
-    const params: unknown[] = [rangeStart, rangeEnd];
-    let excludeClause = '';
-    if (excludeId) {
-      params.push(excludeId);
-      excludeClause = `AND id <> $${params.length}`;
-    }
-
+  async createGroup(code: string, name: string): Promise<MobileGroup> {
     const res = await this.db.query<MobileGroupRow>(
       `
-      SELECT *
-      FROM ${this.db.table('mobile_groups')}
-      WHERE is_active = TRUE
-        AND range_start IS NOT NULL
-        AND range_end IS NOT NULL
-        AND range_start <= $2
-        AND range_end >= $1
-        ${excludeClause}
-      LIMIT 1
-      `,
-      params,
-    );
-    return res.rows[0] ? mapGroupRow(res.rows[0]) : null;
-  }
-
-  async createGroup(
-    code: string,
-    name: string,
-    rangeStart: number | null,
-    rangeEnd: number | null,
-  ): Promise<MobileGroup> {
-    const res = await this.db.query<MobileGroupRow>(
-      `
-      INSERT INTO ${this.db.table('mobile_groups')} (code, name, range_start, range_end)
-      VALUES ($1, $2, $3, $4)
+      INSERT INTO ${this.db.table('mobile_groups')} (code, name)
+      VALUES ($1, $2)
       RETURNING *
       `,
-      [code, name, rangeStart, rangeEnd],
+      [code, name],
     );
     return mapGroupRow(res.rows[0]);
-  }
-
-  async updateGroup(
-    id: string,
-    input: {
-      name?: string;
-      rangeStart?: number | null;
-      rangeEnd?: number | null;
-      isActive?: boolean;
-    },
-  ): Promise<MobileGroup | null> {
-    const existing = await this.findGroupById(id);
-    if (!existing) {
-      return null;
-    }
-
-    const nextName = input.name !== undefined ? input.name : existing.name;
-    const nextRangeStart =
-      input.rangeStart !== undefined ? input.rangeStart : existing.rangeStart;
-    const nextRangeEnd =
-      input.rangeEnd !== undefined ? input.rangeEnd : existing.rangeEnd;
-    const nextIsActive =
-      input.isActive !== undefined ? input.isActive : existing.isActive;
-
-    const res = await this.db.query<MobileGroupRow>(
-      `
-      UPDATE ${this.db.table('mobile_groups')}
-      SET
-        name = $2,
-        range_start = $3,
-        range_end = $4,
-        is_active = $5,
-        updated_at = NOW()
-      WHERE id = $1
-      RETURNING *
-      `,
-      [id, nextName, nextRangeStart, nextRangeEnd, nextIsActive],
-    );
-    return res.rows[0] ? mapGroupRow(res.rows[0]) : null;
   }
 
   async findAllTypes(): Promise<MobileType[]> {
