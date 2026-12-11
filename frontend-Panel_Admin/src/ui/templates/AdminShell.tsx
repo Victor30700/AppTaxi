@@ -8,6 +8,7 @@ import {
   Handshake,
   LayoutGrid,
   LogOut,
+  MapPinned,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -34,6 +35,7 @@ const ACTIVE_NAV = [
   { to: '/partners', label: 'Socios', icon: Handshake, end: false },
   { to: '/vehicles', label: 'Vehículos', icon: CarFront, end: false },
   { to: '/mobile-units', label: 'Móviles', icon: Radio, end: false },
+  { to: '/zones', label: 'Zonas', icon: MapPinned, end: false },
 ] as const;
 
 function getInitialPinnedState(): boolean {
@@ -171,15 +173,15 @@ export function AdminShell() {
           )}
         >
           <div className="flex h-full w-full flex-col justify-between overflow-hidden px-[14px] py-5">
-            {/* Marca + Botón fijar */}
-            <div className="flex flex-col gap-3">
+            {/* Marca + Botón fijar/plegar */}
+            <div className="flex items-center gap-2">
               <Link
                 to="/"
                 title={env.appName}
                 aria-label="Ir al inicio"
-                className="flex items-center gap-3 rounded-[14px] transition-opacity hover:opacity-90"
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[14px] transition-opacity hover:opacity-90"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center">
+                <div className="flex h-11 w-[46px] shrink-0 items-center justify-center">
                   <BrandMark size="sm" variant="inverted" />
                 </div>
                 <div
@@ -202,41 +204,37 @@ export function AdminShell() {
               <button
                 type="button"
                 onClick={handleToggleSidebar}
-                aria-expanded={isExpanded}
+                aria-pressed={isPinned}
                 aria-label={
                   isPinned
                     ? 'Plegar menú lateral'
                     : 'Fijar menú lateral desplegado'
                 }
-                title={
-                  isPinned
-                    ? 'Plegar menú lateral'
-                    : 'Fijar menú lateral desplegado'
-                }
+                title={isPinned ? 'Plegar menú' : 'Fijar menú'}
+                tabIndex={isExpanded ? 0 : -1}
                 className={cn(
-                  'flex h-10 w-full items-center rounded-[12px] border transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border transition-[opacity,transform,background-color,color,border-color] duration-200 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer',
+                  isExpanded
+                    ? 'translate-x-0 opacity-100'
+                    : 'pointer-events-none -translate-x-2 opacity-0',
                   isPinned
                     ? 'border-[var(--badge-warning-border)] bg-[var(--accent-forest)] text-[var(--accent-lime)] hover:brightness-110'
-                    : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:border-white/20 hover:bg-white/[0.1] hover:text-white',
+                    : 'border-white/10 bg-white/[0.05] text-zinc-400 hover:border-white/20 hover:bg-white/[0.12] hover:text-white',
                 )}
               >
-                <span className="flex h-10 w-[44px] shrink-0 items-center justify-center">
-                  {isPinned ? (
-                    <PanelLeftClose className="h-[17px] w-[17px]" strokeWidth={1.85} />
-                  ) : (
-                    <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={1.85} />
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    'pr-3 text-[12.5px] font-medium whitespace-nowrap transition-[opacity,transform] duration-200',
-                    isExpanded
-                      ? 'translate-x-0 opacity-100'
-                      : 'pointer-events-none -translate-x-2 opacity-0',
-                  )}
-                >
-                  {isPinned ? 'Plegar menú' : 'Fijar menú'}
-                </span>
+                {isPinned ? (
+                  <PanelLeftClose
+                    className="h-[17px] w-[17px]"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <PanelLeftOpen
+                    className="h-[17px] w-[17px]"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             </div>
 

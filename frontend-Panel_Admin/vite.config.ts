@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
     include: ['@taxiapp/shared'],
+    exclude: ['maplibre-gl'],
   },
   build: {
     commonjsOptions: {

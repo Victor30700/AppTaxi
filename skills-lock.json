@@ -12,6 +12,13 @@
       "skillPath": "skills/supabase-server/SKILL.md",
       "source": "supabase/server",
       "sourceType": "github"
+    },
+    "user-stories": {
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "computedHash": "6459465d5eaa1d61b5af3b20e97545a480c0c2bd05023e7bb1b88049886b92ad",
+      "skillPath": "pm-execution/skills/user-stories/SKILL.md",
+      "source": "phuryn/pm-skills",
+      "sourceType": "github"
     }
   },
   "version": 2
