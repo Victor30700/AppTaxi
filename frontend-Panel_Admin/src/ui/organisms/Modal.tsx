@@ -50,6 +50,7 @@ export function Modal({
 
   // Sincroniza cierre nativo (ESC, gesto atrás, closedby="any") y fallback de clic fuera para Safari
   useEffect(() => {
+    if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
@@ -98,7 +99,7 @@ export function Modal({
       dialog.removeEventListener('pointerdown', handlePointerDown);
       dialog.removeEventListener('pointerup', handlePointerUp);
     };
-  }, []);
+  }, [open]);
 
   if (!open) return null;
 

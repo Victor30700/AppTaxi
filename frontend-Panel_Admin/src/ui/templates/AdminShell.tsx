@@ -8,6 +8,7 @@ import {
   Handshake,
   LayoutGrid,
   LogOut,
+  MapPinned,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -34,6 +35,7 @@ const ACTIVE_NAV = [
   { to: '/partners', label: 'Socios', icon: Handshake, end: false },
   { to: '/vehicles', label: 'Vehículos', icon: CarFront, end: false },
   { to: '/mobile-units', label: 'Móviles', icon: Radio, end: false },
+  { to: '/zones', label: 'Zonas', icon: MapPinned, end: false },
 ] as const;
 
 function getInitialPinnedState(): boolean {

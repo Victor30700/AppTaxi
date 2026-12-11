@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -83,6 +83,11 @@ const MobileUnitDetailPage = lazy(() =>
     default: m.MobileUnitDetailPage,
   })),
 );
+const ZonesPage = lazy(() =>
+  import('./features/zones/pages/ZonesPage').then((m) => ({
+    default: m.ZonesPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -97,6 +102,44 @@ function RouteFallback() {
 
 export default function App() {
   const { theme } = useTheme();
+  const toasterLayerRef = useRef<HTMLDivElement | null>(null);
+
+  // Promueve el contenedor de Sonner al top-layer solo cuando aparece un toast nuevo
+  // para quedar encima de <dialog> sin re-dispararse al hacer hover sobre el toast.
+  useEffect(() => {
+    const el = toasterLayerRef.current;
+    if (!el || typeof el.showPopover !== 'function') return;
+
+    let prevToastCount = 0;
+
+    const promoteToTopLayer = () => {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+        el.showPopover();
+      } catch {
+        // Ignora si el elemento no está conectado al DOM
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      const currentCount = el.querySelectorAll('[data-sonner-toast]').length;
+      if (currentCount > prevToastCount) {
+        promoteToTopLayer();
+      } else if (currentCount === 0 && el.matches(':popover-open')) {
+        try {
+          el.hidePopover();
+        } catch {
+          // Ignora
+        }
+      }
+      prevToastCount = currentCount;
+    });
+
+    observer.observe(el, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <>
@@ -128,6 +171,7 @@ export default function App() {
                 path="/mobile-units/:id/edit"
                 element={<MobileUnitFormPage />}
               />
+              <Route path="/zones" element={<ZonesPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>
@@ -137,52 +181,59 @@ export default function App() {
         </Routes>
       </Suspense>
 
-      <Toaster
-        position="top-center"
-        theme={theme}
-        closeButton={false}
-        gap={8}
-        offset={18}
-        duration={3200}
-        icons={{
-          success: (
-            <span className="apptaxi-toast-icon apptaxi-toast-icon--success">
-              <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
-            </span>
-          ),
-          error: (
-            <span className="apptaxi-toast-icon apptaxi-toast-icon--error">
-              <XCircle className="h-4 w-4" strokeWidth={2.2} />
-            </span>
-          ),
-          warning: (
-            <span className="apptaxi-toast-icon apptaxi-toast-icon--warning">
-              <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
-            </span>
-          ),
-          info: (
-            <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
-              <Info className="h-4 w-4" strokeWidth={2.2} />
-            </span>
-          ),
-          loading: (
-            <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
-            </span>
-          ),
-        }}
-        toastOptions={{
-          unstyled: true,
-          classNames: {
-            toast: 'apptaxi-toast',
-            title: 'apptaxi-toast-title',
-            description: 'apptaxi-toast-description',
-            closeButton: 'apptaxi-toast-close',
-            actionButton: 'apptaxi-toast-action',
-            cancelButton: 'apptaxi-toast-cancel',
-          },
-        }}
-      />
+      <div
+        ref={toasterLayerRef}
+        popover="manual"
+        className="apptaxi-toast-layer"
+      >
+        <Toaster
+          position="top-center"
+          theme={theme}
+          closeButton={false}
+          visibleToasts={1}
+          gap={8}
+          offset={18}
+          duration={3200}
+          icons={{
+            success: (
+              <span className="apptaxi-toast-icon apptaxi-toast-icon--success">
+                <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+            ),
+            error: (
+              <span className="apptaxi-toast-icon apptaxi-toast-icon--error">
+                <XCircle className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+            ),
+            warning: (
+              <span className="apptaxi-toast-icon apptaxi-toast-icon--warning">
+                <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+            ),
+            info: (
+              <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
+                <Info className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+            ),
+            loading: (
+              <span className="apptaxi-toast-icon apptaxi-toast-icon--info">
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+              </span>
+            ),
+          }}
+          toastOptions={{
+            unstyled: true,
+            classNames: {
+              toast: 'apptaxi-toast',
+              title: 'apptaxi-toast-title',
+              description: 'apptaxi-toast-description',
+              closeButton: 'apptaxi-toast-close',
+              actionButton: 'apptaxi-toast-action',
+              cancelButton: 'apptaxi-toast-cancel',
+            },
+          }}
+        />
+      </div>
     </>
   );
 }

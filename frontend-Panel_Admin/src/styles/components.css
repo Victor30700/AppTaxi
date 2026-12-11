@@ -227,3 +227,173 @@ dialog.apptaxi-dialog::backdrop {
   color: var(--text-secondary);
   cursor: pointer;
 }
+
+/* Contenedor top-layer para que los toasts siempre queden encima de <dialog> */
+.apptaxi-toast-layer[popover] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.apptaxi-toast-layer[popover]::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+
+.apptaxi-toast-layer [data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/* ============================================================
+   Mapa Interactivo de Zonas (Leaflet)
+   ============================================================ */
+.apptaxi-zones-map {
+  font-family: var(--font-sans);
+  background-color: var(--bg-card-subtle);
+  isolation: isolate;
+}
+
+/* Estilo Calles sobre tiles gratuitos de OSM (sin API key) */
+.apptaxi-zones-map.is-streets-tiles .leaflet-tile-pane {
+  filter: contrast(1.04);
+}
+
+/* En Calles (OSM), `multiply` deja leer calles y nombres nítidos a través del polígono */
+.apptaxi-zones-map.is-streets-tiles .leaflet-overlay-pane {
+  mix-blend-mode: multiply;
+}
+
+.apptaxi-zones-map.is-drawing .leaflet-grab,
+.apptaxi-zones-map.is-drawing .leaflet-interactive {
+  cursor: crosshair;
+}
+
+.apptaxi-zones-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  color: var(--text-muted);
+  font-size: 10px;
+  border-top-left-radius: 10px;
+  padding: 2px 8px;
+  backdrop-filter: blur(8px);
+}
+
+.apptaxi-zones-map .leaflet-control-attribution a {
+  color: var(--text-secondary);
+}
+
+/* Etiquetas de zonas: alta especificidad para anular caja blanca de Leaflet */
+.apptaxi-zones-map .leaflet-tooltip.apptaxi-zone-label-tooltip {
+  background: transparent;
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.apptaxi-zones-map .leaflet-tooltip.apptaxi-zone-label-tooltip::before {
+  display: none;
+}
+
+.apptaxi-zones-map .apptaxi-zone-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 148px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--palette-alabaster-50) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--palette-obsidian-850) 10%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: var(--palette-obsidian-850);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apptaxi-zones-map .apptaxi-zone-label-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.apptaxi-zones-map .apptaxi-zone-label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apptaxi-zones-map.is-dark-tiles .apptaxi-zone-label,
+.apptaxi-zones-map.is-satellite .apptaxi-zone-label {
+  background-color: color-mix(in srgb, var(--palette-obsidian-850) 82%, transparent);
+  border-color: color-mix(in srgb, var(--palette-alabaster-50) 16%, transparent);
+  color: var(--palette-alabaster-50);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+}
+
+.apptaxi-zones-map .apptaxi-zone-label--selected {
+  background-color: var(--palette-obsidian-850);
+  border-color: var(--accent-lime);
+  color: var(--palette-alabaster-50);
+  padding: 3px 10px;
+  font-size: 10.5px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+.apptaxi-zones-map .apptaxi-zone-label--inactive {
+  opacity: 0.65;
+}
+
+.apptaxi-vertex-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: var(--accent-periwinkle);
+  border: 2px solid var(--palette-alabaster-50);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 120ms ease;
+}
+
+.apptaxi-vertex-dot:hover {
+  transform: scale(1.25);
+}
+
+.apptaxi-vertex-dot--first {
+  width: 16px;
+  height: 16px;
+  background-color: var(--palette-alabaster-50);
+  border: 3px solid var(--accent-periwinkle);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-periwinkle) 35%, transparent);
+}
+
+.apptaxi-vertex-dot--editable {
+  width: 14px;
+  height: 14px;
+  cursor: grab;
+  background-color: var(--accent-lime);
+  border: 2.5px solid var(--palette-obsidian-850);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.apptaxi-vertex-dot--editable:active {
+  cursor: grabbing;
+}
