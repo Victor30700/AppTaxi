@@ -27,7 +27,6 @@ import {
   GetAvailableMobileNumbersUseCase,
   ListMobileGroupsUseCase,
   ListMobileTypesUseCase,
-  UpdateMobileGroupUseCase,
 } from '../../application/use-cases/mobile-units/mobile-catalog.use-cases';
 import {
   CreateMobileUnitUseCase,
@@ -44,7 +43,6 @@ import {
   CreateMobileTypeDto,
   CreateMobileUnitDto,
   ListMobileUnitsQueryDto,
-  UpdateMobileGroupDto,
   UpdateMobileUnitDto,
 } from '../dto/mobile-unit.dto';
 
@@ -57,8 +55,6 @@ export class MobileUnitsController {
     private readonly listGroupsUseCase: ListMobileGroupsUseCase,
     @Inject(CreateMobileGroupUseCase)
     private readonly createGroupUseCase: CreateMobileGroupUseCase,
-    @Inject(UpdateMobileGroupUseCase)
-    private readonly updateGroupUseCase: UpdateMobileGroupUseCase,
     @Inject(ListMobileTypesUseCase)
     private readonly listTypesUseCase: ListMobileTypesUseCase,
     @Inject(CreateMobileTypeUseCase)
@@ -87,40 +83,14 @@ export class MobileUnitsController {
 
   @Post('mobile-groups')
   @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
-  @ApiOperation({
-    summary:
-      'Crea un nuevo grupo de móvil (opcionalmente con rango de números rangeStart..rangeEnd)',
-  })
+  @ApiOperation({ summary: 'Crea un nuevo grupo de móvil' })
   @ApiCreatedResponse({ description: 'Grupo creado correctamente.' })
-  @ApiBadRequestResponse({ description: 'Código, nombre o rango inválido.' })
+  @ApiBadRequestResponse({ description: 'Código o nombre inválido.' })
   @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
   @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
-  @ApiConflictResponse({
-    description: 'Ya existe un grupo con ese código o el rango se sobrepone con otro grupo activo.',
-  })
+  @ApiConflictResponse({ description: 'Ya existe un grupo con ese código.' })
   createGroup(@Body() dto: CreateMobileGroupDto) {
-    return this.createGroupUseCase.execute(dto);
-  }
-
-  @Patch('mobile-groups/:id')
-  @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
-  @ApiOperation({
-    summary:
-      'Actualiza nombre, rango de números (rangeStart..rangeEnd) o estado de un grupo de móvil',
-  })
-  @ApiOkResponse({ description: 'Grupo actualizado correctamente.' })
-  @ApiBadRequestResponse({ description: 'Datos o rango inválido.' })
-  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
-  @ApiForbiddenResponse({ description: 'Requiere rol ADMIN o BRANCH_ADMIN.' })
-  @ApiNotFoundResponse({ description: 'Grupo de móvil no encontrado.' })
-  @ApiConflictResponse({
-    description: 'El rango se sobrepone con otro grupo activo.',
-  })
-  updateGroup(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateMobileGroupDto,
-  ) {
-    return this.updateGroupUseCase.execute(id, dto);
+    return this.createGroupUseCase.execute(dto.code, dto.name);
   }
 
   @Get('mobile-types')

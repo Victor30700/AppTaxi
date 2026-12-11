@@ -25,7 +25,6 @@ import {
 import { PartnerRepositoryPort } from '../../../domain/ports/partner-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
 import {
-  formatMobileRangeLabel,
   MobileUnitView,
   PaginatedMobileUnitsView,
   toMobileUnitListItemView,
@@ -79,28 +78,6 @@ function normalizeMobileNumber(raw: string): string {
     );
   }
   return cleaned;
-}
-
-function validateMobileNumberInGroupRange(
-  mobileNumber: string,
-  group: { name: string; rangeStart: number | null; rangeEnd: number | null },
-): void {
-  if (group.rangeStart === null || group.rangeEnd === null) {
-    return;
-  }
-  if (!/^\d+$/.test(mobileNumber)) {
-    const label = formatMobileRangeLabel(group.rangeStart, group.rangeEnd);
-    throw new ValidationDomainException(
-      `El grupo ${group.name} (${label}) requiere un número de móvil numérico dentro de su rango.`,
-    );
-  }
-  const numeric = Number(mobileNumber);
-  if (numeric < group.rangeStart || numeric > group.rangeEnd) {
-    const label = formatMobileRangeLabel(group.rangeStart, group.rangeEnd);
-    throw new ValidationDomainException(
-      `El número de móvil "${mobileNumber}" está fuera del rango permitido para ${group.name} (${label}).`,
-    );
-  }
 }
 
 export interface CreateMobileUnitCommand {
@@ -214,7 +191,6 @@ export class CreateMobileUnitUseCase {
     if (!group || !group.isActive) {
       throw new EntityNotFoundException('Grupo de móvil', command.groupId);
     }
-    validateMobileNumberInGroupRange(mobileNumber, group);
 
     const mobileType = await this.mobileUnitRepo.findTypeById(
       command.mobileTypeId,
@@ -522,18 +498,10 @@ export class UpdateMobileUnitUseCase {
       }
     }
 
-    const nextGroupId = command.groupId ?? existing.groupId;
-    if (
-      command.groupId !== undefined ||
-      command.mobileNumber !== undefined ||
-      (nextIsActive && !existing.isActive)
-    ) {
-      const group = await this.mobileUnitRepo.findGroupById(nextGroupId);
+    if (command.groupId !== undefined) {
+      const group = await this.mobileUnitRepo.findGroupById(command.groupId);
       if (!group || !group.isActive) {
-        throw new EntityNotFoundException('Grupo de móvil', nextGroupId);
-      }
-      if (nextIsActive) {
-        validateMobileNumberInGroupRange(nextMobileNumber, group);
+        throw new EntityNotFoundException('Grupo de móvil', command.groupId);
       }
     }
 
