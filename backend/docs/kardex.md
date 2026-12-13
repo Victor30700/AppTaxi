@@ -290,3 +290,74 @@ Al igual que el kardex de vehículos, el kardex de conductores **se registra aut
 ### Respuesta `200 OK`
 
 Retorna la ficha del conductor (`driver`), su asignación actual en un móvil activo (`currentAssignment`, o `null` si no está asignado) y su historial de kardex (`data`, incluyendo `previousDocument`/`newDocument` con `signedUrl` para ver fotos históricas de CI) + `pagination`.
+
+
+---
+
+## 5. Exportar Kardex de Vehículos a PDF (`TAXI-11`)
+
+- **Endpoint:** `GET /api/v1/kardex/vehicles/export/pdf`
+- **Roles permitidos:** `ADMIN`, `BRANCH_ADMIN`
+- **Respuesta exitosa (`200 OK`):** Archivo PDF binario en formato **A4 Horizontal** (`Content-Type: application/pdf`, `Content-Disposition: attachment; filename="kardex-vehiculos-YYYY-MM-DD.pdf"` o `kardex-vehiculo-<PLACA>-YYYY-MM-DD.pdf`) entregado vía `StreamableFile` y generado en `worker_threads` con `pdfmake`. Incluye el header `X-Export-Row-Count` con la cantidad exacta de filas exportadas.
+
+### Modos de operación
+
+1. **Modo Global (sin `plate`):**
+   - Si no se envían `fromDate` ni `toDate`, aplica automáticamente los **últimos 3 meses** (`KARDEX_PDF_MAX_RANGE_DAYS=93`).
+   - Rechaza con `400 Bad Request` si el rango de fechas supera `KARDEX_PDF_MAX_RANGE_DAYS`.
+   - Soporta filtros `branchId` (solo `ADMIN`), `brandModel`, `reason`, `movementType`, `fromDate`, `toDate`.
+2. **Modo Ficha Individual (con `plate`):**
+   - Busca el vehículo exacto (placa normalizada sin guiones ni mayúsculas), valida permisos de sucursal y agrega una cabecera con ficha del vehículo + móvil y conductor actual.
+   - El rango de fechas es **libre** (si no se envían fechas exporta el historial completo del vehículo).
+
+### Query Parameters
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+| --- | --- | --- | --- |
+| `branchId` | UUID | Condicional | **Obligatorio** para `ADMIN` en modo global (cada reporte PDF pertenece estrictamente a una sola sucursal). Para `BRANCH_ADMIN` se aplica automáticamente su sucursal. |
+| `plate` | string | No | Si se envía, genera ficha individual + kardex de ese vehículo (rango libre). |
+| `brandModel` | string | No | Búsqueda parcial por marca o modelo (modo global). |
+| `reason` | string | No | Búsqueda parcial por motivo. |
+| `movementType` | enum | No | Filtro por tipo de movimiento del kardex de vehículos. |
+| `fromDate` | date / ISO-8601 | No | Fecha inicial inclusive. |
+| `toDate` | date / ISO-8601 | No | Fecha final inclusive. |
+
+---
+
+## 6. Exportar Kardex de Conductores a PDF (`TAXI-11`)
+
+- **Endpoint:** `GET /api/v1/kardex/drivers/export/pdf`
+- **Roles permitidos:** `ADMIN`, `BRANCH_ADMIN`
+- **Respuesta exitosa (`200 OK`):** Archivo PDF binario en formato **A4 Horizontal** (`Content-Type: application/pdf`, `Content-Disposition: attachment; filename="kardex-conductores-YYYY-MM-DD.pdf"` o `kardex-conductor-<CI>-YYYY-MM-DD.pdf`) entregado vía `StreamableFile` y generado en `worker_threads` con `pdfmake`. Incluye header `X-Export-Row-Count`.
+
+### Modos de operación
+
+1. **Modo Global / Historial por Móvil (sin `driverId` ni `ciNumber`):**
+   - Si no se envían `fromDate` ni `toDate`, aplica automáticamente los **últimos 3 meses** (`KARDEX_PDF_MAX_RANGE_DAYS=93`).
+   - Rechaza con `400 Bad Request` si el rango de fechas supera `KARDEX_PDF_MAX_RANGE_DAYS`.
+   - Soporta filtros `branchId`, `mobileUnitId`, `mobileNumber`, `movementType`, `search`, `fromDate`, `toDate`.
+2. **Modo Ficha Individual (con `driverId` o `ciNumber` + `ciComplement` opcional):**
+   - Incluye cabecera con datos del conductor y su asignación actual (móvil y vehículo).
+   - El rango de fechas es **libre** (si no se envían fechas exporta el historial completo del conductor).
+
+### Query Parameters
+
+| Parámetro | Tipo | Obligatorio | Descripción |
+| --- | --- | --- | --- |
+| `branchId` | UUID | Condicional | **Obligatorio** para `ADMIN` en modo global (cada reporte PDF pertenece estrictamente a una sola sucursal). Para `BRANCH_ADMIN` se aplica automáticamente su sucursal. |
+| `driverId` | UUID | No | UUID del conductor para modo ficha individual (rango libre). |
+| `ciNumber` | string | No | Número de CI para modo ficha individual (alternativa a `driverId`). |
+| `ciComplement` | string | No | Complemento opcional del CI junto a `ciNumber`. |
+| `mobileUnitId` | UUID | No | Filtro por UUID de móvil. |
+| `mobileNumber` | string | No | Filtro exacto por número de móvil (ideal para *Historial por Móvil*). |
+| `movementType` | enum | No | Filtro por tipo de movimiento del kardex de conductores. |
+| `search` | string | No | Búsqueda general por nombre, CI o número de móvil (modo global). |
+| `fromDate` | date / ISO-8601 | No | Fecha inicial inclusive. |
+| `toDate` | date / ISO-8601 | No | Fecha final inclusive. |
+
+### Reglas de protección y rendimiento (ambos PDF)
+
+- **Sin reportes truncados (`KARDEX_PDF_MAX_ROWS=5000`):** se consulta con `LIMIT maxRows + 1`; si la consulta supera el tope, responde `400 Bad Request` en español antes de renderizar el PDF.
+- **Sin descargas ni firmas de Storage:** los registros de fotos/documentos se muestran en texto indicando archivo histórico sin consultar Supabase Storage.
+- **Ejecución fuera del Event Loop (`KARDEX_PDF_MAX_CONCURRENCY=2`):** `pdfmake` corre dentro de `worker_threads` con semáforo de concurrencia para no bloquear otras peticiones del API.
+- **Integración en Frontend:** solicitar con `responseType: 'blob'` enviando `Authorization: Bearer <token>` y descargar con `URL.createObjectURL(blob)` (no se utiliza Base64).

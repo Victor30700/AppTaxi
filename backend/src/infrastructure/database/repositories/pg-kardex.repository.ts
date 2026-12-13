@@ -282,7 +282,7 @@ export class PgKardexRepository extends KardexRepositoryPort {
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     let limitClause = '';
     if (filter.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 101));
+      params.push(Math.min(filter.limit, 50_001));
       limitClause = `LIMIT $${params.length}`;
     }
 
@@ -412,7 +412,7 @@ export class PgKardexRepository extends KardexRepositoryPort {
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     let limitClause = '';
     if (filter.limit && filter.limit > 0) {
-      params.push(Math.min(filter.limit, 101));
+      params.push(Math.min(filter.limit, 50_001));
       limitClause = `LIMIT $${params.length}`;
     }
 

@@ -1,4 +1,11 @@
-import { Controller, Get, Inject, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -6,13 +13,19 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   GetDriverKardexByDriverUseCase,
   ListDriverKardexUseCase,
 } from '../../application/use-cases/kardex/driver-kardex.use-case';
+import {
+  ExportDriverKardexPdfUseCase,
+  ExportVehicleKardexPdfUseCase,
+} from '../../application/use-cases/kardex/export-kardex-pdf.use-cases';
 import {
   GetVehicleKardexByPlateUseCase,
   ListVehicleKardexUseCase,
@@ -22,6 +35,8 @@ import { UserRole } from '../../domain/enums/user-role.enum';
 import { CurrentUser, Roles } from '../decorators/auth.decorators';
 import {
   DriverKardexByDriverQueryDto,
+  ExportDriverKardexPdfQueryDto,
+  ExportVehicleKardexPdfQueryDto,
   ListDriverKardexQueryDto,
   ListVehicleKardexQueryDto,
   VehicleKardexByPlateQueryDto,
@@ -40,6 +55,10 @@ export class KardexController {
     private readonly listDriverKardexUseCase: ListDriverKardexUseCase,
     @Inject(GetDriverKardexByDriverUseCase)
     private readonly getDriverKardexByDriverUseCase: GetDriverKardexByDriverUseCase,
+    @Inject(ExportVehicleKardexPdfUseCase)
+    private readonly exportVehicleKardexPdfUseCase: ExportVehicleKardexPdfUseCase,
+    @Inject(ExportDriverKardexPdfUseCase)
+    private readonly exportDriverKardexPdfUseCase: ExportDriverKardexPdfUseCase,
   ) {}
 
   @Get('vehicles')
@@ -138,5 +157,83 @@ export class KardexController {
     @Query() query: DriverKardexByDriverQueryDto,
   ) {
     return this.getDriverKardexByDriverUseCase.execute(actor, query);
+  }
+
+  @Get('vehicles/export/pdf')
+  @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
+  @ApiProduces('application/pdf')
+  @ApiOperation({
+    summary:
+      'Exporta a PDF binario (A4 horizontal) el kardex de vehículos: reporte global (por defecto últimos 3 meses) o ficha individual completa si se envía plate',
+  })
+  @ApiOkResponse({
+    description:
+      'Archivo PDF binario (Content-Type: application/pdf, Content-Disposition: attachment). Incluye cabecera X-Export-Row-Count con la cantidad exacta de filas exportadas.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Rango de fechas inválido o superior a 3 meses (modo global), o la consulta supera el máximo de registros permitidos (KARDEX_PDF_MAX_ROWS).',
+  })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({
+    description: 'Sin permisos o sucursal no autorizada.',
+  })
+  @ApiNotFoundResponse({
+    description: 'No existe un vehículo registrado con la placa indicada.',
+  })
+  async exportVehicleKardexPdf(
+    @CurrentUser() actor: User,
+    @Query() query: ExportVehicleKardexPdfQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const result = await this.exportVehicleKardexPdfUseCase.execute(
+      actor,
+      query,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${result.filename}"`,
+      'X-Export-Row-Count': String(result.rowCount),
+    });
+    return new StreamableFile(result.buffer);
+  }
+
+  @Get('drivers/export/pdf')
+  @Roles(UserRole.ADMIN, UserRole.BRANCH_ADMIN)
+  @ApiProduces('application/pdf')
+  @ApiOperation({
+    summary:
+      'Exporta a PDF binario (A4 horizontal) el kardex de conductores: reporte global/por móvil (por defecto últimos 3 meses) o ficha individual si se envía driverId o ciNumber',
+  })
+  @ApiOkResponse({
+    description:
+      'Archivo PDF binario (Content-Type: application/pdf, Content-Disposition: attachment). Incluye cabecera X-Export-Row-Count con la cantidad exacta de filas exportadas.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Rango de fechas inválido o superior a 3 meses (modo global), o la consulta supera el máximo de registros permitidos (KARDEX_PDF_MAX_ROWS).',
+  })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({
+    description: 'Sin permisos o sucursal no autorizada.',
+  })
+  @ApiNotFoundResponse({
+    description: 'No existe un conductor con el driverId o CI indicado.',
+  })
+  async exportDriverKardexPdf(
+    @CurrentUser() actor: User,
+    @Query() query: ExportDriverKardexPdfQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const result = await this.exportDriverKardexPdfUseCase.execute(
+      actor,
+      query,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${result.filename}"`,
+      'X-Export-Row-Count': String(result.rowCount),
+    });
+    return new StreamableFile(result.buffer);
   }
 }
