@@ -2,6 +2,8 @@ import type { CursorPaginatedResponse } from './pagination.types';
 
 export type VehicleStatus = 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE';
 
+export type PlateVerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export type VehiclePhotoTag =
   | 'FRONT'
   | 'BACK'
@@ -43,6 +45,9 @@ export interface VehicleView {
   photoUrl: string | null;
   photos: VehiclePhotoView[];
   status: VehicleStatus;
+  plateVerificationStatus?: PlateVerificationStatus;
+  plateVerificationNotes?: string | null;
+  plateVerifiedAt?: string | null;
   isAssigned: boolean;
   createdAt: string;
   updatedAt: string;
@@ -57,6 +62,8 @@ export interface VehicleListItemView {
   color: string;
   photoUrl: string | null;
   status: VehicleStatus;
+  plateVerificationStatus?: PlateVerificationStatus;
+  hasPlatePhoto?: boolean;
   isAssigned: boolean;
 }
 

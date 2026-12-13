@@ -40,6 +40,7 @@ export interface DriverListItemView {
   ciComplement: string | null;
   ciIssuedDept: DepartmentCode;
   verificationStatus: VerificationStatus;
+  hasCiPhotos?: boolean;
   status: UserStatus;
 }
 
@@ -79,7 +80,7 @@ export interface UpdateDriverPayload {
   phone?: string;
   birthDate?: string;
   ciNumber?: string;
-  ciComplement?: string;
+  ciComplement?: string | null;
   ciIssuedDept?: DepartmentCode;
   address?: string;
   affiliateType?: DriverAffiliateType;

@@ -30,8 +30,14 @@ import { useBranch } from '../../../context/BranchContext';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { cn } from '../../../lib/cn';
-import { formatVehicleStatus } from '../../../lib/formatters';
-import type { VehicleStatus } from '../../../types/vehicle.types';
+import {
+  formatPlateVerificationStatus,
+  formatVehicleStatus,
+} from '../../../lib/formatters';
+import type {
+  PlateVerificationStatus,
+  VehicleStatus,
+} from '../../../types/vehicle.types';
 import { vehiclesApi } from '../api/vehicles.api';
 
 const STATUS_TABS: Array<{ value: VehicleStatus | 'ALL'; label: string }> = [
@@ -40,6 +46,25 @@ const STATUS_TABS: Array<{ value: VehicleStatus | 'ALL'; label: string }> = [
   { value: 'MAINTENANCE', label: 'Mantenimiento' },
   { value: 'INACTIVE', label: 'Inactivos' },
 ];
+
+function getPlateVerificationBadge(
+  status?: PlateVerificationStatus,
+  hasPlatePhoto?: boolean,
+) {
+  if (status === 'APPROVED') {
+    return { variant: 'success' as const, label: 'Aprobada' };
+  }
+  if (status === 'REJECTED') {
+    return { variant: 'danger' as const, label: 'Rechazada' };
+  }
+  if (hasPlatePhoto === false) {
+    return { variant: 'warning' as const, label: 'Falta foto de placa' };
+  }
+  return {
+    variant: 'info' as const,
+    label: formatPlateVerificationStatus(status),
+  };
+}
 
 export function VehiclesListPage() {
   const { user } = useAuth();
@@ -317,6 +342,10 @@ export function VehiclesListPage() {
                       : vehicle.status === 'MAINTENANCE'
                         ? 'warning'
                         : 'neutral';
+                  const plateBadge = getPlateVerificationBadge(
+                    vehicle.plateVerificationStatus,
+                    vehicle.hasPlatePhoto,
+                  );
 
                   return (
                     <div
@@ -354,11 +383,18 @@ export function VehiclesListPage() {
                         </Badge>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 border-t border-[var(--border-row)] pt-3">
-                        <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-row)] pt-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs text-[var(--text-secondary)]">
                             {vehicle.color}
                           </span>
+                          <Badge variant={plateBadge.variant}>
+                            {vehicle.hasPlatePhoto === false &&
+                            vehicle.plateVerificationStatus !== 'APPROVED' &&
+                            vehicle.plateVerificationStatus !== 'REJECTED'
+                              ? plateBadge.label
+                              : `Placa ${plateBadge.label.toLowerCase()}`}
+                          </Badge>
                           <Badge
                             variant={vehicle.isAssigned ? 'info' : 'success'}
                             showDot={!vehicle.isAssigned}
@@ -395,7 +431,7 @@ export function VehiclesListPage() {
 
               {/* Vista escritorio */}
               <div className="hidden overflow-x-auto rounded-[18px] border border-[var(--border-subtle)] md:block">
-                <table className="w-full min-w-[700px] border-collapse text-left">
+                <table className="w-full min-w-[780px] border-collapse text-left">
                   <caption className="sr-only">Listado de vehículos</caption>
                   <thead>
                     <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11.5px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
@@ -403,6 +439,7 @@ export function VehiclesListPage() {
                       <th scope="col" className="px-4 py-3">Marca y Modelo</th>
                       <th scope="col" className="px-4 py-3">Año / Color</th>
                       <th scope="col" className="px-4 py-3">Estado</th>
+                      <th scope="col" className="px-4 py-3">Verificación</th>
                       <th scope="col" className="px-4 py-3">Asignación</th>
                       <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                     </tr>
@@ -415,6 +452,10 @@ export function VehiclesListPage() {
                           : vehicle.status === 'MAINTENANCE'
                             ? 'warning'
                             : 'neutral';
+                      const plateBadge = getPlateVerificationBadge(
+                        vehicle.plateVerificationStatus,
+                        vehicle.hasPlatePhoto,
+                      );
 
                       return (
                         <tr
@@ -464,6 +505,12 @@ export function VehiclesListPage() {
                           <td className="px-4 py-3.5">
                             <Badge variant={statusVariant}>
                               {formatVehicleStatus(vehicle.status)}
+                            </Badge>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <Badge variant={plateBadge.variant}>
+                              {plateBadge.label}
                             </Badge>
                           </td>
 
