@@ -4,6 +4,7 @@ import { AppController } from './api/app.controller';
 import { AuthController } from './api/controllers/auth.controller';
 import { BranchesController } from './api/controllers/branches.controller';
 import { DriversController } from './api/controllers/drivers.controller';
+import { InternalVerificationsController } from './api/controllers/internal-verifications.controller';
 import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
@@ -16,6 +17,7 @@ import { ZonesController } from './api/controllers/zones.controller';
 import { AllExceptionsFilter } from './api/filters/all-exceptions.filter';
 import { RolesGuard } from './api/guards/roles.guard';
 import { SupabaseAuthGuard } from './api/guards/supabase-auth.guard';
+import { WorkerApiKeyGuard } from './api/guards/worker-api-key.guard';
 import { ChangePasswordUseCase } from './application/use-cases/auth/change-password.use-case';
 import { ForgotPasswordUseCase } from './application/use-cases/auth/forgot-password.use-case';
 import { GetCurrentUserUseCase } from './application/use-cases/auth/get-current-user.use-case';
@@ -103,6 +105,12 @@ import {
   LookupZoneByPointUseCase,
   UpdateZoneUseCase,
 } from './application/use-cases/zones/zone.use-cases';
+import {
+  ListPendingDriverCiVerificationsUseCase,
+  ListPendingPlateVerificationsUseCase,
+  RecordDriverCiVerificationResultUseCase,
+  RecordPlateVerificationResultUseCase,
+} from './application/use-cases/verifications/internal-verification.use-cases';
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
@@ -155,6 +163,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     UploadsController,
     ZonesController,
     ShiftsController,
+    InternalVerificationsController,
   ],
   providers: [
     // Bindings de Puertos (domain) -> Adaptadores (infrastructure)
@@ -882,8 +891,39 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       ) => new GetCurrentActiveShiftsUseCase(shifts, branches),
       inject: [ShiftRepositoryPort, BranchRepositoryPort],
     },
+    {
+      provide: ListPendingPlateVerificationsUseCase,
+      useFactory: (vehicles: VehicleRepositoryPort) =>
+        new ListPendingPlateVerificationsUseCase(vehicles),
+      inject: [VehicleRepositoryPort],
+    },
+    {
+      provide: ListPendingDriverCiVerificationsUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mediaStorage: MediaStoragePort,
+      ) => new ListPendingDriverCiVerificationsUseCase(drivers, mediaStorage),
+      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+    },
+    {
+      provide: RecordPlateVerificationResultUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new RecordPlateVerificationResultUseCase(vehicles, mobileUnits),
+      inject: [VehicleRepositoryPort, MobileUnitRepositoryPort],
+    },
+    {
+      provide: RecordDriverCiVerificationResultUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new RecordDriverCiVerificationResultUseCase(drivers, mobileUnits),
+      inject: [DriverProfileRepositoryPort, MobileUnitRepositoryPort],
+    },
 
     // Seguridad y Filtros Globales (api)
+    WorkerApiKeyGuard,
     { provide: APP_GUARD, useClass: SupabaseAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

@@ -44,7 +44,7 @@ interface VehicleKardexRow {
   outgoing_vehicle_plate: string | null;
   outgoing_vehicle_brand_name: string | null;
   outgoing_vehicle_model_name: string | null;
-  recorded_by_user_id: string;
+  recorded_by_user_id: string | null;
   recorded_by_first_name: string;
   recorded_by_last_name: string;
 }
@@ -142,7 +142,7 @@ interface DriverKardexRow {
   outgoing_driver_first_name: string | null;
   outgoing_driver_last_name: string | null;
   outgoing_driver_ci_number: string | null;
-  recorded_by_user_id: string;
+  recorded_by_user_id: string | null;
   recorded_by_first_name: string;
   recorded_by_last_name: string;
 }
@@ -319,8 +319,8 @@ export class PgKardexRepository extends KardexRepositoryPort {
         ovb.name AS outgoing_vehicle_brand_name,
         ovm.name AS outgoing_vehicle_model_name,
         vk.recorded_by_user_id,
-        u.first_name AS recorded_by_first_name,
-        u.last_name AS recorded_by_last_name
+        COALESCE(u.first_name, 'Worker') AS recorded_by_first_name,
+        COALESCE(u.last_name, 'Automático') AS recorded_by_last_name
       FROM ${this.db.table('vehicle_kardex')} vk
       INNER JOIN ${this.db.table('vehicles')} pv ON pv.id = vk.primary_vehicle_id
       INNER JOIN ${this.db.table('vehicle_brands')} pvb ON pvb.id = pv.brand_id
@@ -333,7 +333,7 @@ export class PgKardexRepository extends KardexRepositoryPort {
       LEFT JOIN ${this.db.table('vehicle_models')} ovm ON ovm.id = ov.model_id
       LEFT JOIN ${this.db.table('vehicle_photos')} pph ON pph.id = vk.previous_photo_id
       LEFT JOIN ${this.db.table('vehicle_photos')} nph ON nph.id = vk.new_photo_id
-      INNER JOIN ${this.db.table('users')} u ON u.id = vk.recorded_by_user_id
+      LEFT JOIN ${this.db.table('users')} u ON u.id = vk.recorded_by_user_id
       ${whereClause}
       ORDER BY vk.event_date DESC, vk.id DESC
       ${limitClause}
@@ -445,8 +445,8 @@ export class PgKardexRepository extends KardexRepositoryPort {
         ou.last_name AS outgoing_driver_last_name,
         odp.ci_number AS outgoing_driver_ci_number,
         dk.recorded_by_user_id,
-        ru.first_name AS recorded_by_first_name,
-        ru.last_name AS recorded_by_last_name
+        COALESCE(ru.first_name, 'Worker') AS recorded_by_first_name,
+        COALESCE(ru.last_name, 'Automático') AS recorded_by_last_name
       FROM ${this.db.table('driver_kardex')} dk
       LEFT JOIN ${this.db.table('users')} iu ON iu.id = dk.incoming_driver_id
       LEFT JOIN ${this.db.table('driver_profiles')} idp ON idp.user_id = dk.incoming_driver_id
@@ -454,7 +454,7 @@ export class PgKardexRepository extends KardexRepositoryPort {
       LEFT JOIN ${this.db.table('driver_profiles')} odp ON odp.user_id = dk.outgoing_driver_id
       LEFT JOIN ${this.db.table('driver_documents')} pdd ON pdd.id = dk.previous_document_id
       LEFT JOIN ${this.db.table('driver_documents')} ndd ON ndd.id = dk.new_document_id
-      INNER JOIN ${this.db.table('users')} ru ON ru.id = dk.recorded_by_user_id
+      LEFT JOIN ${this.db.table('users')} ru ON ru.id = dk.recorded_by_user_id
       ${whereClause}
       ORDER BY dk.event_date DESC, dk.id DESC
       ${limitClause}

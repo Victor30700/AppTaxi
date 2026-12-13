@@ -16,6 +16,7 @@ export interface DriverProfileProps {
   address: string;
   ciFrontPath: string | null;
   ciBackPath: string | null;
+  ciExpiresAt?: Date | null;
   affiliateType: AffiliateType;
   verificationStatus: VerificationStatus;
   verificationNotes: string | null;
@@ -37,6 +38,7 @@ export class DriverProfile {
   readonly address: string;
   readonly ciFrontPath: string | null;
   readonly ciBackPath: string | null;
+  readonly ciExpiresAt: Date | null;
   readonly affiliateType: AffiliateType;
   readonly verificationStatus: VerificationStatus;
   readonly verificationNotes: string | null;
@@ -63,6 +65,7 @@ export class DriverProfile {
     this.address = props.address.trim();
     this.ciFrontPath = props.ciFrontPath;
     this.ciBackPath = props.ciBackPath;
+    this.ciExpiresAt = props.ciExpiresAt ?? null;
     this.affiliateType = props.affiliateType;
     this.verificationStatus = props.verificationStatus;
     this.verificationNotes = props.verificationNotes;

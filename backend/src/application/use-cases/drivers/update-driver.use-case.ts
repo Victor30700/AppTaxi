@@ -247,12 +247,57 @@ export class UpdateDriverUseCase {
       });
     }
 
+    const trimmedFirstName = command.firstName?.trim();
+    const trimmedLastName = command.lastName?.trim();
+    const firstNameChanged =
+      trimmedFirstName !== undefined &&
+      trimmedFirstName !== existing.user.firstName;
+    const lastNameChanged =
+      trimmedLastName !== undefined &&
+      trimmedLastName !== existing.user.lastName;
+    const nameChanged = firstNameChanged || lastNameChanged;
+
+    if (firstNameChanged && trimmedFirstName) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'first_name',
+        previousValue: existing.user.firstName,
+        newValue: trimmedFirstName,
+        reason:
+          customReason ??
+          `Edición de nombres del conductor: ${existing.user.firstName} → ${trimmedFirstName}${mobileSuffix}`,
+      });
+    }
+
+    if (lastNameChanged && trimmedLastName) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DRIVER_EDIT,
+        changedField: 'last_name',
+        previousValue: existing.user.lastName,
+        newValue: trimmedLastName,
+        reason:
+          customReason ??
+          `Edición de apellidos del conductor: ${existing.user.lastName} → ${trimmedLastName}${mobileSuffix}`,
+      });
+    }
+
     const ciNumberChanged = ci.ciNumber !== existing.profile.ciNumber;
     const ciComplementChanged =
       (ci.ciComplement ?? null) !== (existing.profile.ciComplement ?? null);
     const ciIssuedDeptChanged =
       ci.ciIssuedDept !== existing.profile.ciIssuedDept;
     const ciIdentityChanged = ciNumberChanged || ciComplementChanged;
+
+    const wasApproved =
+      existing.profile.verificationStatus === VerificationStatus.APPROVED;
+    const wasRejected =
+      existing.profile.verificationStatus === VerificationStatus.REJECTED;
+    const shouldArchiveCiDocuments = wasApproved && ciIdentityChanged;
+    const shouldResetVerificationToPending =
+      shouldArchiveCiDocuments ||
+      (wasRejected && (ciIdentityChanged || nameChanged));
 
     if (ciNumberChanged) {
       kardexEntries.push({
@@ -261,7 +306,9 @@ export class UpdateDriverUseCase {
         changedField: 'ci_number',
         previousValue: existing.profile.ciNumber,
         newValue: ci.ciNumber,
-        previousDocumentId: currentDocs.ciFront?.id ?? null,
+        previousDocumentId: shouldArchiveCiDocuments
+          ? (currentDocs.ciFront?.id ?? null)
+          : null,
         reason:
           customReason ??
           `Cambio de número de CI del conductor: ${existing.profile.ciNumber} → ${ci.ciNumber}${mobileSuffix}`,
@@ -275,7 +322,9 @@ export class UpdateDriverUseCase {
         changedField: 'ci_complement',
         previousValue: existing.profile.ciComplement,
         newValue: ci.ciComplement,
-        previousDocumentId: currentDocs.ciFront?.id ?? null,
+        previousDocumentId: shouldArchiveCiDocuments
+          ? (currentDocs.ciFront?.id ?? null)
+          : null,
         reason:
           customReason ??
           `Cambio de complemento de CI del conductor: ${existing.profile.ciComplement ?? 'Sin complemento'} → ${ci.ciComplement ?? 'Sin complemento'}${mobileSuffix}`,
@@ -295,30 +344,32 @@ export class UpdateDriverUseCase {
       });
     }
 
-    if (ciIdentityChanged) {
-      if (currentDocs.ciBack) {
-        kardexEntries.push({
-          ...baseEntry,
-          movementType: DriverKardexType.DOCUMENT_UPDATE,
-          changedField: 'ci_back_archived',
-          previousValue: currentDocs.ciBack.storagePath,
-          newValue: null,
-          previousDocumentId: currentDocs.ciBack.id,
-          reason: `Foto reverso de CI archivada por cambio de CI del conductor${mobileSuffix}`,
-        });
-      }
+    if (shouldArchiveCiDocuments && currentDocs.ciBack) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.DOCUMENT_UPDATE,
+        changedField: 'ci_back_archived',
+        previousValue: currentDocs.ciBack.storagePath,
+        newValue: null,
+        previousDocumentId: currentDocs.ciBack.id,
+        reason: `Foto reverso de CI archivada por cambio de CI del conductor${mobileSuffix}`,
+      });
+    }
 
-      if (existing.profile.verificationStatus !== VerificationStatus.PENDING) {
-        kardexEntries.push({
-          ...baseEntry,
-          movementType: DriverKardexType.VERIFICATION_CHANGE,
-          changedField: 'verification_status',
-          previousValue: existing.profile.verificationStatus,
-          newValue: VerificationStatus.PENDING,
-          previousDocumentId: currentDocs.ciFront?.id ?? null,
-          reason: `Reinicio de verificación de CI por cambio de número/complemento de CI${mobileSuffix}`,
-        });
-      }
+    if (shouldResetVerificationToPending) {
+      kardexEntries.push({
+        ...baseEntry,
+        movementType: DriverKardexType.VERIFICATION_CHANGE,
+        changedField: 'verification_status',
+        previousValue: existing.profile.verificationStatus,
+        newValue: VerificationStatus.PENDING,
+        previousDocumentId: shouldArchiveCiDocuments
+          ? (currentDocs.ciFront?.id ?? null)
+          : null,
+        reason: shouldArchiveCiDocuments
+          ? `Reinicio de verificación de CI por cambio de número/complemento de CI; fotos anteriores archivadas${mobileSuffix}`
+          : `Reinicio de verificación de CI por corrección de datos del conductor; se conservan fotos vigentes para nueva revisión${mobileSuffix}`,
+      });
     }
 
     let authPhoneUpdated = false;
@@ -349,8 +400,8 @@ export class UpdateDriverUseCase {
       }
 
       const updatedUser = await this.userRepo.updateByAdmin(driverUserId, {
-        firstName: command.firstName?.trim(),
-        lastName: command.lastName?.trim(),
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
         email: normalizedEmail,
         phone: normalizedPhone,
         branchId: nextBranchId,
@@ -364,7 +415,7 @@ export class UpdateDriverUseCase {
         ciIssuedDept: ci.ciIssuedDept,
         address: trimmedAddress,
         affiliateType: command.affiliateType,
-        ...(ciIdentityChanged
+        ...(shouldArchiveCiDocuments
           ? {
               ciFrontPath: null,
               ciBackPath: null,
@@ -372,7 +423,12 @@ export class UpdateDriverUseCase {
               verificationNotes: null,
               archiveCurrentCiDocuments: true,
             }
-          : {}),
+          : shouldResetVerificationToPending
+            ? {
+                verificationStatus: VerificationStatus.PENDING,
+                verificationNotes: null,
+              }
+            : {}),
         driverKardexEntries: kardexEntries,
       });
 

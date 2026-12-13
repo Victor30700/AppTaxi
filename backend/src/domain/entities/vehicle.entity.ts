@@ -23,6 +23,7 @@ export interface VehicleProps {
   color: string;
   photoUrl: string | null;
   photos: VehiclePhoto[];
+  hasPlatePhoto?: boolean;
   status: VehicleStatus;
   plateVerificationStatus: VerificationStatus;
   plateVerificationNotes: string | null;
@@ -45,6 +46,7 @@ export class Vehicle {
   readonly color: string;
   readonly photoUrl: string | null;
   readonly photos: VehiclePhoto[];
+  readonly hasPlatePhoto: boolean;
   readonly status: VehicleStatus;
   readonly plateVerificationStatus: VerificationStatus;
   readonly plateVerificationNotes: string | null;
@@ -68,6 +70,9 @@ export class Vehicle {
     this.color = props.color.trim();
     this.photoUrl = props.photoUrl;
     this.photos = props.photos;
+    this.hasPlatePhoto =
+      props.hasPlatePhoto ??
+      props.photos.some((p) => p.tag === VehiclePhotoTag.PLATE);
     this.status = props.status;
     this.plateVerificationStatus = props.plateVerificationStatus;
     this.plateVerificationNotes = props.plateVerificationNotes;

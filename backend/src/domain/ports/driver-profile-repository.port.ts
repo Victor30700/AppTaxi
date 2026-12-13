@@ -90,11 +90,13 @@ export abstract class DriverProfileRepositoryPort {
     input: UpdateDriverProfileInput,
   ): Promise<DriverProfile>;
   abstract findCurrentDocuments(userId: string): Promise<DriverCurrentDocuments>;
+  abstract findPendingCiVerifications(limit: number): Promise<DriverWithUser[]>;
   abstract updateVerification(
     userId: string,
     status: VerificationStatus,
     notes: string | null,
     kardexEntries?: CreateDriverKardexEntryInput[],
+    ciExpiresAt?: Date | null,
   ): Promise<DriverProfile>;
   abstract upsertCiDocument(
     userId: string,

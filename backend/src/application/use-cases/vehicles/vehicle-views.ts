@@ -72,6 +72,7 @@ export interface VehicleListItemView {
   photoUrl: string | null;
   status: string;
   plateVerificationStatus: string;
+  hasPlatePhoto: boolean;
   isAssigned: boolean;
 }
 
@@ -97,6 +98,7 @@ export function toVehicleListItemView(vehicle: Vehicle): VehicleListItemView {
     photoUrl: vehicle.photoUrl,
     status: vehicle.status,
     plateVerificationStatus: vehicle.plateVerificationStatus,
+    hasPlatePhoto: vehicle.hasPlatePhoto,
     isAssigned: vehicle.isAssigned,
   };
 }

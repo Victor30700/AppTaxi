@@ -57,6 +57,7 @@ export abstract class VehicleRepositoryPort {
   abstract findById(id: string): Promise<Vehicle | null>;
   abstract findByNormalizedPlate(plateKey: string): Promise<Vehicle | null>;
   abstract findAll(filter: VehicleFilter): Promise<Vehicle[]>;
+  abstract findPendingPlateVerifications(limit: number): Promise<Vehicle[]>;
   abstract create(input: CreateVehicleInput): Promise<Vehicle>;
   abstract update(id: string, input: UpdateVehicleInput): Promise<Vehicle>;
   abstract upsertPhoto(

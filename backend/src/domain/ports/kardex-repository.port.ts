@@ -20,7 +20,7 @@ export interface CreateVehicleKardexEntryInput {
   newValue?: string | null;
   previousPhotoId?: string | null;
   newPhotoId?: string | null;
-  recordedByUserId: string;
+  recordedByUserId: string | null;
 }
 
 export interface VehicleKardexCursor {
@@ -71,7 +71,7 @@ export interface VehicleKardexRecord {
   primaryVehicle: VehicleKardexVehicleSummary;
   incomingVehicle: VehicleKardexVehicleSummary | null;
   outgoingVehicle: VehicleKardexVehicleSummary | null;
-  recordedByUserId: string;
+  recordedByUserId: string | null;
   recordedByFirstName: string;
   recordedByLastName: string;
 }
@@ -90,7 +90,7 @@ export interface CreateDriverKardexEntryInput {
   newValue?: string | null;
   previousDocumentId?: string | null;
   newDocumentId?: string | null;
-  recordedByUserId: string;
+  recordedByUserId: string | null;
 }
 
 export interface DriverKardexFilter {
@@ -135,7 +135,7 @@ export interface DriverKardexRecord {
   previousMobileNumber: string | null;
   incomingDriver: DriverKardexDriverSummary | null;
   outgoingDriver: DriverKardexDriverSummary | null;
-  recordedByUserId: string;
+  recordedByUserId: string | null;
   recordedByFirstName: string;
   recordedByLastName: string;
 }
