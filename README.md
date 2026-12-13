@@ -19,7 +19,7 @@ Plataforma para gestión de empresas/sindicatos de taxis (**Multi-tenant**), pan
 TaxiApp/
 ├── shared/        # @taxiapp/shared — Modelos, enums y constantes compartidas
 ├── backend/       # @taxiapp/backend — API NestJS Multi-tenant
-├── admin-panel/   # @taxiapp/admin-panel — Panel SuperAdmin (React + Vite)
+├── frontend-Panel_Admin/ # @taxiapp/frontend — Panel Administrativo Web (React + Vite)
 ├── mobile/        # App Móvil (Flutter)
 ├── .nvmrc         # Versión fijada de Node.js (22 LTS)
 └── package.json   # Configuración de npm workspaces
@@ -55,7 +55,7 @@ TaxiApp/
    npm run dev:backend
 
    # Terminal 2: Panel Admin React + Vite (puerto 5173)
-   npm run dev:admin
+   npm run dev:frontend
    ```
 
 ## Flujo de Trabajo en Equipo (3 Desarrolladores)
