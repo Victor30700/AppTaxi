@@ -334,3 +334,30 @@ Objeto `VehicleView` actualizado.
 | `404` | `NOT_FOUND` | Vehículo o modelo no encontrado. |
 | `409` | `CONFLICT` | Ya existe otro vehículo con esa placa. |
 | `500` | `INTERNAL_SERVER_ERROR` | Error interno del servidor. |
+
+
+---
+
+## 9. Verificar placa de un vehículo (`TAXI-3`)
+
+- **Método y ruta:** `PATCH /api/v1/vehicles/:id/verify-plate`
+- **Quién puede usarlo:** `ADMIN` (cualquiera) y `BRANCH_ADMIN` (solo vehículos de su sucursal).
+- **Headers:**
+  - `Authorization: Bearer <accessToken>`
+  - `Content-Type: application/json`
+
+### Body
+```json
+{
+  "status": "APPROVED",
+  "notes": "Placa verificada correctamente contra la fotografía cargada"
+}
+```
+- `status` (`"PENDING" | "APPROVED" | "REJECTED"`, requerido). Para pasar a `APPROVED`, el vehículo debe tener una foto `PLATE` vigente cargada.
+- `notes` (`string`, opcional).
+
+### Comportamiento automático en Kardex y Fotos (`TAXI-3`)
+- Registra automáticamente un movimiento `PLATE_VERIFICATION_CHANGE` en `vehicle_kardex`.
+- Al editar campos en `PATCH /api/v1/vehicles/:id` (`modelId`/marca, `plate`, `year`, `color`, `status`), se crea **un registro `VEHICLE_EDIT` por cada campo modificado** con `changedField`, `previousValue` y `newValue`.
+- Si cambia la placa (`plate`), la foto `PLATE` vigente se archiva (`is_current = false`) **sin borrarse del Storage**, se referencia su `id` en `previousPhoto` del kardex, y `plateVerificationStatus` vuelve automáticamente a `PENDING` para que el worker/admin verifique la nueva foto.
+- Al subir una foto `PLATE` o `FRONT` en `POST /api/v1/uploads/vehicle-photo/:vehicleId/:tag`, la foto anterior también se archiva sin borrarse del Storage y se registra `PHOTO_UPDATE` en el kardex con `previousPhoto` y `newPhoto`. Las demás fotos (`BACK`, `SIDE_LEFT`, `SIDE_RIGHT`, `INTERIOR`) se reemplazan normalmente.

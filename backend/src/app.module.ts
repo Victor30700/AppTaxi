@@ -4,15 +4,20 @@ import { AppController } from './api/app.controller';
 import { AuthController } from './api/controllers/auth.controller';
 import { BranchesController } from './api/controllers/branches.controller';
 import { DriversController } from './api/controllers/drivers.controller';
+import { InternalVerificationsController } from './api/controllers/internal-verifications.controller';
+import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
+import { ShiftsController } from './api/controllers/shifts.controller';
 import { UploadsController } from './api/controllers/uploads.controller';
 import { UsersController } from './api/controllers/users.controller';
 import { VehicleCatalogController } from './api/controllers/vehicle-catalog.controller';
 import { VehiclesController } from './api/controllers/vehicles.controller';
+import { ZonesController } from './api/controllers/zones.controller';
 import { AllExceptionsFilter } from './api/filters/all-exceptions.filter';
 import { RolesGuard } from './api/guards/roles.guard';
 import { SupabaseAuthGuard } from './api/guards/supabase-auth.guard';
+import { WorkerApiKeyGuard } from './api/guards/worker-api-key.guard';
 import { ChangePasswordUseCase } from './application/use-cases/auth/change-password.use-case';
 import { ForgotPasswordUseCase } from './application/use-cases/auth/forgot-password.use-case';
 import { GetCurrentUserUseCase } from './application/use-cases/auth/get-current-user.use-case';
@@ -28,11 +33,24 @@ import { RegisterDriverUseCase } from './application/use-cases/drivers/register-
 import { UpdateDriverUseCase } from './application/use-cases/drivers/update-driver.use-case';
 import { VerifyDriverUseCase } from './application/use-cases/drivers/verify-driver.use-case';
 import {
+  GetDriverKardexByDriverUseCase,
+  ListDriverKardexUseCase,
+} from './application/use-cases/kardex/driver-kardex.use-case';
+import {
+  ExportDriverKardexPdfUseCase,
+  ExportVehicleKardexPdfUseCase,
+} from './application/use-cases/kardex/export-kardex-pdf.use-cases';
+import {
+  GetVehicleKardexByPlateUseCase,
+  ListVehicleKardexUseCase,
+} from './application/use-cases/kardex/vehicle-kardex.use-cases';
+import {
   CreateMobileGroupUseCase,
   CreateMobileTypeUseCase,
   GetAvailableMobileNumbersUseCase,
   ListMobileGroupsUseCase,
   ListMobileTypesUseCase,
+  UpdateMobileGroupUseCase,
 } from './application/use-cases/mobile-units/mobile-catalog.use-cases';
 import {
   CreateMobileUnitUseCase,
@@ -61,38 +79,72 @@ import {
 } from './application/use-cases/vehicles/list-vehicles.use-case';
 import { RegisterVehicleUseCase } from './application/use-cases/vehicles/register-vehicle.use-case';
 import { UpdateVehicleUseCase } from './application/use-cases/vehicles/update-vehicle.use-case';
+import { VerifyVehiclePlateUseCase } from './application/use-cases/vehicles/verify-vehicle-plate.use-case';
 import {
   CreateVehicleBrandUseCase,
   CreateVehicleModelUseCase,
   ListVehicleBrandsUseCase,
   ListVehicleModelsUseCase,
 } from './application/use-cases/vehicles/vehicle-catalog.use-cases';
+import {
+  CreateShiftAssignmentUseCase,
+  CreateShiftTemplateUseCase,
+  DeleteShiftAssignmentUseCase,
+  GenerateShiftScheduleUseCase,
+  GetCurrentActiveShiftsUseCase,
+  GetShiftCalendarUseCase,
+  ListShiftTemplatesUseCase,
+  UpdateShiftAssignmentUseCase,
+  UpdateShiftTemplateUseCase,
+} from './application/use-cases/shifts/shift.use-cases';
+import {
+  CreateZoneUseCase,
+  DeleteZoneUseCase,
+  GetZoneByIdUseCase,
+  ListZonesUseCase,
+  LookupZoneByPointUseCase,
+  UpdateZoneUseCase,
+} from './application/use-cases/zones/zone.use-cases';
+import {
+  ListPendingDriverCiVerificationsUseCase,
+  ListPendingPlateVerificationsUseCase,
+  RecordDriverCiVerificationResultUseCase,
+  RecordPlateVerificationResultUseCase,
+} from './application/use-cases/verifications/internal-verification.use-cases';
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
 import { EmailSenderPort } from './domain/ports/email-sender.port';
 import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
+import { KardexPdfGeneratorPort } from './domain/ports/kardex-pdf-generator.port';
+import { KardexRepositoryPort } from './domain/ports/kardex-repository.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
 import { PassengerProfileRepositoryPort } from './domain/ports/passenger-profile-repository.port';
 import { PasswordResetRepositoryPort } from './domain/ports/password-reset-repository.port';
+import { ShiftRepositoryPort } from './domain/ports/shift-repository.port';
 import { UserRepositoryPort } from './domain/ports/user-repository.port';
 import { VehicleCatalogRepositoryPort } from './domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from './domain/ports/vehicle-repository.port';
+import { ZoneRepositoryPort } from './domain/ports/zone-repository.port';
 import { SupabaseAuthAdapter } from './infrastructure/auth/supabase-auth.adapter';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { PgBranchRepository } from './infrastructure/database/repositories/pg-branch.repository';
 import { PgDriverProfileRepository } from './infrastructure/database/repositories/pg-driver-profile.repository';
+import { PgKardexRepository } from './infrastructure/database/repositories/pg-kardex.repository';
 import { PgMobileUnitRepository } from './infrastructure/database/repositories/pg-mobile-unit.repository';
 import { PgPartnerRepository } from './infrastructure/database/repositories/pg-partner.repository';
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
 import { PgPasswordResetRepository } from './infrastructure/database/repositories/pg-password-reset.repository';
+import { PgShiftRepository } from './infrastructure/database/repositories/pg-shift.repository';
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
+import { PgZoneRepository } from './infrastructure/database/repositories/pg-zone.repository';
 import { BrevoEmailAdapter } from './infrastructure/email/brevo-email.adapter';
 import { SharpImageOptimizerAdapter } from './infrastructure/media/sharp-image-optimizer.adapter';
+import { PdfmakeKardexPdfAdapter } from './infrastructure/pdf/pdfmake-kardex-pdf.adapter';
 import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storage.adapter';
 
 @Module({
@@ -107,7 +159,11 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     VehiclesController,
     PartnersController,
     MobileUnitsController,
+    KardexController,
     UploadsController,
+    ZonesController,
+    ShiftsController,
+    InternalVerificationsController,
   ],
   providers: [
     // Bindings de Puertos (domain) -> Adaptadores (infrastructure)
@@ -138,6 +194,18 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       provide: MobileUnitRepositoryPort,
       useClass: PgMobileUnitRepository,
     },
+    {
+      provide: KardexRepositoryPort,
+      useClass: PgKardexRepository,
+    },
+    {
+      provide: ZoneRepositoryPort,
+      useClass: PgZoneRepository,
+    },
+    {
+      provide: ShiftRepositoryPort,
+      useClass: PgShiftRepository,
+    },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
     {
@@ -145,6 +213,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useClass: PgPasswordResetRepository,
     },
     { provide: EmailSenderPort, useClass: BrevoEmailAdapter },
+    { provide: KardexPdfGeneratorPort, useClass: PdfmakeKardexPdfAdapter },
 
     // Casos de Uso (application)
     {
@@ -357,13 +426,23 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         branches: BranchRepositoryPort,
         storage: MediaStoragePort,
         auth: AuthGatewayPort,
-      ) => new UpdateDriverUseCase(users, drivers, branches, storage, auth),
+        mobileUnits: MobileUnitRepositoryPort,
+      ) =>
+        new UpdateDriverUseCase(
+          users,
+          drivers,
+          branches,
+          storage,
+          auth,
+          mobileUnits,
+        ),
       inject: [
         UserRepositoryPort,
         DriverProfileRepositoryPort,
         BranchRepositoryPort,
         MediaStoragePort,
         AuthGatewayPort,
+        MobileUnitRepositoryPort,
       ],
     },
     {
@@ -371,8 +450,13 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (
         drivers: DriverProfileRepositoryPort,
         storage: MediaStoragePort,
-      ) => new VerifyDriverUseCase(drivers, storage),
-      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new VerifyDriverUseCase(drivers, storage, mobileUnits),
+      inject: [
+        DriverProfileRepositoryPort,
+        MediaStoragePort,
+        MobileUnitRepositoryPort,
+      ],
     },
     {
       provide: UploadProfileAvatarUseCase,
@@ -387,11 +471,14 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       provide: UploadDriverDocumentUseCase,
       useFactory: (
         drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
         storage: MediaStoragePort,
         optimizer: ImageOptimizerPort,
-      ) => new UploadDriverDocumentUseCase(drivers, storage, optimizer),
+      ) =>
+        new UploadDriverDocumentUseCase(drivers, mobileUnits, storage, optimizer),
       inject: [
         DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
         MediaStoragePort,
         ImageOptimizerPort,
       ],
@@ -466,8 +553,21 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useFactory: (
         vehicles: VehicleRepositoryPort,
         catalog: VehicleCatalogRepositoryPort,
-      ) => new UpdateVehicleUseCase(vehicles, catalog),
-      inject: [VehicleRepositoryPort, VehicleCatalogRepositoryPort],
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new UpdateVehicleUseCase(vehicles, catalog, mobileUnits),
+      inject: [
+        VehicleRepositoryPort,
+        VehicleCatalogRepositoryPort,
+        MobileUnitRepositoryPort,
+      ],
+    },
+    {
+      provide: VerifyVehiclePlateUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new VerifyVehiclePlateUseCase(vehicles, mobileUnits),
+      inject: [VehicleRepositoryPort, MobileUnitRepositoryPort],
     },
     {
       provide: RegisterPartnerUseCase,
@@ -505,6 +605,12 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       provide: CreateMobileGroupUseCase,
       useFactory: (mobileUnits: MobileUnitRepositoryPort) =>
         new CreateMobileGroupUseCase(mobileUnits),
+      inject: [MobileUnitRepositoryPort],
+    },
+    {
+      provide: UpdateMobileGroupUseCase,
+      useFactory: (mobileUnits: MobileUnitRepositoryPort) =>
+        new UpdateMobileGroupUseCase(mobileUnits),
       inject: [MobileUnitRepositoryPort],
     },
     {
@@ -584,8 +690,240 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         PartnerRepositoryPort,
       ],
     },
+    {
+      provide: ListVehicleKardexUseCase,
+      useFactory: (kardex: KardexRepositoryPort) =>
+        new ListVehicleKardexUseCase(kardex),
+      inject: [KardexRepositoryPort],
+    },
+    {
+      provide: GetVehicleKardexByPlateUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+      ) => new GetVehicleKardexByPlateUseCase(vehicles, mobileUnits, kardex),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+      ],
+    },
+    {
+      provide: ListDriverKardexUseCase,
+      useFactory: (kardex: KardexRepositoryPort, storage: MediaStoragePort) =>
+        new ListDriverKardexUseCase(kardex, storage),
+      inject: [KardexRepositoryPort, MediaStoragePort],
+    },
+    {
+      provide: GetDriverKardexByDriverUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        storage: MediaStoragePort,
+      ) =>
+        new GetDriverKardexByDriverUseCase(
+          drivers,
+          mobileUnits,
+          kardex,
+          storage,
+        ),
+      inject: [
+        DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        MediaStoragePort,
+      ],
+    },
+    {
+      provide: ExportVehicleKardexPdfUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        branches: BranchRepositoryPort,
+        pdfGenerator: KardexPdfGeneratorPort,
+      ) =>
+        new ExportVehicleKardexPdfUseCase(
+          vehicles,
+          mobileUnits,
+          kardex,
+          branches,
+          pdfGenerator,
+        ),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        BranchRepositoryPort,
+        KardexPdfGeneratorPort,
+      ],
+    },
+    {
+      provide: ExportDriverKardexPdfUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        branches: BranchRepositoryPort,
+        pdfGenerator: KardexPdfGeneratorPort,
+      ) =>
+        new ExportDriverKardexPdfUseCase(
+          drivers,
+          mobileUnits,
+          kardex,
+          branches,
+          pdfGenerator,
+        ),
+      inject: [
+        DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        BranchRepositoryPort,
+        KardexPdfGeneratorPort,
+      ],
+    },
+    {
+      provide: ListZonesUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new ListZonesUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: GetZoneByIdUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new GetZoneByIdUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: CreateZoneUseCase,
+      useFactory: (
+        zones: ZoneRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new CreateZoneUseCase(zones, branches),
+      inject: [ZoneRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: UpdateZoneUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new UpdateZoneUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: DeleteZoneUseCase,
+      useFactory: (zones: ZoneRepositoryPort) => new DeleteZoneUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: LookupZoneByPointUseCase,
+      useFactory: (zones: ZoneRepositoryPort) =>
+        new LookupZoneByPointUseCase(zones),
+      inject: [ZoneRepositoryPort],
+    },
+    {
+      provide: ListShiftTemplatesUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new ListShiftTemplatesUseCase(shifts, branches),
+      inject: [ShiftRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: CreateShiftTemplateUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new CreateShiftTemplateUseCase(shifts, branches),
+      inject: [ShiftRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: UpdateShiftTemplateUseCase,
+      useFactory: (shifts: ShiftRepositoryPort) =>
+        new UpdateShiftTemplateUseCase(shifts),
+      inject: [ShiftRepositoryPort],
+    },
+    {
+      provide: GetShiftCalendarUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new GetShiftCalendarUseCase(shifts, branches),
+      inject: [ShiftRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: GenerateShiftScheduleUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        branches: BranchRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new GenerateShiftScheduleUseCase(shifts, branches, mobileUnits),
+      inject: [
+        ShiftRepositoryPort,
+        BranchRepositoryPort,
+        MobileUnitRepositoryPort,
+      ],
+    },
+    {
+      provide: CreateShiftAssignmentUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new CreateShiftAssignmentUseCase(shifts, mobileUnits),
+      inject: [ShiftRepositoryPort, MobileUnitRepositoryPort],
+    },
+    {
+      provide: UpdateShiftAssignmentUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new UpdateShiftAssignmentUseCase(shifts, mobileUnits),
+      inject: [ShiftRepositoryPort, MobileUnitRepositoryPort],
+    },
+    {
+      provide: DeleteShiftAssignmentUseCase,
+      useFactory: (shifts: ShiftRepositoryPort) =>
+        new DeleteShiftAssignmentUseCase(shifts),
+      inject: [ShiftRepositoryPort],
+    },
+    {
+      provide: GetCurrentActiveShiftsUseCase,
+      useFactory: (
+        shifts: ShiftRepositoryPort,
+        branches: BranchRepositoryPort,
+      ) => new GetCurrentActiveShiftsUseCase(shifts, branches),
+      inject: [ShiftRepositoryPort, BranchRepositoryPort],
+    },
+    {
+      provide: ListPendingPlateVerificationsUseCase,
+      useFactory: (vehicles: VehicleRepositoryPort) =>
+        new ListPendingPlateVerificationsUseCase(vehicles),
+      inject: [VehicleRepositoryPort],
+    },
+    {
+      provide: ListPendingDriverCiVerificationsUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mediaStorage: MediaStoragePort,
+      ) => new ListPendingDriverCiVerificationsUseCase(drivers, mediaStorage),
+      inject: [DriverProfileRepositoryPort, MediaStoragePort],
+    },
+    {
+      provide: RecordPlateVerificationResultUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new RecordPlateVerificationResultUseCase(vehicles, mobileUnits),
+      inject: [VehicleRepositoryPort, MobileUnitRepositoryPort],
+    },
+    {
+      provide: RecordDriverCiVerificationResultUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+      ) => new RecordDriverCiVerificationResultUseCase(drivers, mobileUnits),
+      inject: [DriverProfileRepositoryPort, MobileUnitRepositoryPort],
+    },
 
     // Seguridad y Filtros Globales (api)
+    WorkerApiKeyGuard,
     { provide: APP_GUARD, useClass: SupabaseAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

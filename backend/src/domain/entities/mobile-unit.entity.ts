@@ -1,9 +1,13 @@
 import { PartnerAffiliateType } from '../enums/fleet.enum';
+import { VerificationStatus } from '../enums/user-role.enum';
+import { VehicleStatus } from '../enums/vehicle-status.enum';
 
 export interface MobileGroupProps {
   id: string;
   code: string;
   name: string;
+  rangeStart: number | null;
+  rangeEnd: number | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -13,6 +17,8 @@ export class MobileGroup {
   readonly id: string;
   readonly code: string;
   readonly name: string;
+  readonly rangeStart: number | null;
+  readonly rangeEnd: number | null;
   readonly isActive: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -21,6 +27,8 @@ export class MobileGroup {
     this.id = props.id;
     this.code = props.code;
     this.name = props.name;
+    this.rangeStart = props.rangeStart;
+    this.rangeEnd = props.rangeEnd;
     this.isActive = props.isActive;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;
@@ -63,6 +71,7 @@ export interface MobileUnitProps {
   driverLastName: string;
   driverPhone: string;
   driverCiFormatted: string;
+  driverVerificationStatus: VerificationStatus;
   vehicleId: string;
   vehiclePlate: string;
   vehicleBrandName: string;
@@ -70,6 +79,12 @@ export interface MobileUnitProps {
   vehicleYear: number;
   vehicleColor: string;
   vehiclePhotoUrl: string | null;
+  vehicleStatus: VehicleStatus;
+  vehiclePlateVerificationStatus: VerificationStatus;
+  primaryVehicleId: string;
+  primaryVehiclePlate: string;
+  primaryVehicleBrandName: string;
+  primaryVehicleModelName: string;
   groupId: string;
   groupCode: string;
   groupName: string;
@@ -97,6 +112,7 @@ export class MobileUnit {
   readonly driverLastName: string;
   readonly driverPhone: string;
   readonly driverCiFormatted: string;
+  readonly driverVerificationStatus: VerificationStatus;
   readonly vehicleId: string;
   readonly vehiclePlate: string;
   readonly vehicleBrandName: string;
@@ -104,6 +120,12 @@ export class MobileUnit {
   readonly vehicleYear: number;
   readonly vehicleColor: string;
   readonly vehiclePhotoUrl: string | null;
+  readonly vehicleStatus: VehicleStatus;
+  readonly vehiclePlateVerificationStatus: VerificationStatus;
+  readonly primaryVehicleId: string;
+  readonly primaryVehiclePlate: string;
+  readonly primaryVehicleBrandName: string;
+  readonly primaryVehicleModelName: string;
   readonly groupId: string;
   readonly groupCode: string;
   readonly groupName: string;
@@ -130,6 +152,7 @@ export class MobileUnit {
     this.driverLastName = props.driverLastName;
     this.driverPhone = props.driverPhone;
     this.driverCiFormatted = props.driverCiFormatted;
+    this.driverVerificationStatus = props.driverVerificationStatus;
     this.vehicleId = props.vehicleId;
     this.vehiclePlate = props.vehiclePlate;
     this.vehicleBrandName = props.vehicleBrandName;
@@ -137,6 +160,12 @@ export class MobileUnit {
     this.vehicleYear = props.vehicleYear;
     this.vehicleColor = props.vehicleColor;
     this.vehiclePhotoUrl = props.vehiclePhotoUrl;
+    this.vehicleStatus = props.vehicleStatus;
+    this.vehiclePlateVerificationStatus = props.vehiclePlateVerificationStatus;
+    this.primaryVehicleId = props.primaryVehicleId;
+    this.primaryVehiclePlate = props.primaryVehiclePlate;
+    this.primaryVehicleBrandName = props.primaryVehicleBrandName;
+    this.primaryVehicleModelName = props.primaryVehicleModelName;
     this.groupId = props.groupId;
     this.groupCode = props.groupCode;
     this.groupName = props.groupName;

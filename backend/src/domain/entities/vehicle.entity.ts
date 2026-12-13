@@ -1,9 +1,11 @@
 import { VehiclePhotoTag } from '../enums/fleet.enum';
+import { VerificationStatus } from '../enums/user-role.enum';
 import { VehicleStatus } from '../enums/vehicle-status.enum';
 import { ValidationDomainException } from '../exceptions/domain.exception';
 import { normalizeVehiclePlate } from '../value-objects/vehicle-plate.vo';
 
 export interface VehiclePhoto {
+  id: string;
   tag: VehiclePhotoTag;
   photoUrl: string;
   updatedAt: Date;
@@ -21,7 +23,12 @@ export interface VehicleProps {
   color: string;
   photoUrl: string | null;
   photos: VehiclePhoto[];
+  hasPlatePhoto?: boolean;
   status: VehicleStatus;
+  plateVerificationStatus: VerificationStatus;
+  plateVerificationNotes: string | null;
+  plateVerifiedAt: Date | null;
+  plateVerifiedByUserId: string | null;
   isAssigned: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -39,7 +46,12 @@ export class Vehicle {
   readonly color: string;
   readonly photoUrl: string | null;
   readonly photos: VehiclePhoto[];
+  readonly hasPlatePhoto: boolean;
   readonly status: VehicleStatus;
+  readonly plateVerificationStatus: VerificationStatus;
+  readonly plateVerificationNotes: string | null;
+  readonly plateVerifiedAt: Date | null;
+  readonly plateVerifiedByUserId: string | null;
   readonly isAssigned: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -58,7 +70,14 @@ export class Vehicle {
     this.color = props.color.trim();
     this.photoUrl = props.photoUrl;
     this.photos = props.photos;
+    this.hasPlatePhoto =
+      props.hasPlatePhoto ??
+      props.photos.some((p) => p.tag === VehiclePhotoTag.PLATE);
     this.status = props.status;
+    this.plateVerificationStatus = props.plateVerificationStatus;
+    this.plateVerificationNotes = props.plateVerificationNotes;
+    this.plateVerifiedAt = props.plateVerifiedAt;
+    this.plateVerifiedByUserId = props.plateVerifiedByUserId;
     this.isAssigned = props.isAssigned;
     this.createdAt = props.createdAt;
     this.updatedAt = props.updatedAt;

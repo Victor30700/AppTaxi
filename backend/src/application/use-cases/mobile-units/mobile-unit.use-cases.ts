@@ -1,5 +1,9 @@
 import { User } from '../../../domain/entities/user.entity';
 import { PartnerAffiliateType } from '../../../domain/enums/fleet.enum';
+import {
+  DriverKardexType,
+  VehicleKardexType,
+} from '../../../domain/enums/kardex.enum';
 import { UserRole } from '../../../domain/enums/user-role.enum';
 import { VehicleStatus } from '../../../domain/enums/vehicle-status.enum';
 import {
@@ -11,12 +15,17 @@ import {
 import { BranchRepositoryPort } from '../../../domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from '../../../domain/ports/driver-profile-repository.port';
 import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from '../../../domain/ports/kardex-repository.port';
+import {
   MobileUnitCursor,
   MobileUnitRepositoryPort,
 } from '../../../domain/ports/mobile-unit-repository.port';
 import { PartnerRepositoryPort } from '../../../domain/ports/partner-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
 import {
+  formatMobileRangeLabel,
   MobileUnitView,
   PaginatedMobileUnitsView,
   toMobileUnitListItemView,
@@ -72,6 +81,28 @@ function normalizeMobileNumber(raw: string): string {
   return cleaned;
 }
 
+function validateMobileNumberInGroupRange(
+  mobileNumber: string,
+  group: { name: string; rangeStart: number | null; rangeEnd: number | null },
+): void {
+  if (group.rangeStart === null || group.rangeEnd === null) {
+    return;
+  }
+  if (!/^\d+$/.test(mobileNumber)) {
+    const label = formatMobileRangeLabel(group.rangeStart, group.rangeEnd);
+    throw new ValidationDomainException(
+      `El grupo ${group.name} (${label}) requiere un número de móvil numérico dentro de su rango.`,
+    );
+  }
+  const numeric = Number(mobileNumber);
+  if (numeric < group.rangeStart || numeric > group.rangeEnd) {
+    const label = formatMobileRangeLabel(group.rangeStart, group.rangeEnd);
+    throw new ValidationDomainException(
+      `El número de móvil "${mobileNumber}" está fuera del rango permitido para ${group.name} (${label}).`,
+    );
+  }
+}
+
 export interface CreateMobileUnitCommand {
   branchId?: string;
   mobileNumber: string;
@@ -84,6 +115,7 @@ export interface CreateMobileUnitCommand {
   ownerDriverId?: string | null;
   entryDate: string;
   affiliateType: PartnerAffiliateType;
+  reason?: string;
 }
 
 export class CreateMobileUnitUseCase {
@@ -182,6 +214,7 @@ export class CreateMobileUnitUseCase {
     if (!group || !group.isActive) {
       throw new EntityNotFoundException('Grupo de móvil', command.groupId);
     }
+    validateMobileNumberInGroupRange(mobileNumber, group);
 
     const mobileType = await this.mobileUnitRepo.findTypeById(
       command.mobileTypeId,
@@ -253,11 +286,13 @@ export class CreateMobileUnitUseCase {
       throw new ValidationDomainException('Fecha de ingreso inválida.');
     }
 
+    const customReason = command.reason?.trim() || null;
     const created = await this.mobileUnitRepo.create({
       branchId: targetBranchId,
       mobileNumber,
       driverId: driver.user.id,
       vehicleId: vehicle.id,
+      primaryVehicleId: vehicle.id,
       groupId: group.id,
       mobileTypeId: mobileType.id,
       driverIsOwner: resolvedDriverIsOwner,
@@ -265,6 +300,33 @@ export class CreateMobileUnitUseCase {
       ownerDriverId,
       entryDate,
       affiliateType: command.affiliateType,
+      vehicleKardexEntries: [
+        {
+          branchId: targetBranchId,
+          mobileNumber,
+          previousMobileNumber: null,
+          movementType: VehicleKardexType.ENTRY,
+          primaryVehicleId: vehicle.id,
+          outgoingVehicleId: null,
+          incomingVehicleId: vehicle.id,
+          reason:
+            customReason ?? `Asignación de vehículo al móvil #${mobileNumber}`,
+          recordedByUserId: actor.id,
+        },
+      ],
+      driverKardexEntries: [
+        {
+          branchId: targetBranchId,
+          mobileNumber,
+          previousMobileNumber: null,
+          movementType: DriverKardexType.ENTRY,
+          incomingDriverId: driver.user.id,
+          outgoingDriverId: null,
+          reason:
+            customReason ?? `Asignación de conductor al móvil #${mobileNumber}`,
+          recordedByUserId: actor.id,
+        },
+      ],
     });
 
     return toMobileUnitView(created);
@@ -363,6 +425,8 @@ export interface UpdateMobileUnitCommand {
   entryDate?: string;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
+  isTemporaryVehicleReplacement?: boolean;
+  reason?: string;
 }
 
 export class UpdateMobileUnitUseCase {
@@ -458,10 +522,18 @@ export class UpdateMobileUnitUseCase {
       }
     }
 
-    if (command.groupId !== undefined) {
-      const group = await this.mobileUnitRepo.findGroupById(command.groupId);
+    const nextGroupId = command.groupId ?? existing.groupId;
+    if (
+      command.groupId !== undefined ||
+      command.mobileNumber !== undefined ||
+      (nextIsActive && !existing.isActive)
+    ) {
+      const group = await this.mobileUnitRepo.findGroupById(nextGroupId);
       if (!group || !group.isActive) {
-        throw new EntityNotFoundException('Grupo de móvil', command.groupId);
+        throw new EntityNotFoundException('Grupo de móvil', nextGroupId);
+      }
+      if (nextIsActive) {
+        validateMobileNumberInGroupRange(nextMobileNumber, group);
       }
     }
 
@@ -555,6 +627,171 @@ export class UpdateMobileUnitUseCase {
       }
     }
 
+    const customReason = command.reason?.trim() || null;
+    const vehicleKardexEntries: CreateVehicleKardexEntryInput[] = [];
+    const driverKardexEntries: CreateDriverKardexEntryInput[] = [];
+    let nextPrimaryVehicleId = existing.primaryVehicleId;
+
+    const isDeactivating = existing.isActive && !nextIsActive;
+    const isReactivating = !existing.isActive && nextIsActive;
+    const vehicleChanged = nextVehicleId !== existing.vehicleId;
+    const driverChanged = nextDriverId !== existing.driverId;
+    const mobileNumberChanged = nextMobileNumber !== existing.mobileNumber;
+
+    if (isDeactivating) {
+      vehicleKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: VehicleKardexType.EXIT,
+        primaryVehicleId: existing.primaryVehicleId,
+        outgoingVehicleId: existing.vehicleId,
+        incomingVehicleId: null,
+        reason:
+          customReason ?? `Baja de vehículo del móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+      driverKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: DriverKardexType.EXIT,
+        incomingDriverId: null,
+        outgoingDriverId: existing.driverId,
+        reason:
+          customReason ?? `Retiro de conductor del móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+    } else if (isReactivating) {
+      if (vehicleChanged && !command.isTemporaryVehicleReplacement) {
+        nextPrimaryVehicleId = nextVehicleId;
+      }
+      vehicleKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: VehicleKardexType.ENTRY,
+        primaryVehicleId: nextPrimaryVehicleId,
+        outgoingVehicleId: null,
+        incomingVehicleId: nextVehicleId,
+        reason:
+          customReason ??
+          `Reactivación y asignación de vehículo al móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+      driverKardexEntries.push({
+        branchId: existing.branchId,
+        mobileNumber: nextMobileNumber,
+        previousMobileNumber: mobileNumberChanged
+          ? existing.mobileNumber
+          : null,
+        movementType: DriverKardexType.ENTRY,
+        incomingDriverId: nextDriverId,
+        outgoingDriverId: null,
+        reason:
+          customReason ??
+          `Reactivación y asignación de conductor al móvil #${nextMobileNumber}`,
+        recordedByUserId: actor.id,
+      });
+    } else if (nextIsActive) {
+      if (vehicleChanged) {
+        if (nextVehicleId === existing.primaryVehicleId) {
+          nextPrimaryVehicleId = existing.primaryVehicleId;
+          vehicleKardexEntries.push({
+            branchId: existing.branchId,
+            mobileNumber: nextMobileNumber,
+            previousMobileNumber: null,
+            movementType: VehicleKardexType.RETURN_TO_PRIMARY,
+            primaryVehicleId: nextPrimaryVehicleId,
+            outgoingVehicleId: existing.vehicleId,
+            incomingVehicleId: nextVehicleId,
+            reason:
+              customReason ??
+              `Retorno a vehículo principal en móvil #${nextMobileNumber}`,
+            recordedByUserId: actor.id,
+          });
+        } else if (command.isTemporaryVehicleReplacement) {
+          nextPrimaryVehicleId = existing.primaryVehicleId;
+          vehicleKardexEntries.push({
+            branchId: existing.branchId,
+            mobileNumber: nextMobileNumber,
+            previousMobileNumber: null,
+            movementType: VehicleKardexType.TEMP_REPLACEMENT,
+            primaryVehicleId: nextPrimaryVehicleId,
+            outgoingVehicleId: existing.vehicleId,
+            incomingVehicleId: nextVehicleId,
+            reason:
+              customReason ??
+              `Reemplazo temporal de vehículo en móvil #${nextMobileNumber}`,
+            recordedByUserId: actor.id,
+          });
+        } else {
+          nextPrimaryVehicleId = nextVehicleId;
+          vehicleKardexEntries.push({
+            branchId: existing.branchId,
+            mobileNumber: nextMobileNumber,
+            previousMobileNumber: null,
+            movementType: VehicleKardexType.SWAP,
+            primaryVehicleId: nextPrimaryVehicleId,
+            outgoingVehicleId: existing.vehicleId,
+            incomingVehicleId: nextVehicleId,
+            reason:
+              customReason ??
+              `Cambio definitivo de vehículo en móvil #${nextMobileNumber}`,
+            recordedByUserId: actor.id,
+          });
+        }
+      }
+
+      if (driverChanged) {
+        driverKardexEntries.push({
+          branchId: existing.branchId,
+          mobileNumber: nextMobileNumber,
+          previousMobileNumber: null,
+          movementType: DriverKardexType.SWAP,
+          incomingDriverId: nextDriverId,
+          outgoingDriverId: existing.driverId,
+          reason:
+            customReason ?? `Cambio de conductor en móvil #${nextMobileNumber}`,
+          recordedByUserId: actor.id,
+        });
+      }
+
+      if (mobileNumberChanged) {
+        vehicleKardexEntries.push({
+          branchId: existing.branchId,
+          mobileNumber: nextMobileNumber,
+          previousMobileNumber: existing.mobileNumber,
+          movementType: VehicleKardexType.MOBILE_NUMBER_CHANGE,
+          primaryVehicleId: nextPrimaryVehicleId,
+          outgoingVehicleId: null,
+          incomingVehicleId: nextVehicleId,
+          reason:
+            customReason ??
+            `Cambio de número de móvil de #${existing.mobileNumber} a #${nextMobileNumber}`,
+          recordedByUserId: actor.id,
+        });
+        driverKardexEntries.push({
+          branchId: existing.branchId,
+          mobileNumber: nextMobileNumber,
+          previousMobileNumber: existing.mobileNumber,
+          movementType: DriverKardexType.MOBILE_NUMBER_CHANGE,
+          incomingDriverId: nextDriverId,
+          outgoingDriverId: null,
+          reason:
+            customReason ??
+            `Cambio de número de móvil de #${existing.mobileNumber} a #${nextMobileNumber}`,
+          recordedByUserId: actor.id,
+        });
+      }
+    }
+
     const updated = await this.mobileUnitRepo.update(
       mobileUnitId,
       {
@@ -562,6 +799,10 @@ export class UpdateMobileUnitUseCase {
           command.mobileNumber !== undefined ? nextMobileNumber : undefined,
         driverId: command.driverId,
         vehicleId: command.vehicleId,
+        primaryVehicleId:
+          nextPrimaryVehicleId !== existing.primaryVehicleId
+            ? nextPrimaryVehicleId
+            : undefined,
         groupId: command.groupId,
         mobileTypeId: command.mobileTypeId,
         driverIsOwner: nextDriverIsOwner,
@@ -570,6 +811,8 @@ export class UpdateMobileUnitUseCase {
         entryDate: parsedEntryDate,
         affiliateType: command.affiliateType,
         isActive: command.isActive,
+        vehicleKardexEntries,
+        driverKardexEntries,
       },
       existing.vehicleId,
     );

@@ -39,3 +39,11 @@ mobile/.flutter-plugins-dependencies
 
 #postman
 postman
+
+# OCR Worker (Python local venv, model weights & local test samples)
+ocr-worker/.venv/
+ocr-worker/models/
+ocr-worker/models/**/*.onnx
+ocr-worker/samples/
+**/__pycache__/
+*.py[cod]

@@ -11,6 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { VerificationStatus } from '../../domain/enums/user-role.enum';
 import { VehicleStatus } from '../../domain/enums/vehicle-status.enum';
 
 export class CreateVehicleBrandDto {
@@ -111,6 +112,33 @@ export class UpdateVehicleDto {
   @IsOptional()
   @IsEnum(VehicleStatus)
   status?: VehicleStatus;
+
+  @ApiPropertyOptional({
+    example: 'Corrección de color tras pintado',
+    description:
+      'Motivo opcional para los registros automáticos en el kardex de vehículos. Si se omite, se genera un motivo descriptivo por cada campo editado.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
+export class VerifyVehiclePlateDto {
+  @ApiProperty({
+    enum: VerificationStatus,
+    example: VerificationStatus.APPROVED,
+    description: 'Nuevo estado de verificación de la placa (PENDING, APPROVED o REJECTED).',
+  })
+  @IsEnum(VerificationStatus)
+  status!: VerificationStatus;
+
+  @ApiPropertyOptional({
+    example: 'Placa verificada correctamente contra la fotografía cargada',
+    description: 'Observaciones opcionales de la revisión de placa.',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class ListVehiclesQueryDto {

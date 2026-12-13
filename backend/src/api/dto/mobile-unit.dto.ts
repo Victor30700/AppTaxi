@@ -25,6 +25,71 @@ export class CreateMobileGroupDto {
   @IsString()
   @IsNotEmpty()
   name?: string;
+
+  @ApiPropertyOptional({
+    example: 0,
+    minimum: 0,
+    nullable: true,
+    description:
+      'Número inicial del rango del grupo (ej. 0 para Grupo A: 00-17). Debe enviarse junto con rangeEnd.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  rangeStart?: number | null;
+
+  @ApiPropertyOptional({
+    example: 17,
+    minimum: 0,
+    nullable: true,
+    description:
+      'Número final inclusive del rango del grupo (ej. 17 para Grupo A: 00-17). Debe ser >= rangeStart.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  rangeEnd?: number | null;
+}
+
+export class UpdateMobileGroupDto {
+  @ApiPropertyOptional({ example: 'Grupo A' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: 0,
+    minimum: 0,
+    nullable: true,
+    description:
+      'Número inicial del rango (enviar null junto con rangeEnd: null para quitar el rango).',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (value === null ? null : Number(value)))
+  @IsInt()
+  @Min(0)
+  rangeStart?: number | null;
+
+  @ApiPropertyOptional({
+    example: 17,
+    minimum: 0,
+    nullable: true,
+    description:
+      'Número final inclusive del rango (enviar null junto con rangeStart: null para quitar el rango).',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (value === null ? null : Number(value)))
+  @IsInt()
+  @Min(0)
+  rangeEnd?: number | null;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 export class CreateMobileTypeDto {
@@ -48,18 +113,27 @@ export class AvailableMobileNumbersQueryDto {
   @IsUUID()
   branchId?: string;
 
-  @ApiPropertyOptional({ example: 1, default: 1, minimum: 1 })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'ID opcional del grupo (mobile_groups.id). Si el grupo tiene rango configurado y no se envía from/to, se usa automáticamente su rango.',
+  })
+  @IsOptional()
+  @IsUUID()
+  groupId?: string;
+
+  @ApiPropertyOptional({ example: 0, default: 1, minimum: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
+  @Min(0)
   from?: number;
 
-  @ApiPropertyOptional({ example: 100, default: 100, minimum: 1 })
+  @ApiPropertyOptional({ example: 17, default: 100, minimum: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
+  @Min(0)
   to?: number;
 }
 
@@ -131,6 +205,15 @@ export class CreateMobileUnitDto {
   @ApiProperty({ enum: PartnerAffiliateType, example: PartnerAffiliateType.SOCIO })
   @IsEnum(PartnerAffiliateType)
   affiliateType!: PartnerAffiliateType;
+
+  @ApiPropertyOptional({
+    example: 'Asignación inicial de vehículo al móvil #15',
+    description:
+      'Motivo opcional para el registro automático en el kardex de vehículos. Si se omite, se genera un motivo por defecto.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class UpdateMobileUnitDto {
@@ -200,6 +283,25 @@ export class UpdateMobileUnitDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    default: false,
+    description:
+      'Solo aplica cuando cambia vehicleId: true registra un reemplazo temporal conservando el vehículo principal; false (por defecto) realiza un cambio definitivo actualizando el vehículo principal.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isTemporaryVehicleReplacement?: boolean;
+
+  @ApiPropertyOptional({
+    example: 'Vehículo principal en mantenimiento mecánico',
+    description:
+      'Motivo opcional para el registro automático en el kardex de vehículos. Si se omite, se genera un motivo por defecto según la acción realizada.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 export class ListMobileUnitsQueryDto {

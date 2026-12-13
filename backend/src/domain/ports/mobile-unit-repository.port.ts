@@ -4,12 +4,17 @@ import {
   MobileUnit,
 } from '../entities/mobile-unit.entity';
 import { PartnerAffiliateType } from '../enums/fleet.enum';
+import {
+  CreateDriverKardexEntryInput,
+  CreateVehicleKardexEntryInput,
+} from './kardex-repository.port';
 
 export interface CreateMobileUnitInput {
   branchId: string;
   mobileNumber: string;
   driverId: string;
   vehicleId: string;
+  primaryVehicleId: string;
   groupId: string;
   mobileTypeId: string;
   driverIsOwner: boolean;
@@ -17,12 +22,15 @@ export interface CreateMobileUnitInput {
   ownerDriverId: string | null;
   entryDate: Date;
   affiliateType: PartnerAffiliateType;
+  vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface UpdateMobileUnitInput {
   mobileNumber?: string;
   driverId?: string;
   vehicleId?: string;
+  primaryVehicleId?: string;
   groupId?: string;
   mobileTypeId?: string;
   driverIsOwner?: boolean;
@@ -31,6 +39,8 @@ export interface UpdateMobileUnitInput {
   entryDate?: Date;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
+  vehicleKardexEntries?: CreateVehicleKardexEntryInput[];
+  driverKardexEntries?: CreateDriverKardexEntryInput[];
 }
 
 export interface MobileUnitCursor {
@@ -63,7 +73,26 @@ export abstract class MobileUnitRepositoryPort {
   abstract findAllGroups(): Promise<MobileGroup[]>;
   abstract findGroupById(id: string): Promise<MobileGroup | null>;
   abstract findGroupByCode(code: string): Promise<MobileGroup | null>;
-  abstract createGroup(code: string, name: string): Promise<MobileGroup>;
+  abstract findOverlappingGroupRange(
+    rangeStart: number,
+    rangeEnd: number,
+    excludeId?: string,
+  ): Promise<MobileGroup | null>;
+  abstract createGroup(
+    code: string,
+    name: string,
+    rangeStart: number | null,
+    rangeEnd: number | null,
+  ): Promise<MobileGroup>;
+  abstract updateGroup(
+    id: string,
+    input: {
+      name?: string;
+      rangeStart?: number | null;
+      rangeEnd?: number | null;
+      isActive?: boolean;
+    },
+  ): Promise<MobileGroup | null>;
 
   abstract findAllTypes(): Promise<MobileType[]>;
   abstract findTypeById(id: string): Promise<MobileType | null>;

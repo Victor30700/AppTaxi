@@ -18,6 +18,7 @@ export interface DriverProfileView {
   address: string;
   ciFrontUrl: string | null;
   ciBackUrl: string | null;
+  ciExpiresAt: string | null;
   affiliateType: string;
   verificationStatus: string;
   verificationNotes: string | null;
@@ -80,6 +81,7 @@ export interface DriverListItemView {
   ciComplement: string | null;
   ciIssuedDept: string;
   verificationStatus: string;
+  hasCiPhotos: boolean;
   status: string;
 }
 
@@ -107,6 +109,7 @@ export function toDriverListItemView(
     ciComplement: profile.ciComplement,
     ciIssuedDept: profile.ciIssuedDept,
     verificationStatus: profile.verificationStatus,
+    hasCiPhotos: Boolean(profile.ciFrontPath && profile.ciBackPath),
     status: user.status,
   };
 }
@@ -149,6 +152,9 @@ export function toDriverProfileView(
     address: profile.address,
     ciFrontUrl,
     ciBackUrl,
+    ciExpiresAt: profile.ciExpiresAt
+      ? profile.ciExpiresAt.toISOString().slice(0, 10)
+      : null,
     affiliateType: profile.affiliateType,
     verificationStatus: profile.verificationStatus,
     verificationNotes: profile.verificationNotes,

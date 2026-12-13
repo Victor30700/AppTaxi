@@ -19,8 +19,8 @@ No requiere.
 ### Respuesta (`200 OK`)
 ```json
 [
-  { "id": "uuid", "code": "A", "name": "Grupo A", "isActive": true },
-  { "id": "uuid", "code": "B", "name": "Grupo B", "isActive": true }
+  { "id": "uuid", "code": "A", "name": "Grupo A", "rangeStart": 0, "rangeEnd": 17, "rangeLabel": "00-17", "isActive": true },
+  { "id": "uuid", "code": "B", "name": "Grupo B", "rangeStart": 18, "rangeEnd": 34, "rangeLabel": "18-34", "isActive": true }
 ]
 ```
 
@@ -33,15 +33,15 @@ No requiere.
 
 ---
 
-## 2. Crear grupo de móvil
+## 2. Crear / Editar grupo de móvil
 
-- **Método y ruta:** `POST /api/v1/mobile-groups`
-- **Quién puede usarlo:** `ADMIN` y `BRANCH_ADMIN`.
-- **Headers:**
-  - `Authorization: Bearer <accessToken>`
-  - `Content-Type: application/json`
+> **Decisión de producto (Grupos flexibles):** La operación utiliza **grupos con numeración flexible** (sin rangos fijos obligatorios). Cualquier número de móvil puede pertenecer a cualquier grupo para permitir balancear turnos sin obligar a cambiar el número pintado en el vehículo. El frontend **NO debe enviar** `rangeStart` ni `rangeEnd` (quedan en `null` por defecto) y **no requiere cambios** en los formularios de creación/edición de móviles. Los campos `rangeStart`/`rangeEnd` se conservan en el backend únicamente como soporte opcional a futuro.
 
-### Body
+- **Crear:** `POST /api/v1/mobile-groups` (`ADMIN`, `BRANCH_ADMIN`)
+- **Editar:** `PATCH /api/v1/mobile-groups/:id` (`ADMIN`, `BRANCH_ADMIN`) — permite actualizar `name` e `isActive` (y opcionalmente `rangeStart`/`rangeEnd` solo si a futuro se activara el modo por rangos).
+- **Números disponibles:** `GET /api/v1/mobile-units/available-numbers` sigue funcionando igual con `branchId`, `from` (ahora soporta `>= 0`) y `to` (el parámetro `groupId` es estrictamente opcional).
+
+### Body (`POST`)
 ```json
 {
   "code": "AA",
@@ -49,7 +49,8 @@ No requiere.
 }
 ```
 - `code` (`string`, requerido, único).
-- `name` (`string`, opcional; por defecto `"Grupo <code >"`).
+- `name` (`string`, opcional; por defecto `"Grupo <code>"`).
+- `rangeStart` / `rangeEnd` (`number | null`, **opcionales — no enviar desde frontend** en modo flexible).
 
 ### Respuesta (`201 Created`)
 ```json
@@ -57,6 +58,9 @@ No requiere.
   "id": "uuid",
   "code": "AA",
   "name": "Grupo AA",
+  "rangeStart": null,
+  "rangeEnd": null,
+  "rangeLabel": null,
   "isActive": true
 }
 ```
@@ -195,13 +199,14 @@ No requiere.
   "ownerPartnerId": null,
   "ownerDriverId": null,
   "entryDate": "2026-11-30",
-  "affiliateType": "SOCIO"
+  "affiliateType": "SOCIO",
+  "reason": "Asignación inicial de vehículo al móvil #15"
 }
 ```
 - `branchId` (`uuid`, obligatorio para `ADMIN`; opcional para `BRANCH_ADMIN`).
 - `mobileNumber` (`string`, requerido, único entre móviles activos de la sucursal).
 - `driverId` (`uuid`, requerido): conductor activo y sin móvil activo asignado.
-- `vehicleId` (`uuid`, requerido): vehículo `ACTIVE` y `isAssigned = false` (al crearse se marca automáticamente `isAssigned = true`).
+- `vehicleId` (`uuid`, requerido): vehículo `ACTIVE` y `isAssigned = false` (al crearse se marca automáticamente `isAssigned = true` y `primaryVehicle` igual a este vehículo).
 - `groupId` (`uuid`, requerido): ID de `mobile_groups`.
 - `mobileTypeId` (`uuid`, requerido): ID único de `mobile_types`.
 - `driverIsOwner` (`boolean`, requerido): `true` si el propietario es el mismo conductor; `false` si pertenece a otra persona (socio externo o bien otro conductor ya registrado).
@@ -209,6 +214,7 @@ No requiere.
 - `ownerDriverId` (`uuid | null`): ID de conductor propietario (`users.id`) cuando `driverIsOwner = false` y el propietario es otro conductor ya registrado en la misma sucursal (sin necesidad de duplicarlo en `partners`). Mutuamente excluyente con `ownerPartnerId`.
 - `entryDate` (`YYYY-MM-DD`, requerido): fecha de ingreso.
 - `affiliateType` (`"SOCIO" | "INQUILINO"`, requerido).
+- `reason` (`string`, opcional): motivo para el registro automático `ENTRY` en el **Kardex de Vehículos** (si se omite, se registra `"Asignación de vehículo al móvil #<N>"`).
 
 ### Respuesta (`201 Created`)
 ```json
@@ -233,6 +239,12 @@ No requiere.
     "color": "Blanco Perla",
     "photoUrl": "https://..."
   },
+  "primaryVehicle": {
+    "id": "uuid",
+    "plate": "2458-XYZ",
+    "brandName": "Toyota",
+    "modelName": "Corolla"
+  },
   "group": {
     "id": "uuid",
     "code": "A",
@@ -255,6 +267,11 @@ No requiere.
     "affiliateType": "SOCIO"
   },
   "isActive": true,
+  "canReceiveTrips": false,
+  "tripBlockingReasons": [
+    "Carnet del conductor pendiente de verificación.",
+    "Placa del vehículo pendiente de verificación."
+  ],
   "createdAt": "2026-11-30T21:00:00.000Z",
   "updatedAt": "2026-11-30T21:00:00.000Z"
 }
@@ -373,10 +390,12 @@ Todos los campos son opcionales:
   "ownerDriverId": null,
   "entryDate": "2026-11-30",
   "affiliateType": "INQUILINO",
-  "isActive": false
+  "isActive": false,
+  "isTemporaryVehicleReplacement": false,
+  "reason": "Cambio definitivo de vehículo por renovación"
 }
 ```
-*(Cambiar `vehicleId` o poner `isActive: false` libera automáticamente `isAssigned = false` en el vehículo anterior.)*
+*(Cambiar `vehicleId` o poner `isActive: false` libera automáticamente `isAssigned = false` en el vehículo anterior y registra automáticamente el movimiento en el **Kardex de Vehículos**. Si `isTemporaryVehicleReplacement: true`, se registra `TEMP_REPLACEMENT` y se conserva `primaryVehicle`; si se vuelve al `primaryVehicle`, se detecta automáticamente `RETURN_TO_PRIMARY`.)*
 
 ### Respuesta (`200 OK`)
 Objeto `MobileUnitView` actualizado.
