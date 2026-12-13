@@ -34,6 +34,7 @@ interface DriverProfileRow {
   address: string;
   ci_front_path: string | null;
   ci_back_path: string | null;
+  ci_expires_at: Date | string | null;
   affiliate_type: AffiliateType;
   verification_status: VerificationStatus;
   verification_notes: string | null;
@@ -72,6 +73,7 @@ function mapDriverProfileRow(row: DriverProfileRow): DriverProfile {
     address: row.address,
     ciFrontPath: row.ci_front_path,
     ciBackPath: row.ci_back_path,
+    ciExpiresAt: row.ci_expires_at ? new Date(row.ci_expires_at) : null,
     affiliateType: row.affiliate_type,
     verificationStatus: row.verification_status,
     verificationNotes: row.verification_notes,
@@ -427,25 +429,55 @@ export class PgDriverProfileRepository extends DriverProfileRepositoryPort {
     return found.profile;
   }
 
+  async findPendingCiVerifications(limit: number): Promise<DriverWithUser[]> {
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+    const res = await this.db.query<JoinedDriverRow>(
+      `
+      ${this.baseSelectSql()}
+      WHERE dp.verification_status = 'PENDING'
+        AND dp.ci_front_path IS NOT NULL
+        AND dp.ci_back_path IS NOT NULL
+      ORDER BY dp.updated_at ASC, dp.user_id ASC
+      LIMIT $1
+      `,
+      [safeLimit],
+    );
+    return res.rows.map(mapJoinedDriverRow);
+  }
+
   async updateVerification(
     userId: string,
     status: VerificationStatus,
     notes: string | null,
     kardexEntries: CreateDriverKardexEntryInput[] = [],
+    ciExpiresAt?: Date | null,
   ): Promise<DriverProfile> {
     const client = await this.db.getClient();
     let updatedRow: DriverProfileRow;
     try {
       await client.query('BEGIN');
 
+      const updateFields = [
+        'verification_status = $1',
+        'verification_notes = $2',
+      ];
+      const updateParams: unknown[] = [status, notes];
+      if (ciExpiresAt !== undefined) {
+        updateParams.push(
+          ciExpiresAt ? ciExpiresAt.toISOString().slice(0, 10) : null,
+        );
+        updateFields.push(`ci_expires_at = $${updateParams.length}`);
+      }
+      updateParams.push(userId);
+
       const res = await client.query<DriverProfileRow>(
         `
         UPDATE ${this.db.table('driver_profiles')}
-        SET verification_status = $1, verification_notes = $2
-        WHERE user_id = $3
+        SET ${updateFields.join(', ')}
+        WHERE user_id = $${updateParams.length}
         RETURNING *
         `,
-        [status, notes, userId],
+        updateParams,
       );
       updatedRow = res.rows[0];
 

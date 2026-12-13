@@ -32,6 +32,7 @@ interface VehicleRow {
   color: string;
   photo_url: string | null;
   photos: VehiclePhotoJsonRow[] | null;
+  has_plate_photo?: boolean;
   status: VehicleStatus;
   plate_verification_status: VerificationStatus;
   plate_verification_notes: string | null;
@@ -62,6 +63,10 @@ function mapVehicleRow(row: VehicleRow): Vehicle {
     color: row.color,
     photoUrl: row.photo_url,
     photos,
+    hasPlatePhoto:
+      row.has_plate_photo !== undefined
+        ? Boolean(row.has_plate_photo)
+        : photos.some((p) => p.tag === VehiclePhotoTag.PLATE),
     status: row.status,
     plateVerificationStatus: row.plate_verification_status,
     plateVerificationNotes: row.plate_verification_notes,
@@ -115,7 +120,14 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
         v.*,
         b.name AS brand_name,
         m.name AS model_name,
-        '[]'::json AS photos
+        '[]'::json AS photos,
+        EXISTS (
+          SELECT 1
+          FROM ${this.db.table('vehicle_photos')} vp_plate
+          WHERE vp_plate.vehicle_id = v.id
+            AND vp_plate.tag = 'PLATE'
+            AND vp_plate.is_current = TRUE
+        ) AS has_plate_photo
       FROM ${this.db.table('vehicles')} v
       INNER JOIN ${this.db.table('vehicle_brands')} b ON b.id = v.brand_id
       INNER JOIN ${this.db.table('vehicle_models')} m ON m.id = v.model_id
@@ -201,6 +213,27 @@ export class PgVehicleRepository extends VehicleRepositoryPort {
       ${limitClause}
       `,
       params,
+    );
+    return res.rows.map(mapVehicleRow);
+  }
+
+  async findPendingPlateVerifications(limit: number): Promise<Vehicle[]> {
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+    const res = await this.db.query<VehicleRow>(
+      `
+      ${this.baseSelectSql()}
+      WHERE v.plate_verification_status = 'PENDING'
+        AND EXISTS (
+          SELECT 1
+          FROM ${this.db.table('vehicle_photos')} vp_req
+          WHERE vp_req.vehicle_id = v.id
+            AND vp_req.tag = 'PLATE'
+            AND vp_req.is_current = TRUE
+        )
+      ORDER BY v.updated_at ASC, v.id ASC
+      LIMIT $1
+      `,
+      [safeLimit],
     );
     return res.rows.map(mapVehicleRow);
   }

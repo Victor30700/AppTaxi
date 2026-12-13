@@ -218,6 +218,8 @@ const VEHICLE_FIELD_LABELS: Record<string, string> = {
 };
 
 const DRIVER_FIELD_LABELS: Record<string, string> = {
+  first_name: 'Nombres',
+  last_name: 'Apellidos',
   phone: 'Teléfono',
   email: 'Correo electrónico',
   birth_date: 'Fecha de nacimiento',

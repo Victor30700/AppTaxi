@@ -133,6 +133,9 @@ export class UpdateVehicleUseCase {
 
     const plateChanged =
       normalizedPlate !== undefined && normalizedPlate !== existing.plate;
+    const wasApproved =
+      existing.plateVerificationStatus === VerificationStatus.APPROVED;
+    const shouldArchivePlatePhoto = plateChanged && wasApproved;
     const currentPlatePhoto = existing.photos.find(
       (p) => p.tag === VehiclePhotoTag.PLATE,
     );
@@ -144,7 +147,9 @@ export class UpdateVehicleUseCase {
         changedField: 'plate',
         previousValue: existing.plate,
         newValue: normalizedPlate,
-        previousPhotoId: currentPlatePhoto?.id ?? null,
+        previousPhotoId: shouldArchivePlatePhoto
+          ? (currentPlatePhoto?.id ?? null)
+          : null,
         reason:
           customReason ??
           `Cambio de placa del vehículo: ${existing.plate} → ${normalizedPlate}${mobileSuffix}`,
@@ -157,8 +162,12 @@ export class UpdateVehicleUseCase {
           changedField: 'plate_verification_status',
           previousValue: existing.plateVerificationStatus,
           newValue: VerificationStatus.PENDING,
-          previousPhotoId: currentPlatePhoto?.id ?? null,
-          reason: `Reinicio de verificación de placa por cambio de placa (${existing.plate} → ${normalizedPlate})${mobileSuffix}`,
+          previousPhotoId: shouldArchivePlatePhoto
+            ? (currentPlatePhoto?.id ?? null)
+            : null,
+          reason: shouldArchivePlatePhoto
+            ? `Reinicio de verificación de placa por cambio de placa (${existing.plate} → ${normalizedPlate}); foto anterior archivada${mobileSuffix}`
+            : `Reinicio de verificación de placa por corrección de placa (${existing.plate} → ${normalizedPlate}); se conserva foto vigente para nueva revisión${mobileSuffix}`,
         });
       }
     }
@@ -216,7 +225,7 @@ export class UpdateVehicleUseCase {
             plateVerificationNotes: null,
             plateVerifiedAt: null,
             plateVerifiedByUserId: null,
-            archiveCurrentPlatePhoto: true,
+            archiveCurrentPlatePhoto: shouldArchivePlatePhoto,
           }
         : {}),
       vehicleKardexEntries: kardexEntries,

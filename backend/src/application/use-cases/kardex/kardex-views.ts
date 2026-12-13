@@ -41,7 +41,7 @@ export interface VehicleKardexItemView {
   incomingVehicle: VehicleKardexVehicleRefView | null;
   outgoingVehicle: VehicleKardexVehicleRefView | null;
   recordedBy: {
-    id: string;
+    id: string | null;
     fullName: string;
   };
 }
@@ -122,7 +122,7 @@ export interface DriverKardexItemView {
   incomingDriver: DriverKardexDriverRefView | null;
   outgoingDriver: DriverKardexDriverRefView | null;
   recordedBy: {
-    id: string;
+    id: string | null;
     fullName: string;
   };
 }
