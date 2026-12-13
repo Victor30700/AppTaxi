@@ -35,6 +35,10 @@ import {
   ListDriverKardexUseCase,
 } from './application/use-cases/kardex/driver-kardex.use-case';
 import {
+  ExportDriverKardexPdfUseCase,
+  ExportVehicleKardexPdfUseCase,
+} from './application/use-cases/kardex/export-kardex-pdf.use-cases';
+import {
   GetVehicleKardexByPlateUseCase,
   ListVehicleKardexUseCase,
 } from './application/use-cases/kardex/vehicle-kardex.use-cases';
@@ -104,6 +108,7 @@ import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
 import { EmailSenderPort } from './domain/ports/email-sender.port';
 import { ImageOptimizerPort } from './domain/ports/image-optimizer.port';
+import { KardexPdfGeneratorPort } from './domain/ports/kardex-pdf-generator.port';
 import { KardexRepositoryPort } from './domain/ports/kardex-repository.port';
 import { MediaStoragePort } from './domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from './domain/ports/mobile-unit-repository.port';
@@ -131,6 +136,7 @@ import { PgVehicleRepository } from './infrastructure/database/repositories/pg-v
 import { PgZoneRepository } from './infrastructure/database/repositories/pg-zone.repository';
 import { BrevoEmailAdapter } from './infrastructure/email/brevo-email.adapter';
 import { SharpImageOptimizerAdapter } from './infrastructure/media/sharp-image-optimizer.adapter';
+import { PdfmakeKardexPdfAdapter } from './infrastructure/pdf/pdfmake-kardex-pdf.adapter';
 import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storage.adapter';
 
 @Module({
@@ -198,6 +204,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
       useClass: PgPasswordResetRepository,
     },
     { provide: EmailSenderPort, useClass: BrevoEmailAdapter },
+    { provide: KardexPdfGeneratorPort, useClass: PdfmakeKardexPdfAdapter },
 
     // Casos de Uso (application)
     {
@@ -718,6 +725,54 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         MobileUnitRepositoryPort,
         KardexRepositoryPort,
         MediaStoragePort,
+      ],
+    },
+    {
+      provide: ExportVehicleKardexPdfUseCase,
+      useFactory: (
+        vehicles: VehicleRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        branches: BranchRepositoryPort,
+        pdfGenerator: KardexPdfGeneratorPort,
+      ) =>
+        new ExportVehicleKardexPdfUseCase(
+          vehicles,
+          mobileUnits,
+          kardex,
+          branches,
+          pdfGenerator,
+        ),
+      inject: [
+        VehicleRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        BranchRepositoryPort,
+        KardexPdfGeneratorPort,
+      ],
+    },
+    {
+      provide: ExportDriverKardexPdfUseCase,
+      useFactory: (
+        drivers: DriverProfileRepositoryPort,
+        mobileUnits: MobileUnitRepositoryPort,
+        kardex: KardexRepositoryPort,
+        branches: BranchRepositoryPort,
+        pdfGenerator: KardexPdfGeneratorPort,
+      ) =>
+        new ExportDriverKardexPdfUseCase(
+          drivers,
+          mobileUnits,
+          kardex,
+          branches,
+          pdfGenerator,
+        ),
+      inject: [
+        DriverProfileRepositoryPort,
+        MobileUnitRepositoryPort,
+        KardexRepositoryPort,
+        BranchRepositoryPort,
+        KardexPdfGeneratorPort,
       ],
     },
     {

@@ -312,3 +312,154 @@ export class DriverKardexByDriverQueryDto {
   @Max(100)
   limit?: number;
 }
+
+
+export class ExportVehicleKardexPdfQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Sucursal a exportar. Obligatorio para ADMIN en modo global (para no mezclar registros de distintas sucursales). Para BRANCH_ADMIN se aplica automáticamente su sucursal.',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
+  @ApiPropertyOptional({
+    example: '2458-XYZ',
+    description:
+      'Si se envía, genera la ficha individual y el kardex completo (o por rango libre) de ese vehículo exacto (normalizado sin guiones ni mayúsculas). Si se omite, genera el reporte global (por defecto últimos 3 meses).',
+  })
+  @IsOptional()
+  @IsString()
+  plate?: string;
+
+  @ApiPropertyOptional({
+    example: 'Toyota Corolla',
+    description:
+      'Búsqueda parcial por marca o modelo (aplica en modo global).',
+  })
+  @IsOptional()
+  @IsString()
+  brandModel?: string;
+
+  @ApiPropertyOptional({
+    example: 'móvil #15',
+    description: 'Búsqueda parcial por motivo del movimiento.',
+  })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiPropertyOptional({
+    enum: VehicleKardexType,
+    description: 'Filtro opcional por tipo de movimiento del kardex.',
+  })
+  @IsOptional()
+  @IsEnum(VehicleKardexType)
+  movementType?: VehicleKardexType;
+
+  @ApiPropertyOptional({
+    example: '2026-10-01',
+    description:
+      'Fecha inicial opcional (YYYY-MM-DD o ISO-8601). En modo global el rango máximo es de 3 meses (por defecto últimos 3 meses si no se envían fechas). En modo individual por placa el rango es libre.',
+  })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'Fecha final opcional inclusive (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
+}
+
+export class ExportDriverKardexPdfQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Sucursal a exportar. Obligatorio para ADMIN en modo global (para no mezclar registros de distintas sucursales). Para BRANCH_ADMIN se aplica automáticamente su sucursal.',
+  })
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Si se envía driverId o ciNumber, genera la ficha individual y el kardex del conductor (rango de fechas libre).',
+  })
+  @IsOptional()
+  @IsUUID()
+  driverId?: string;
+
+  @ApiPropertyOptional({
+    example: '8345120',
+    description:
+      'Número de CI del conductor para generar la ficha individual + kardex (rango de fechas libre).',
+  })
+  @IsOptional()
+  @IsString()
+  ciNumber?: string;
+
+  @ApiPropertyOptional({
+    example: '1A',
+    description:
+      'Complemento opcional del CI cuando se genera ficha individual por ciNumber.',
+  })
+  @IsOptional()
+  @IsString()
+  ciComplement?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Filtro opcional por UUID de móvil (historial por móvil).',
+  })
+  @IsOptional()
+  @IsUUID()
+  mobileUnitId?: string;
+
+  @ApiPropertyOptional({
+    example: '207',
+    description: 'Filtro opcional por número de móvil exacto.',
+  })
+  @IsOptional()
+  @IsString()
+  mobileNumber?: string;
+
+  @ApiPropertyOptional({
+    enum: DriverKardexType,
+    description: 'Filtro opcional por tipo de movimiento del kardex.',
+  })
+  @IsOptional()
+  @IsEnum(DriverKardexType)
+  movementType?: DriverKardexType;
+
+  @ApiPropertyOptional({
+    example: 'Miranda',
+    description:
+      'Búsqueda general por nombre completo, CI o número de móvil (aplica en modo global).',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-10-01',
+    description:
+      'Fecha inicial opcional (YYYY-MM-DD o ISO-8601). En modo global el rango máximo es de 3 meses (por defecto últimos 3 meses si no se envían fechas). En modo individual por conductor el rango es libre.',
+  })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'Fecha final opcional inclusive (YYYY-MM-DD o ISO-8601).',
+  })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
+}
