@@ -49,6 +49,22 @@ const STATUS_TABS: Array<{
   { value: 'REJECTED', label: 'Rechazados' },
 ];
 
+function getDriverVerificationBadge(
+  status: VerificationStatus,
+  hasCiPhotos?: boolean,
+) {
+  if (status === 'APPROVED') {
+    return { variant: 'success' as const, label: formatVerificationStatus(status) };
+  }
+  if (status === 'REJECTED') {
+    return { variant: 'danger' as const, label: formatVerificationStatus(status) };
+  }
+  if (hasCiPhotos === false) {
+    return { variant: 'warning' as const, label: 'Falta foto CI' };
+  }
+  return { variant: 'info' as const, label: formatVerificationStatus(status) };
+}
+
 export function DriversListPage() {
   const { user } = useAuth();
   const { selectedBranch, selectedBranchId } = useBranch();
@@ -308,12 +324,10 @@ export function DriversListPage() {
                     driver.ciComplement,
                     driver.ciIssuedDept,
                   );
-                  const verifyVariant =
-                    driver.verificationStatus === 'APPROVED'
-                      ? 'success'
-                      : driver.verificationStatus === 'PENDING'
-                        ? 'warning'
-                        : 'danger';
+                  const verifyBadge = getDriverVerificationBadge(
+                    driver.verificationStatus,
+                    driver.hasCiPhotos,
+                  );
                   const accountVariant =
                     driver.status === 'ACTIVE'
                       ? 'success'
@@ -339,8 +353,8 @@ export function DriversListPage() {
                       </div>
 
                       <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <Badge variant={verifyVariant}>
-                          {formatVerificationStatus(driver.verificationStatus)}
+                        <Badge variant={verifyBadge.variant}>
+                          {verifyBadge.label}
                         </Badge>
                         <Badge variant={accountVariant}>
                           {formatStatusLabel(driver.status)}
@@ -395,12 +409,10 @@ export function DriversListPage() {
                         driver.ciIssuedDept,
                       );
 
-                      const verifyVariant =
-                        driver.verificationStatus === 'APPROVED'
-                          ? 'success'
-                          : driver.verificationStatus === 'PENDING'
-                            ? 'warning'
-                            : 'danger';
+                      const verifyBadge = getDriverVerificationBadge(
+                        driver.verificationStatus,
+                        driver.hasCiPhotos,
+                      );
 
                       const accountVariant =
                         driver.status === 'ACTIVE'
@@ -433,10 +445,8 @@ export function DriversListPage() {
                           </td>
 
                           <td className="px-4 py-3.5">
-                            <Badge variant={verifyVariant}>
-                              {formatVerificationStatus(
-                                driver.verificationStatus,
-                              )}
+                            <Badge variant={verifyBadge.variant}>
+                              {verifyBadge.label}
                             </Badge>
                           </td>
 

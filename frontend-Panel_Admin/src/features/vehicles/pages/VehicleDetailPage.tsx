@@ -4,8 +4,11 @@ import {
   AlertCircle,
   Camera,
   CarFront,
+  CheckCircle2,
+  Clock,
   Loader2,
   Pencil,
+  XCircle,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -24,10 +27,15 @@ import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
 import {
   formatDateTimeBo,
+  formatPlateVerificationStatus,
   formatVehicleStatus,
   VEHICLE_PHOTO_SLOTS,
 } from '../../../lib/formatters';
-import type { VehiclePhotoTag, VehicleView } from '../../../types/vehicle.types';
+import type {
+  PlateVerificationStatus,
+  VehiclePhotoTag,
+  VehicleView,
+} from '../../../types/vehicle.types';
 import { vehiclesApi } from '../api/vehicles.api';
 
 export function VehicleDetailPage() {
@@ -72,7 +80,12 @@ export function VehicleDetailPage() {
         };
       });
 
-      await queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['vehicles'] }),
+        ...(tag === 'PLATE'
+          ? [queryClient.invalidateQueries({ queryKey: ['vehicle', id] })]
+          : []),
+      ]);
       const slotMeta = VEHICLE_PHOTO_SLOTS.find((s) => s.tag === tag);
       toast.success(
         `${slotMeta?.label ?? tag} actualizada correctamente.`,
@@ -131,6 +144,20 @@ export function VehicleDetailPage() {
         ? 'warning'
         : 'neutral';
 
+  const plateStatus: PlateVerificationStatus =
+    vehicle.plateVerificationStatus ?? 'PENDING';
+  const hasPlatePhoto = photoMap.has('PLATE');
+  const isMissingPlatePhoto = !hasPlatePhoto && plateStatus === 'PENDING';
+  const plateVerifyVariant =
+    plateStatus === 'APPROVED'
+      ? 'success'
+      : plateStatus === 'REJECTED'
+        ? 'danger'
+        : isMissingPlatePhoto
+          ? 'warning'
+          : 'info';
+  const plateNotes = vehicle.plateVerificationNotes?.trim() || null;
+
   return (
     <DetailPageTemplate
       backTo="/vehicles"
@@ -144,6 +171,11 @@ export function VehicleDetailPage() {
               </h1>
               <Badge variant={statusVariant}>
                 {formatVehicleStatus(vehicle.status)}
+              </Badge>
+              <Badge variant={plateVerifyVariant}>
+                {isMissingPlatePhoto
+                  ? 'Falta foto de placa'
+                  : `Placa ${formatPlateVerificationStatus(plateStatus).toLowerCase()}`}
               </Badge>
               <Badge
                 variant={vehicle.isAssigned ? 'info' : 'success'}
@@ -256,6 +288,55 @@ export function VehicleDetailPage() {
                 {formatDateTimeBo(vehicle.updatedAt)}
               </p>
             </div>
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3.5 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-[var(--text-tertiary)]">
+                  Verificación de placa
+                </p>
+                <Badge variant={plateVerifyVariant}>
+                  {isMissingPlatePhoto
+                    ? 'Falta foto de placa'
+                    : formatPlateVerificationStatus(plateStatus)}
+                </Badge>
+              </div>
+              {isMissingPlatePhoto ? (
+                <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                  Aún no se subió la foto de la placa. Cárgala en la galería inferior para iniciar la revisión.
+                </p>
+              ) : vehicle.plateVerifiedAt ? (
+                <p className="tabular-nums mt-1.5 text-xs text-[var(--text-secondary)]">
+                  Revisada el {formatDateTimeBo(vehicle.plateVerifiedAt)}
+                </p>
+              ) : (
+                plateStatus === 'PENDING' && (
+                  <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                    Foto de placa cargada. Aún pendiente de revisión.
+                  </p>
+                )
+              )}
+              {plateStatus !== 'REJECTED' && plateNotes && (
+                <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                  {plateNotes}
+                </p>
+              )}
+            </div>
+            {plateStatus === 'REJECTED' && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-[12px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3.5 sm:col-span-2"
+              >
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-danger-dot)]" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--status-danger-text)]">
+                    Motivo del rechazo de placa
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--status-danger-text)]">
+                    {plateNotes ??
+                      'La foto de placa fue rechazada. Sube una imagen más nítida y legible.'}
+                  </p>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -276,15 +357,34 @@ export function VehicleDetailPage() {
                 key={slot.tag}
                 className="flex flex-col gap-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 p-4"
               >
-                {slot.highlightBadge && (
+                {slot.tag === 'PLATE' ? (
                   <div className="mb-0.5">
-                    <Badge
-                      variant={slot.tag === 'FRONT' ? 'info' : 'warning'}
-                      showDot={false}
-                    >
-                      {slot.highlightBadge}
+                    <Badge variant={plateVerifyVariant} showDot={false}>
+                      {plateStatus === 'APPROVED' ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : plateStatus === 'REJECTED' ? (
+                        <XCircle className="h-3 w-3" />
+                      ) : isMissingPlatePhoto ? (
+                        <Camera className="h-3 w-3" />
+                      ) : (
+                        <Clock className="h-3 w-3" />
+                      )}
+                      {isMissingPlatePhoto
+                        ? 'Falta foto de placa'
+                        : `Placa ${formatPlateVerificationStatus(plateStatus).toLowerCase()}`}
                     </Badge>
                   </div>
+                ) : (
+                  slot.highlightBadge && (
+                    <div className="mb-0.5">
+                      <Badge
+                        variant={slot.tag === 'FRONT' ? 'info' : 'warning'}
+                        showDot={false}
+                      >
+                        {slot.highlightBadge}
+                      </Badge>
+                    </div>
+                  )
                 )}
 
                 <ImageDropzone
@@ -294,6 +394,12 @@ export function VehicleDetailPage() {
                   isUploading={uploadingTag === slot.tag}
                   onSelectFile={(file) => handleUploadPhoto(slot.tag, file)}
                 />
+
+                {slot.tag === 'PLATE' && plateStatus === 'REJECTED' && (
+                  <p className="rounded-[10px] border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--status-danger-text)]">
+                    {plateNotes ?? 'Foto rechazada. Sube una nueva imagen legible.'}
+                  </p>
+                )}
 
                 {existing?.updatedAt && (
                   <p className="tabular-nums text-[11px] text-[var(--text-tertiary)]">
