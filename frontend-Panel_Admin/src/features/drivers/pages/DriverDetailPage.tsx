@@ -300,12 +300,26 @@ export function DriverDetailPage() {
       quotaPaidUntilDate.getTime() > Date.now(),
   );
 
+  const hasCiFront = Boolean(profile.ciFrontUrl);
+  const hasCiBack = Boolean(profile.ciBackUrl);
+  const hasBothCiPhotos = hasCiFront && hasCiBack;
+  const isMissingCiPhotos =
+    !hasBothCiPhotos && profile.verificationStatus === 'PENDING';
+
   const verifyVariant =
     profile.verificationStatus === 'APPROVED'
       ? 'success'
-      : profile.verificationStatus === 'PENDING'
-        ? 'warning'
-        : 'danger';
+      : profile.verificationStatus === 'REJECTED'
+        ? 'danger'
+        : isMissingCiPhotos
+          ? 'warning'
+          : 'info';
+
+  const missingCiMessage = !hasCiFront && !hasCiBack
+    ? 'Faltan las fotos del anverso y reverso del CI. Cárgalas en la sección superior para completar la revisión.'
+    : !hasCiFront
+      ? 'Falta la foto del anverso (frente) del CI.'
+      : 'Falta la foto del reverso (dorso) del CI.';
 
   const accountVariant =
     driverUser.status === 'ACTIVE'
@@ -331,7 +345,9 @@ export function DriverDetailPage() {
                 {driverUser.fullName}
               </h1>
               <Badge variant={verifyVariant}>
-                CI {formatVerificationStatus(profile.verificationStatus)}
+                {isMissingCiPhotos
+                  ? 'Falta foto CI'
+                  : `CI ${formatVerificationStatus(profile.verificationStatus)}`}
               </Badge>
               <Badge variant={accountVariant}>
                 {formatStatusLabel(driverUser.status)}
@@ -647,6 +663,16 @@ export function DriverDetailPage() {
             </div>
 
             <div className="mt-5">
+              {!hasBothCiPhotos && (
+                <div
+                  role="status"
+                  className="mb-4 flex items-start gap-2.5 rounded-[14px] border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-xs text-[var(--status-warning-text)]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-warning-dot)]" />
+                  <span>{missingCiMessage}</span>
+                </div>
+              )}
+
               {verifyError && (
                 <div
                   role="alert"

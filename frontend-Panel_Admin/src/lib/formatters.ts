@@ -4,7 +4,11 @@ import type {
   VerificationStatus,
 } from '../types/driver.types';
 import type { PartnerAffiliateType } from '../types/partner.types';
-import type { VehiclePhotoTag, VehicleStatus } from '../types/vehicle.types';
+import type {
+  PlateVerificationStatus,
+  VehiclePhotoTag,
+  VehicleStatus,
+} from '../types/vehicle.types';
 
 export function getInitials(fullName?: string | null): string {
   if (!fullName) return 'AD';
@@ -107,6 +111,20 @@ export function formatVehicleStatus(status: VehicleStatus): string {
   }
 }
 
+export function formatPlateVerificationStatus(
+  status?: PlateVerificationStatus | null,
+): string {
+  switch (status) {
+    case 'APPROVED':
+      return 'Aprobada';
+    case 'REJECTED':
+      return 'Rechazada';
+    case 'PENDING':
+    default:
+      return 'Pendiente';
+  }
+}
+
 export const VEHICLE_PHOTO_SLOTS: ReadonlyArray<{
   tag: VehiclePhotoTag;
   label: string;
@@ -123,7 +141,6 @@ export const VEHICLE_PHOTO_SLOTS: ReadonlyArray<{
     tag: 'PLATE',
     label: 'Foto de placa',
     description: 'Toma enfocada y legible de la placa',
-    highlightBadge: 'Lista para OCR',
   },
   {
     tag: 'BACK',

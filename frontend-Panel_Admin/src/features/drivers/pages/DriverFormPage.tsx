@@ -238,7 +238,7 @@ export function DriverFormPage() {
         phone: values.phone.trim(),
         birthDate: values.birthDate,
         ciNumber: values.ciNumber.trim(),
-        ciComplement: values.ciComplement?.trim() || undefined,
+        ciComplement: values.ciComplement?.trim() || null,
         ciIssuedDept: values.ciIssuedDept as DepartmentCode,
         address: values.address.trim(),
         affiliateType: values.affiliateType,
