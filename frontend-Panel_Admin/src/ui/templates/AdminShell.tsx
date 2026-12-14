@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
+  CalendarClock,
   CarFront,
   Check,
   ChevronDown,
   Globe2,
   Handshake,
+  History,
   LayoutGrid,
   LogOut,
   MapPinned,
@@ -35,6 +37,8 @@ const ACTIVE_NAV = [
   { to: '/partners', label: 'Socios', icon: Handshake, end: false },
   { to: '/vehicles', label: 'Vehículos', icon: CarFront, end: false },
   { to: '/mobile-units', label: 'Móviles', icon: Radio, end: false },
+  { to: '/shifts', label: 'Turnos', icon: CalendarClock, end: false },
+  { to: '/kardex', label: 'Kardex', icon: History, end: false },
   { to: '/zones', label: 'Zonas', icon: MapPinned, end: false },
 ] as const;
 
@@ -67,7 +71,9 @@ export function AdminShell() {
     location.pathname.startsWith('/profile') ||
     location.pathname.startsWith('/drivers/') ||
     location.pathname.startsWith('/vehicles/') ||
-    location.pathname.startsWith('/mobile-units/');
+    location.pathname.startsWith('/mobile-units/') ||
+    location.pathname.startsWith('/kardex/vehicles/') ||
+    location.pathname.startsWith('/kardex/drivers/');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
@@ -413,21 +419,30 @@ export function AdminShell() {
       )}
 
       {/* Contenido principal */}
-      <div className="mx-auto flex min-w-0 w-full max-w-[1360px] flex-1 flex-col gap-5 sm:gap-6">
-        {/* Topbar minimalista: solo selector de sucursal + modo claro/oscuro */}
-        <header className="no-print flex items-center justify-between gap-3 pt-0.5">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <div className="mx-auto flex min-w-0 w-full max-w-[1920px] flex-1 flex-col gap-5 sm:gap-6">
+        {/* Topbar Bento: selector de sucursal destacado y responsivo + modo claro/oscuro */}
+        <header
+          className={cn(
+            'no-print flex items-center justify-between gap-2.5 sm:gap-3',
+            !hideBranchSelector &&
+              'rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-2 shadow-[var(--glass-shadow)] sm:px-3.5 sm:py-2.5',
+          )}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir menú"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:hidden cursor-pointer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card)] sm:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" strokeWidth={1.85} />
             </button>
 
             {!hideBranchSelector && (
-              <div ref={workspaceMenuRef} className="relative min-w-0">
+              <div
+                ref={workspaceMenuRef}
+                className="relative min-w-0 flex-1 sm:flex-initial"
+              >
                 {canSwitchBranch ? (
                   <>
                     <button
@@ -435,16 +450,47 @@ export function AdminShell() {
                       onClick={() => setWorkspaceMenuOpen((prev) => !prev)}
                       aria-expanded={workspaceMenuOpen}
                       aria-haspopup="listbox"
-                      className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[var(--bg-surface-muted)] cursor-pointer"
+                      aria-label={`Sucursal activa: ${workspaceLabel}. Cambiar sucursal`}
+                      className={cn(
+                        'group inline-flex h-11 w-full max-w-full items-center gap-2.5 rounded-[15px] border px-2.5 pr-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] sm:w-auto sm:min-w-[260px] sm:max-w-[360px] cursor-pointer',
+                        workspaceMenuOpen
+                          ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] ring-2 ring-[var(--focus-ring)]'
+                          : 'border-[var(--border-strong)] bg-[var(--bg-surface-muted)] hover:border-[var(--action-primary-bg)] hover:bg-[var(--bg-card)]',
+                      )}
                     >
-                      <Globe2 className="h-4 w-4 shrink-0 text-[var(--accent-periwinkle)]" strokeWidth={1.9} />
-                      <span className="truncate">{workspaceLabel}</span>
+                      <span
+                        className={cn(
+                          'flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]',
+                          activeBranch
+                            ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]'
+                            : 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]',
+                        )}
+                      >
+                        {activeBranch ? (
+                          <Building2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
+                        ) : (
+                          <Globe2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
+                        )}
+                      </span>
+
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[10px] font-semibold uppercase leading-none tracking-wider text-[var(--text-tertiary)]">
+                          Sucursal activa
+                        </span>
+                        <span className="mt-0.5 block truncate text-[13.5px] font-bold leading-tight text-[var(--text-primary)]">
+                          {workspaceLabel}
+                        </span>
+                      </span>
+
+                      <span className="hidden rounded-full bg-[var(--bg-card)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] border border-[var(--border-subtle)] sm:inline-block">
+                        Cambiar
+                      </span>
                       <ChevronDown
                         className={cn(
-                          'h-4 w-4 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200',
+                          'h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform duration-200',
                           workspaceMenuOpen && 'rotate-180',
                         )}
-                        strokeWidth={1.9}
+                        strokeWidth={2}
                       />
                     </button>
 
@@ -452,7 +498,7 @@ export function AdminShell() {
                       <div
                         role="listbox"
                         aria-label="Seleccionar sucursal"
-                        className="bento-card absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-[20px] p-1.5 shadow-[var(--modal-shadow)]"
+                        className="bento-card absolute left-0 top-full z-40 mt-2 w-[min(calc(100vw-2rem),21rem)] overflow-hidden rounded-[20px] p-1.5 shadow-[var(--modal-shadow)]"
                       >
                         <button
                           type="button"
@@ -465,7 +511,7 @@ export function AdminShell() {
                           className={cn(
                             'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
                             selectedBranchId === null
-                              ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
+                              ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] font-semibold'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                           )}
                         >
@@ -498,7 +544,7 @@ export function AdminShell() {
                                 className={cn(
                                   'flex w-full items-center justify-between gap-2 rounded-[13px] px-3 py-2 text-left text-xs transition-colors cursor-pointer',
                                   isCurrent
-                                    ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
+                                    ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)] font-semibold'
                                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]',
                                 )}
                               >
@@ -507,7 +553,7 @@ export function AdminShell() {
                                     className={cn(
                                       'tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-bold',
                                       isCurrent
-                                        ? 'bg-black/12 text-[var(--accent-lime-ink)]'
+                                        ? 'bg-white/15 text-[var(--action-primary-ink)]'
                                         : 'bg-[var(--status-neutral-bg)] text-[var(--text-primary)]',
                                     )}
                                   >
@@ -537,10 +583,19 @@ export function AdminShell() {
                     )}
                   </>
                 ) : (
-                  <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 text-[13.5px] font-semibold text-[var(--text-primary)]">
-                    <Building2 className="h-4 w-4 text-[var(--accent-periwinkle)]" strokeWidth={1.9} />
-                    <span className="truncate">{workspaceLabel}</span>
-                  </span>
+                  <div className="inline-flex h-11 max-w-full items-center gap-2.5 rounded-[15px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-2.5 pr-4">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]">
+                      <Building2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[10px] font-semibold uppercase leading-none tracking-wider text-[var(--text-tertiary)]">
+                        Sucursal
+                      </span>
+                      <span className="mt-0.5 block truncate text-[13.5px] font-bold leading-tight text-[var(--text-primary)]">
+                        {workspaceLabel}
+                      </span>
+                    </span>
+                  </div>
                 )}
               </div>
             )}

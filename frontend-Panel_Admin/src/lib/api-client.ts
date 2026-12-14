@@ -257,3 +257,143 @@ export async function apiRequest<T>(
 
   return (await response.json()) as T;
 }
+
+export interface BlobDownloadResult {
+  blob: Blob;
+  filename: string;
+  rowCount: number | null;
+}
+
+function extractFilenameFromDisposition(
+  headerValue: string | null,
+  fallback: string,
+): string {
+  if (!headerValue) return fallback;
+
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\n]+)/i.exec(headerValue);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      return utf8Match[1].trim().replace(/^"|"$/g, '');
+    }
+  }
+
+  const basicMatch = /filename\s*=\s*"?([^";\n]+)"?/i.exec(headerValue);
+  if (basicMatch?.[1]?.trim()) {
+    return basicMatch[1].trim();
+  }
+
+  return fallback;
+}
+
+async function parseBlobErrorResponse(response: Response): Promise<ApiError> {
+  let code = 'HTTP_ERROR';
+  let message = `Error HTTP ${response.status}`;
+  let details: string[] | undefined;
+
+  try {
+    const errorBlob = await response.blob();
+    const rawText = await errorBlob.text();
+    if (rawText.trim()) {
+      const data = JSON.parse(rawText) as {
+        code?: string;
+        error?: string;
+        message?: string | string[];
+      };
+
+      if (typeof data.code === 'string') {
+        code = data.code;
+      } else if (typeof data.error === 'string') {
+        code = data.error;
+      }
+
+      if (Array.isArray(data.message) && data.message.length > 0) {
+        details = data.message;
+        message = data.message.join('. ');
+      } else if (typeof data.message === 'string' && data.message.trim()) {
+        message = data.message;
+      }
+    }
+  } catch {
+    if (response.statusText) {
+      message = response.statusText;
+    }
+  }
+
+  return new ApiError(response.status, code, message, details);
+}
+
+/**
+ * Descarga un archivo binario (PDF u otros) enviando Bearer JWT, con auto-refresh ante 401
+ * y parseo de errores JSON desde Blob cuando el backend responde 400/403/404.
+ */
+export async function apiDownloadBlob(
+  path: string,
+  fallbackFilename: string,
+  signal?: AbortSignal,
+): Promise<BlobDownloadResult> {
+  const url = `${env.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+
+  const runFetch = async (accessToken?: string): Promise<Response> => {
+    const headers: Record<string, string> = {};
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+    try {
+      return await fetch(url, {
+        method: 'GET',
+        headers,
+        signal,
+      });
+    } catch {
+      throw new ApiError(
+        0,
+        'NETWORK_ERROR',
+        'Error de conexion, intenta mas tarde',
+      );
+    }
+  };
+
+  const tokens = getStoredTokens();
+  let response = await runFetch(tokens?.accessToken);
+
+  if (response.status === 401 && tokens?.refreshToken) {
+    const refreshed = await executeRefreshToken();
+    if (refreshed?.tokens.accessToken) {
+      response = await runFetch(refreshed.tokens.accessToken);
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseBlobErrorResponse(response);
+  }
+
+  const blob = await response.blob();
+  const filename = extractFilenameFromDisposition(
+    response.headers.get('Content-Disposition'),
+    fallbackFilename,
+  );
+  const rawRowCount = response.headers.get('X-Export-Row-Count');
+  const parsedCount = rawRowCount !== null ? Number(rawRowCount) : NaN;
+  const rowCount = Number.isFinite(parsedCount) ? parsedCount : null;
+
+  return { blob, filename, rowCount };
+}
+
+/**
+ * Dispara la descarga en navegador de un Blob con URL.createObjectURL y limpia la referencia.
+ */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1500);
+}

@@ -65,6 +65,13 @@ export function formatDateBo(isoDate?: string | null): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+export function formatShortDateBo(iso?: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
+}
+
 export function formatDriverCi(
   ciNumber: string,
   ciComplement?: string | null,

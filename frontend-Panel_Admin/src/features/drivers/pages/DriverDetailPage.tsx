@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  History,
   IdCard,
   Loader2,
   MapPin,
@@ -359,6 +360,15 @@ export function DriverDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link to={`/kardex/drivers/${driverUser.id}`}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<History className="h-4 w-4" />}
+              >
+                Buscar Kardex
+              </Button>
+            </Link>
             <Button
               variant="secondary"
               size="sm"

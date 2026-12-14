@@ -3,9 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   CarFront,
   Check,
+  FileText,
   Loader2,
   Palette,
   Plus,
@@ -70,6 +72,10 @@ const VEHICLE_STATUS_CHOICES: Array<{
   },
 ];
 
+function normalizePlateForCompare(plate: string): string {
+  return plate.trim().toUpperCase().replace(/[\s-]+/g, '');
+}
+
 export function VehicleFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
@@ -128,6 +134,7 @@ export function VehicleFormPage() {
       year: new Date().getFullYear(),
       color: '',
       status: 'ACTIVE',
+      reason: '',
     },
   });
 
@@ -146,6 +153,7 @@ export function VehicleFormPage() {
         year: existingVehicle.year,
         color: existingVehicle.color,
         status: existingVehicle.status,
+        reason: '',
       });
     }
   }, [isEdit, existingVehicle, editForm]);
@@ -157,6 +165,13 @@ export function VehicleFormPage() {
     ? editForm.watch('modelId')
     : createForm.watch('modelId');
   const currentStatus = isEdit ? editForm.watch('status') : 'ACTIVE';
+  const currentPlate = isEdit ? editForm.watch('plate') : '';
+  const plateChanged =
+    isEdit &&
+    Boolean(existingVehicle) &&
+    Boolean(currentPlate?.trim()) &&
+    normalizePlateForCompare(currentPlate) !==
+      normalizePlateForCompare(existingVehicle!.plate);
 
   const { data: brands = [], isLoading: loadingBrands } = useQuery({
     queryKey: ['vehicle-brands'],
@@ -318,6 +333,7 @@ export function VehicleFormPage() {
         year: values.year,
         color: values.color,
         status: values.status,
+        reason: values.reason?.trim() || undefined,
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['vehicles'] }),
@@ -662,42 +678,74 @@ export function VehicleFormPage() {
               />
             </div>
 
-            {isEdit && (
-              <div className="flex flex-col gap-2 pt-1">
-                <span className="text-[13px] font-medium text-[var(--text-primary)]">
-                  Estado operativo
+            {plateChanged && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-[16px] border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] px-4 py-3.5 text-[13px] leading-relaxed text-[var(--badge-warning-text)]"
+              >
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>
+                  Al cambiar la placa, la fotografía anterior quedará archivada en el
+                  Kardex del vehículo y deberás cargar una nueva foto para su
+                  verificación.
                 </span>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {VEHICLE_STATUS_CHOICES.map((opt) => {
-                    const isSelected = currentStatus === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() =>
-                          editForm.setValue('status', opt.value, {
-                            shouldDirty: true,
-                          })
-                        }
-                        className={cn(
-                          'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
-                          isSelected
-                            ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] ring-1 ring-[var(--action-primary-bg)]'
-                            : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]',
-                        )}
-                      >
-                        <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
-                          <span
-                            className={cn('h-2 w-2 rounded-full', opt.dotClass)}
-                          />
-                          {opt.label}
-                        </span>
-                        <span className="text-[11.5px] leading-snug text-[var(--text-secondary)]">
-                          {opt.description}
-                        </span>
-                      </button>
-                    );
-                  })}
+              </div>
+            )}
+
+            {isEdit && (
+              <div className="flex flex-col gap-5 pt-1">
+                <div className="flex flex-col gap-2">
+                  <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                    Estado operativo
+                  </span>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {VEHICLE_STATUS_CHOICES.map((opt) => {
+                      const isSelected = currentStatus === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() =>
+                            editForm.setValue('status', opt.value, {
+                              shouldDirty: true,
+                            })
+                          }
+                          className={cn(
+                            'flex flex-col items-start gap-1 rounded-[16px] border p-3.5 text-left transition-all active:scale-[0.98] cursor-pointer',
+                            isSelected
+                              ? 'border-[var(--action-primary-bg)] bg-[var(--bg-surface-muted)] ring-1 ring-[var(--action-primary-bg)]'
+                              : 'border-[var(--border-input)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]',
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                            <span
+                              className={cn('h-2 w-2 rounded-full', opt.dotClass)}
+                            />
+                            {opt.label}
+                          </span>
+                          <span className="text-[11.5px] leading-snug text-[var(--text-secondary)]">
+                            {opt.description}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--border-subtle)] pt-4">
+                  <Input
+                    label="Motivo del cambio (opcional)"
+                    placeholder="Ej. Corrección de placa o cambio de color tras pintado"
+                    hint="Si lo dejas vacío, el historial registrará un motivo descriptivo automáticamente."
+                    maxLength={300}
+                    leftIcon={<FileText className="h-4 w-4" strokeWidth={1.75} />}
+                    error={editForm.formState.errors.reason?.message}
+                    {...editForm.register('reason')}
+                  />
                 </div>
               </div>
             )}

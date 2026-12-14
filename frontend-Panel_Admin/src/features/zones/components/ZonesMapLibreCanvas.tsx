@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Check, Loader2, Minus, Pencil, Plus, Undo2, X } from 'lucide-react';
+import {
+  Check,
+  Loader2,
+  Minus,
+  Pencil,
+  Plus,
+  Trash2,
+  Undo2,
+  Waypoints,
+  X,
+} from 'lucide-react';
 import { useTheme } from '../../../context/ThemeContext';
 import { cn } from '../../../lib/cn';
 import { formatAreaSqm } from '../lib/zone-constants';
@@ -31,6 +41,8 @@ interface ZonesMapLibreCanvasProps {
   onCancelDraft: () => void;
   onSelectZone: (zone: ZoneView | null) => void;
   onEditSelectedZone: (zone: ZoneView) => void;
+  onEditSelectedZoneGeometry?: (zone: ZoneView) => void;
+  onDeleteSelectedZone?: (zone: ZoneView) => void;
 }
 
 const LIBERTY_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
@@ -436,6 +448,8 @@ export function ZonesMapLibreCanvas({
   onCancelDraft,
   onSelectZone,
   onEditSelectedZone,
+  onEditSelectedZoneGeometry,
+  onDeleteSelectedZone,
 }: ZonesMapLibreCanvasProps) {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -832,7 +846,7 @@ export function ZonesMapLibreCanvas({
       <div
         ref={containerRef}
         className="h-full w-full"
-        aria-label="Mapa vectorial interactivo de zonas (mapcn)"
+        aria-label="Mapa vectorial interactivo de zonas"
       />
 
       {/* Tooltip flotante al pasar el cursor sobre cualquier zona */}
@@ -930,18 +944,18 @@ export function ZonesMapLibreCanvas({
         </div>
       )}
 
-      {/* Píldora obsidiana de zona seleccionada */}
+      {/* Barra flotante obsidiana de inspección de zona seleccionada */}
       {mode === 'idle' && selectedZone && (
         <div
           role="region"
           aria-label={`Zona seleccionada: ${selectedZone.name}`}
-          className="pointer-events-auto absolute bottom-3.5 left-1/2 z-[405] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-[var(--sidebar-border)] bg-[var(--bg-obsidian)]/95 py-2 pl-4 pr-2.5 text-[var(--text-sidebar)] shadow-[var(--sidebar-shadow)] backdrop-blur-md"
+          className="pointer-events-auto absolute bottom-3.5 left-1/2 z-[405] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--sidebar-border)] bg-[var(--bg-obsidian)]/95 py-2 pl-4 pr-2 text-[var(--text-sidebar)] shadow-[var(--sidebar-shadow)] backdrop-blur-md sm:gap-2.5"
         >
           <span
             className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white/30"
             style={{ backgroundColor: selectedZone.color }}
           />
-          <div className="min-w-0">
+          <div className="min-w-0 pr-1">
             <p className="truncate text-xs font-semibold uppercase tracking-[0.02em] text-[var(--text-sidebar)]">
               {selectedZone.name}
             </p>
@@ -950,19 +964,41 @@ export function ZonesMapLibreCanvas({
               {selectedZone.isActive ? 'Activa' : 'Inactiva'}
             </p>
           </div>
+          {onEditSelectedZoneGeometry && (
+            <button
+              type="button"
+              onClick={() => onEditSelectedZoneGeometry(selectedZone)}
+              title="Ajustar vértices del contorno"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sidebar-border)] bg-[var(--bg-obsidian-elevated)] px-3 text-xs font-medium text-[var(--text-sidebar)] transition hover:bg-[var(--sidebar-item-hover)]"
+            >
+              <Waypoints className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Contorno</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onEditSelectedZone(selectedZone)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--accent-lime)] px-3 text-xs font-semibold text-[var(--accent-lime-ink)] transition hover:brightness-95"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-lime)] px-3 text-xs font-semibold text-[var(--accent-lime-ink)] transition hover:brightness-95"
           >
             <Pencil className="h-3.5 w-3.5" />
             <span>Editar</span>
           </button>
+          {onDeleteSelectedZone && (
+            <button
+              type="button"
+              onClick={() => onDeleteSelectedZone(selectedZone)}
+              aria-label={`Eliminar zona ${selectedZone.name}`}
+              title="Eliminar zona"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-sidebar-muted)] transition hover:bg-red-500/20 hover:text-red-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onSelectZone(null)}
             aria-label="Quitar selección"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-sidebar-muted)] transition hover:bg-[var(--sidebar-item-hover)] hover:text-[var(--text-sidebar)]"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-sidebar-muted)] transition hover:bg-[var(--sidebar-item-hover)] hover:text-[var(--text-sidebar)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -1,11 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, MapPinPlus } from 'lucide-react';
+import {
+  Loader2,
+  MapPinPlus,
+  PanelRightClose,
+  PanelRightOpen,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../../context/AuthContext';
 import { useBranch } from '../../../context/BranchContext';
 import { ApiError } from '../../../lib/api-client';
-import { Button } from '../../../ui';
+import { cn } from '../../../lib/cn';
+import { Button, FilterPills } from '../../../ui';
 import { zonesApi } from '../api/zones.api';
 import { DeleteZoneModal } from '../components/DeleteZoneModal';
 import type { MapStyleKind } from '../components/MapLayerSelector';
@@ -111,6 +117,18 @@ export function ZonesPage() {
   const [editingGeometryZone, setEditingGeometryZone] =
     useState<ZoneView | null>(null);
 
+  // Estado de diseño: panel colapsable en PC y conmutador Mapa/Lista en móvil
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [mobileTab, setMobileTab] = useState<'map' | 'list'>('map');
+
+  // Notifica al lienzo del mapa (Leaflet / MapLibre) al expandir o colapsar el panel
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [panelOpen, mobileTab]);
+
   // Modales
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [formModalMode, setFormModalMode] = useState<'create' | 'edit'>(
@@ -130,6 +148,18 @@ export function ZonesPage() {
   });
 
   const zones = zonesQuery.data ?? [];
+
+  const coverageStats = useMemo(() => {
+    let active = 0;
+    let inactive = 0;
+    let totalAreaSqm = 0;
+    for (const z of zones) {
+      if (z.isActive) active += 1;
+      else inactive += 1;
+      totalAreaSqm += z.areaSqm || 0;
+    }
+    return { active, inactive, totalAreaSqm };
+  }, [zones]);
 
   const filteredZones = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -294,6 +324,7 @@ export function ZonesPage() {
 
   // Acciones de dibujo y edición sobre el mapa
   const handleStartDrawing = () => {
+    setMobileTab('map');
     setSelectedZoneId(null);
     setEditingGeometryZone(null);
     setDraftPoints([]);
@@ -361,6 +392,7 @@ export function ZonesPage() {
 
   // Acciones desde el panel lateral y selección en mapa
   const handleFocusZone = useCallback((zone: ZoneView) => {
+    setMobileTab('map');
     setSelectedZoneId(zone.id);
     setFocusRequest((prev) => ({
       zone,
@@ -380,6 +412,7 @@ export function ZonesPage() {
   }, []);
 
   const handleStartEditGeometry = useCallback((zone: ZoneView) => {
+    setMobileTab('map');
     setFormModalOpen(false);
     setEditingZone(null);
     setSelectedZoneId(zone.id);
@@ -440,54 +473,123 @@ export function ZonesPage() {
   const isBusySavingGeometry =
     mapMode === 'editing-geometry' && updateZoneMutation.isPending;
 
+  const mobileTabOptions: Array<{ value: 'map' | 'list'; label: string }> = [
+    { value: 'map', label: 'Mapa' },
+    { value: 'list', label: `Zonas (${filteredZones.length})` },
+  ];
+
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_390px]">
-      {/* Columna principal: Lienzo de Dibujo de Zonas */}
-      <section
-        aria-label="Mapa de dibujo de zonas"
-        className="bento-card flex flex-col overflow-hidden"
+    <div className="flex flex-col gap-3">
+      {/* Conmutador móvil Mapa | Zonas */}
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <FilterPills
+          ariaLabel="Alternar entre mapa y lista de zonas"
+          options={mobileTabOptions}
+          value={mobileTab}
+          onChange={setMobileTab}
+        />
+        {mapMode === 'idle' && (
+          <Button
+            type="button"
+            size="sm"
+            leftIcon={<MapPinPlus className="h-4 w-4" />}
+            onClick={handleStartDrawing}
+          >
+            Nueva zona
+          </Button>
+        )}
+      </div>
+
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          panelOpen
+            ? 'lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]'
+            : 'lg:grid-cols-1',
+        )}
       >
-        {/* Cabecera del mapa */}
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
-          <div className="min-w-0">
-            <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-              {mapMode === 'editing-geometry' && editingGeometryZone
-                ? `Editando contorno: ${editingGeometryZone.name}`
-                : 'Dibujo de Zonas'}
-            </h1>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              {mapMode === 'drawing'
-                ? 'Haz clic en el mapa para marcar los vértices del polígono'
-                : mapMode === 'editing-geometry'
-                  ? 'Arrastra los vértices para ajustar el área o guarda los cambios'
-                  : 'Define áreas geográficas haciendo clic en el mapa'}
-            </p>
-          </div>
-
-          {mapMode === 'idle' && (
-            <Button
-              type="button"
-              size="sm"
-              leftIcon={<MapPinPlus className="h-4 w-4" />}
-              onClick={handleStartDrawing}
-            >
-              Nueva zona
-            </Button>
+        {/* Columna principal: Mapa protagonista a altura completa */}
+        <section
+          aria-label="Mapa de zonas de cobertura"
+          className={cn(
+            'bento-card relative w-full flex-col overflow-hidden',
+            mobileTab === 'list' ? 'hidden lg:flex' : 'flex',
           )}
-        </header>
+        >
+          {/* Isla flotante superior izquierda (solo en modo idle) */}
+          {mapMode === 'idle' && (
+            <div className="pointer-events-auto absolute left-16 top-3.5 z-[410] hidden items-center gap-2 lg:flex">
+              <Button
+                type="button"
+                size="sm"
+                leftIcon={<MapPinPlus className="h-4 w-4" />}
+                onClick={handleStartDrawing}
+                className="shadow-[var(--glass-shadow)]"
+              >
+                Nueva zona
+              </Button>
+              <button
+                type="button"
+                onClick={() => setPanelOpen((prev) => !prev)}
+                aria-pressed={!panelOpen}
+                aria-label={panelOpen ? 'Expandir mapa' : 'Mostrar panel de zonas'}
+                title={panelOpen ? 'Expandir mapa' : 'Mostrar panel de zonas'}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/95 px-3.5 text-xs font-semibold text-[var(--text-primary)] shadow-[var(--glass-shadow)] backdrop-blur-md transition hover:bg-[var(--bg-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              >
+                {panelOpen ? (
+                  <>
+                    <PanelRightClose className="h-4 w-4 text-[var(--text-secondary)]" />
+                    <span>Expandir mapa</span>
+                  </>
+                ) : (
+                  <>
+                    <PanelRightOpen className="h-4 w-4 text-[var(--text-secondary)]" />
+                    <span>Zonas ({zones.length})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
-        {/* Contenedor del mapa interactivo (Leaflet o mapcn / MapLibre GL) */}
-        <div className="relative h-[60dvh] min-h-[420px] flex-1 lg:h-[calc(100dvh-204px)]">
-          {mapStyle === 'mapcn' ? (
-            <Suspense
-              fallback={
-                <div className="flex h-full w-full items-center justify-center gap-2 bg-[var(--bg-card-subtle)] text-xs font-medium text-[var(--text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Cargando mapa vectorial mapcn...</span>
-                </div>
-              }
-            >
-              <ZonesMapLibreCanvas
+          {/* Contenedor del mapa interactivo */}
+          <div className="relative h-[calc(100dvh-215px)] min-h-[440px] w-full lg:h-[calc(100dvh-124px)]">
+            {mapStyle === 'mapcn' ? (
+              <Suspense
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center gap-2 bg-[var(--bg-card-subtle)] text-xs font-medium text-[var(--text-secondary)]">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Cargando mapa vectorial...</span>
+                  </div>
+                }
+              >
+                <ZonesMapLibreCanvas
+                  zones={mapZones}
+                  selectedZoneId={selectedZoneId}
+                  focusRequest={focusRequest}
+                  defaultCenter={defaultCenter}
+                  branchScopeKey={effectiveBranchId ?? 'all'}
+                  mode={mapMode}
+                  draftPoints={draftPoints}
+                  canUndo={canUndo}
+                  isSaving={isBusySavingGeometry}
+                  editingZoneId={editingGeometryZone?.id ?? null}
+                  draftColor={draftColor}
+                  mapStyle={mapStyle}
+                  onMapStyleChange={handleMapStyleChange}
+                  onAddPoint={handleAddPoint}
+                  onUpdatePoint={handleUpdatePoint}
+                  onRemovePoint={handleRemovePoint}
+                  onUndoPoint={handleUndoPoint}
+                  onClosePolygon={handleCloseOrSavePolygon}
+                  onCancelDraft={handleCancelDraft}
+                  onSelectZone={handleSelectZoneOnMap}
+                  onEditSelectedZone={handleOpenEditModal}
+                  onEditSelectedZoneGeometry={handleStartEditGeometry}
+                  onDeleteSelectedZone={setDeletingZone}
+                />
+              </Suspense>
+            ) : (
+              <ZonesMapCanvas
                 zones={mapZones}
                 selectedZoneId={selectedZoneId}
                 focusRequest={focusRequest}
@@ -509,50 +611,40 @@ export function ZonesPage() {
                 onCancelDraft={handleCancelDraft}
                 onSelectZone={handleSelectZoneOnMap}
                 onEditSelectedZone={handleOpenEditModal}
+                onEditSelectedZoneGeometry={handleStartEditGeometry}
+                onDeleteSelectedZone={setDeletingZone}
               />
-            </Suspense>
-          ) : (
-            <ZonesMapCanvas
-              zones={mapZones}
-              selectedZoneId={selectedZoneId}
-              focusRequest={focusRequest}
-              defaultCenter={defaultCenter}
-              branchScopeKey={effectiveBranchId ?? 'all'}
-              mode={mapMode}
-              draftPoints={draftPoints}
-              canUndo={canUndo}
-              isSaving={isBusySavingGeometry}
-              editingZoneId={editingGeometryZone?.id ?? null}
-              draftColor={draftColor}
-              mapStyle={mapStyle}
-              onMapStyleChange={handleMapStyleChange}
-              onAddPoint={handleAddPoint}
-              onUpdatePoint={handleUpdatePoint}
-              onRemovePoint={handleRemovePoint}
-              onUndoPoint={handleUndoPoint}
-              onClosePolygon={handleCloseOrSavePolygon}
-              onCancelDraft={handleCancelDraft}
-              onSelectZone={handleSelectZoneOnMap}
-              onEditSelectedZone={handleOpenEditModal}
-            />
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </section>
 
-      {/* Panel derecho: Gestión de Polígonos */}
-      <ZonesListPanel
-        zones={filteredZones}
-        isLoading={zonesQuery.isLoading}
-        search={search}
-        onSearchChange={setSearch}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        selectedZoneId={selectedZoneId}
-        disabledActions={mapMode !== 'idle'}
-        onFocusZone={handleFocusZone}
-        onEditZone={handleOpenEditModal}
-        onDeleteZone={setDeletingZone}
-      />
+        {/* Panel derecho colapsable: Zonas registradas */}
+        <ZonesListPanel
+          zones={filteredZones}
+          totalActiveCount={coverageStats.active}
+          totalInactiveCount={coverageStats.inactive}
+          totalAreaSqm={coverageStats.totalAreaSqm}
+          isLoading={zonesQuery.isLoading}
+          search={search}
+          onSearchChange={setSearch}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          selectedZoneId={selectedZoneId}
+          disabledActions={mapMode !== 'idle'}
+          onFocusZone={handleFocusZone}
+          onEditZone={handleOpenEditModal}
+          onDeleteZone={setDeletingZone}
+          className={
+            panelOpen
+              ? mobileTab === 'map'
+                ? 'hidden lg:flex'
+                : 'flex'
+              : mobileTab === 'list'
+                ? 'flex lg:hidden'
+                : 'hidden'
+          }
+        />
+      </div>
 
       {/* Modal de creación / edición de metadatos */}
       <ZoneFormModal

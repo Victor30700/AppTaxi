@@ -90,6 +90,7 @@ export const vehiclesApi = {
         year: payload.year,
         color: payload.color,
         status: payload.status,
+        reason: payload.reason,
       } as unknown as Record<string, unknown>),
     });
   },
