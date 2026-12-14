@@ -6,6 +6,7 @@ import {
   CarFront,
   CheckCircle2,
   Clock,
+  History,
   Loader2,
   Pencil,
   XCircle,
@@ -193,15 +194,26 @@ export function VehicleDetailPage() {
             </p>
           </div>
 
-          <Link to={`/vehicles/${vehicle.id}/edit`}>
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Pencil className="h-4 w-4" />}
-            >
-              Editar vehículo
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link to={`/kardex/vehicles/${encodeURIComponent(vehicle.plate)}`}>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<History className="h-4 w-4" />}
+              >
+                Buscar Kardex
+              </Button>
+            </Link>
+            <Link to={`/vehicles/${vehicle.id}/edit`}>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Pencil className="h-4 w-4" />}
+              >
+                Editar vehículo
+              </Button>
+            </Link>
+          </div>
         </div>
       }
     >

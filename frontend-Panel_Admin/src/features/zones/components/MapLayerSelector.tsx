@@ -22,15 +22,14 @@ interface MapLayerOption {
 const LAYER_OPTIONS: readonly MapLayerOption[] = [
   {
     value: 'mapcn',
-    label: 'mapcn',
-    description: 'Vectorial · Claro / Oscuro',
+    label: 'Vectorial',
+    description: 'Adaptado a claro y oscuro',
     icon: Compass,
-    badge: 'GL',
   },
   {
     value: 'streets',
     label: 'Calles',
-    description: 'OpenStreetMap estándar',
+    description: 'Mapa urbano estándar',
     icon: MapIcon,
   },
   {
@@ -85,7 +84,7 @@ export function MapLayerSelector({ value, onChange }: MapLayerSelectorProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Capas del mapa: ${activeOption.label}`}
-        className="inline-flex h-10 items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 text-xs font-semibold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:bg-[var(--bg-card-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+        className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]/95 px-3.5 text-xs font-semibold text-[var(--text-primary)] shadow-[var(--glass-shadow)] backdrop-blur-md transition hover:bg-[var(--bg-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
       >
         <Layers className="h-4 w-4 text-[var(--text-secondary)]" />
         <span>{activeOption.label}</span>
@@ -121,7 +120,7 @@ export function MapLayerSelector({ value, onChange }: MapLayerSelectorProps) {
                     setOpen(false);
                   }}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                    'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
                     isSelected
                       ? 'bg-[var(--action-primary-bg)] text-[var(--action-primary-ink)]'
                       : 'text-[var(--text-primary)] hover:bg-[var(--bg-card-subtle)]',

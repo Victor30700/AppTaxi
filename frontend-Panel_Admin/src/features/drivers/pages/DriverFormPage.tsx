@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  FileText,
   IdCard,
   Loader2,
   Mail,
@@ -129,6 +130,7 @@ export function DriverFormPage() {
       ciIssuedDept: 'LP',
       address: '',
       affiliateType: 'SOCIO_TITULAR',
+      reason: '',
     },
   });
 
@@ -157,6 +159,7 @@ export function DriverFormPage() {
         ciIssuedDept: existingDriver.profile.ciIssuedDept,
         address: existingDriver.profile.address,
         affiliateType: existingDriver.profile.affiliateType,
+        reason: '',
       });
     }
   }, [isEdit, existingDriver, editForm]);
@@ -242,6 +245,7 @@ export function DriverFormPage() {
         ciIssuedDept: values.ciIssuedDept as DepartmentCode,
         address: values.address.trim(),
         affiliateType: values.affiliateType,
+        reason: values.reason?.trim() || undefined,
       });
 
       await Promise.all([
@@ -282,7 +286,7 @@ export function DriverFormPage() {
           ? 'Actualiza los datos personales, contacto, CI o afiliación del conductor.'
           : 'Completa los datos del conductor. Las credenciales de acceso se enviarán automáticamente a su correo.'
       }
-      className="max-w-[920px]"
+      className="max-w-[1160px]"
     >
 
       {serverError && (
@@ -583,6 +587,19 @@ export function DriverFormPage() {
                 })}
               </div>
             </div>
+            {isEdit && (
+              <div className="border-t border-[var(--border-subtle)] pt-4">
+                <Input
+                  label="Motivo del cambio (opcional)"
+                  placeholder="Ej. Actualización de número celular o dirección a solicitud del conductor"
+                  hint="Si lo dejas vacío, el historial registrará un motivo descriptivo automáticamente."
+                  maxLength={300}
+                  leftIcon={<FileText className="h-4 w-4" strokeWidth={1.8} />}
+                  error={editForm.formState.errors.reason?.message}
+                  {...editForm.register('reason')}
+                />
+              </div>
+            )}
           </div>
         </section>
 
