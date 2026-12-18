@@ -1,7 +1,7 @@
 # Mejora Futura: Bucket R2 Privado con URLs Firmadas Temporales y Assets de Mapa Propios
 
 ## Contexto Actual
-Actualmente el mapa vectorial de Bolivia (`bolivia_region.pmtiles`, ~930 MB, `maxZoom: 15`) está alojado en **Cloudflare R2** de forma pública en `https://maps.avigenixapp.com/bolivia_region.pmtiles`, y el backend entrega esa URL únicamente a usuarios autenticados mediante `GET /api/v1/system-settings/map` (sin exponerla en el endpoint público `/system-settings`).
+Actualmente el mapa vectorial (`region.pmtiles`, `maxZoom: 15`) está alojado en **Cloudflare R2** bajo un dominio público (ej. `https://maps.example.com/region.pmtiles`), y el backend entrega esa URL únicamente a usuarios autenticados mediante `GET /api/v1/system-settings/map` (sin exponerla en el endpoint público `/system-settings`).
 
 Además, `map_glyphs_url` y `map_sprites_url` se devuelven en `null` por ahora, mientras el frontend web (Vite) sigue utilizando las fuentes y sprites configurados actualmente.
 
@@ -56,9 +56,9 @@ R2_SIGNED_URL_TTL_SECONDS=7200
 Para alcanzar **100% de independencia** de servidores de terceros en el mapa vectorial (sin depender de fuentes/sprites externos), falta subir dos carpetas estáticas livianas (~2 MB en total) desde el repositorio oficial `protomaps/basemaps-assets`:
 
 1. **`fonts/` (Glyphs `.pbf`):** necesarios para que MapLibre GL JS dibuje nombres de calles, avenidas y barrios.
-   - Ruta esperada: `https://maps.avigenixapp.com/fonts/{fontstack}/{range}.pbf`
+   - Ruta esperada: `https://maps.example.com/fonts/{fontstack}/{range}.pbf`
 2. **`sprites/` (Íconos `.json` y `.png`):** íconos pequeños del mapa (hospitales, plazas, escudos de rutas) para los temas claro y oscuro.
-   - Ruta esperada: `https://maps.avigenixapp.com/sprites/v4/light` (y variante `dark` según el tema).
+   - Ruta esperada: `https://maps.example.com/sprites/v4/light` (y variante `dark` según el tema).
 
 ### Nota Técnica sobre Privacidad de `fonts/` y `sprites/`
 - Una **Presigned URL de S3/R2** firma **un único objeto** (perfecto para `bolivia_region.pmtiles`), pero **no sirve** para una plantilla dinámica como `fonts/{fontstack}/{range}.pbf` que pide múltiples archivos `.pbf`.
@@ -70,7 +70,7 @@ Para alcanzar **100% de independencia** de servidores de terceros en el mapa vec
 ### Activación sin Redeploy (vía CLI interna)
 Una vez subidos `fonts/` y `sprites/` a R2, se registran en BD sin modificar código del backend:
 ```bash
-npm --workspace=@taxiapp/backend run cli:system -- set-map \
-  --glyphs=https://maps.avigenixapp.com/fonts/{fontstack}/{range}.pbf \
-  --sprites=https://maps.avigenixapp.com/sprites/v4/light
+npm run cli:system -- set-map \
+  --glyphs=https://maps.example.com/fonts/{fontstack}/{range}.pbf \
+  --sprites=https://maps.example.com/sprites/v4/light
 ```

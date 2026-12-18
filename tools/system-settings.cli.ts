@@ -2,7 +2,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { Pool } from 'pg';
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../backend/.env') });
 dotenv.config();
 
 const SCHEMA_NAME_REGEX = /^[a-z_][a-z0-9_]*$/;
@@ -25,16 +25,16 @@ function printUsage(): void {
   console.log(`
 CLI Interna — Configuración del Sistema (AppTaxi)
 
-Uso:
-  npm --workspace=@taxiapp/backend run cli:system -- show
-  npm --workspace=@taxiapp/backend run cli:system -- set-map [opciones]
+Uso (desde la raíz del repositorio):
+  npm run cli:system -- show
+  npm run cli:system -- set-map [opciones]
 
 Opciones para set-map:
-  --pmtiles=<url>     URL del archivo .pmtiles en R2 (ej. https://maps.avigenixapp.com/bolivia_region.pmtiles)
+  --pmtiles=<url>     URL del archivo .pmtiles en R2 (ej. https://maps.example.com/region.pmtiles)
   --clear-pmtiles     Establece map_pmtiles_url en NULL
-  --glyphs=<url>      URL template de glyphs (ej. https://maps.avigenixapp.com/fonts/{fontstack}/{range}.pbf)
+  --glyphs=<url>      URL template de glyphs (ej. https://maps.example.com/fonts/{fontstack}/{range}.pbf)
   --clear-glyphs      Establece map_glyphs_url en NULL
-  --sprites=<url>     URL base de sprites (ej. https://maps.avigenixapp.com/sprites/v4/light)
+  --sprites=<url>     URL base de sprites (ej. https://maps.example.com/sprites/v4/light)
   --clear-sprites     Establece map_sprites_url en NULL
   --max-zoom=<1..22>  Nivel de zoom máximo del archivo PMTiles (ej. 15)
 `);

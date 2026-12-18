@@ -16,7 +16,8 @@
     "dev:backend": "npm --workspace=@taxiapp/backend run dev",
     "dev:frontend": "npm --workspace=@taxiapp/frontend run dev",
     "db:migrate": "npm --workspace=@taxiapp/backend run migrate",
-    "db:seed": "npm --workspace=@taxiapp/backend run seed"
+    "db:seed": "npm --workspace=@taxiapp/backend run seed",
+    "cli:system": "tsx tools/system-settings.cli.ts"
   },
   "engines": {
     "node": ">=22.0.0",

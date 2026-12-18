@@ -46,9 +46,9 @@ Módulo global (tabla singleton `taxiapp.system_settings`, migración `016_syste
 **Respuesta `200 OK`:**
 ```json
 {
-  "pmtilesUrl": "https://maps.avigenixapp.com/bolivia_region.pmtiles",
-  "glyphsUrl": "https://maps.avigenixapp.com/fonts/{fontstack}/{range}.pbf",
-  "spritesUrl": "https://maps.avigenixapp.com/sprites/v4/light",
+  "pmtilesUrl": "https://maps.example.com/region.pmtiles",
+  "glyphsUrl": "https://maps.example.com/fonts/{fontstack}/{range}.pbf",
+  "spritesUrl": "https://maps.example.com/sprites/v4/light",
   "maxZoom": 15,
   "updatedAt": "2026-12-18T19:08:00.000Z"
 }
@@ -107,26 +107,26 @@ Módulo global (tabla singleton `taxiapp.system_settings`, migración `016_syste
 
 ---
 
-## CLI Interna del Servidor (Gestión de Mapas)
+## CLI Interna del Servidor (`tools/system-settings.cli.ts`)
 
-La configuración de mapas en `taxiapp.system_settings` se administra únicamente desde consola (sin endpoint HTTP de escritura):
+La configuración de mapas en `taxiapp.system_settings` se administra únicamente desde consola (sin endpoint HTTP de escritura), desde la carpeta `tools/` en la raíz del repositorio:
 
 ```bash
 # Ver configuración vigente (branding + mapa)
-npm --workspace=@taxiapp/backend run cli:system -- show
+npm run cli:system -- show
 
 # Actualizar URL del .pmtiles y maxZoom
-npm --workspace=@taxiapp/backend run cli:system -- set-map \
-  --pmtiles=https://maps.avigenixapp.com/bolivia_region.pmtiles \
+npm run cli:system -- set-map \
+  --pmtiles=https://maps.example.com/region.pmtiles \
   --max-zoom=15
 
 # Registrar glyphs y sprites cuando se suban a R2
-npm --workspace=@taxiapp/backend run cli:system -- set-map \
-  --glyphs=https://maps.avigenixapp.com/fonts/{fontstack}/{range}.pbf \
-  --sprites=https://maps.avigenixapp.com/sprites/v4/light
+npm run cli:system -- set-map \
+  --glyphs=https://maps.example.com/fonts/{fontstack}/{range}.pbf \
+  --sprites=https://maps.example.com/sprites/v4/light
 
 # Limpiar glyphs o sprites (volver a null)
-npm --workspace=@taxiapp/backend run cli:system -- set-map --clear-glyphs --clear-sprites
+npm run cli:system -- set-map --clear-glyphs --clear-sprites
 ```
 
 El caché en memoria del backend tiene un **TTL fijo de 10 minutos** (expira sí o sí al cumplirse los 10 minutos, sin importar cuántas peticiones lleguen). Además, si un cliente detecta error cargando el mapa puede forzar refresco inmediato con `GET /api/v1/system-settings/map?refresh=true` (con cooldown global de 30 s).

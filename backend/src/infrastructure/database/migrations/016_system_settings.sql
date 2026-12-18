@@ -29,7 +29,7 @@ INSERT INTO {{SCHEMA}}.system_settings (
 VALUES (
   1,
   'AppTaxi',
-  'https://maps.avigenixapp.com/bolivia_region.pmtiles',
+  NULL,
   NULL,
   NULL,
   15
