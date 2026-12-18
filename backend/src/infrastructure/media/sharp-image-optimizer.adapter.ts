@@ -10,19 +10,27 @@ import { UploadFileInput } from '../../domain/ports/media-storage.port';
 
 const PRESET_CONFIG: Record<
   ImageOptimizationPreset,
-  { maxWidth: number; maxHeight: number; quality: number; smartSubsample: boolean }
+  {
+    maxWidth: number;
+    maxHeight: number;
+    quality: number;
+    smartSubsample: boolean;
+    format: 'webp' | 'png';
+  }
 > = {
   AVATAR: {
     maxWidth: 512,
     maxHeight: 512,
     quality: 80,
     smartSubsample: true,
+    format: 'webp',
   },
   VEHICLE: {
     maxWidth: 1280,
     maxHeight: 1280,
     quality: 80,
     smartSubsample: true,
+    format: 'webp',
   },
   // CI y placa requieren mayor nitidez de caracteres para el futuro worker OCR
   DOCUMENT_OCR: {
@@ -30,6 +38,15 @@ const PRESET_CONFIG: Record<
     maxHeight: 1600,
     quality: 88,
     smartSubsample: false,
+    format: 'webp',
+  },
+  // PNG optimizado con transparencia para compatibilidad directa en Web y pdfmake
+  SYSTEM_LOGO: {
+    maxWidth: 512,
+    maxHeight: 512,
+    quality: 90,
+    smartSubsample: false,
+    format: 'png',
   },
 };
 
@@ -42,14 +59,35 @@ export class SharpImageOptimizerAdapter extends ImageOptimizerPort {
     const cfg = PRESET_CONFIG[preset];
 
     try {
-      const optimizedBuffer = await sharp(file.buffer)
+      const sharpOptions =
+        file.mimeType === 'image/svg+xml' ? { density: 300 } : undefined;
+      const pipeline = sharp(file.buffer, sharpOptions)
         .rotate()
         .resize({
           width: cfg.maxWidth,
           height: cfg.maxHeight,
           fit: 'inside',
           withoutEnlargement: true,
-        })
+        });
+
+      const parsed = path.parse(file.originalName || 'image');
+
+      if (cfg.format === 'png') {
+        const optimizedBuffer = await pipeline
+          .png({
+            compressionLevel: 9,
+            adaptiveFiltering: true,
+          })
+          .toBuffer();
+
+        return {
+          buffer: optimizedBuffer,
+          mimeType: 'image/png',
+          originalName: `${parsed.name || 'logo'}.png`,
+        };
+      }
+
+      const optimizedBuffer = await pipeline
         .webp({
           quality: cfg.quality,
           effort: 4,
@@ -57,7 +95,6 @@ export class SharpImageOptimizerAdapter extends ImageOptimizerPort {
         })
         .toBuffer();
 
-      const parsed = path.parse(file.originalName || 'image');
       return {
         buffer: optimizedBuffer,
         mimeType: 'image/webp',

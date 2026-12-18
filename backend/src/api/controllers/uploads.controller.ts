@@ -29,6 +29,7 @@ import {
   UploadProfileAvatarUseCase,
   UploadVehiclePhotoUseCase,
 } from '../../application/use-cases/uploads/upload-media.use-cases';
+import { UploadSystemLogoUseCase } from '../../application/use-cases/system-settings/system-settings.use-cases';
 import { User } from '../../domain/entities/user.entity';
 import { VehiclePhotoTag } from '../../domain/enums/fleet.enum';
 import { UserRole } from '../../domain/enums/user-role.enum';
@@ -57,6 +58,8 @@ export class UploadsController {
     private readonly uploadDriverDocumentUseCase: UploadDriverDocumentUseCase,
     @Inject(UploadVehiclePhotoUseCase)
     private readonly uploadVehiclePhotoUseCase: UploadVehiclePhotoUseCase,
+    @Inject(UploadSystemLogoUseCase)
+    private readonly uploadSystemLogoUseCase: UploadSystemLogoUseCase,
   ) {}
 
   @Post('profile-avatar')
@@ -202,6 +205,51 @@ export class UploadsController {
       throw new BadRequestException('Debes adjuntar un archivo en el campo "file".');
     }
     return this.uploadVehiclePhotoUseCase.execute(actor, vehicleId, normalizedTag, {
+      buffer: file.buffer,
+      mimeType: file.mimetype,
+      originalName: file.originalname,
+    });
+  }
+
+  @Post('system-logo')
+  @Roles(UserRole.ADMIN)
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_LIMITS))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Sube y optimiza (PNG <= 512px) el logotipo del sistema/sindicato — Solo ADMIN',
+    description:
+      'Reemplaza el logotipo anterior en Supabase Storage, actualiza system_settings y lo aplica automáticamente en el Panel Admin y reportes PDF de Kardex.',
+  })
+  @ApiCreatedResponse({
+    description: 'Logotipo optimizado a PNG y guardado en configuración del sistema.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Falta archivo, formato inválido o imagen dañada.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Token faltante o inválido.' })
+  @ApiForbiddenResponse({
+    description: 'Solo un administrador global (ADMIN) puede subir el logotipo del sistema.',
+  })
+  uploadSystemLogo(
+    @CurrentUser() actor: User,
+    @UploadedFile() file: UploadedImageFile | undefined,
+  ) {
+    if (!file) {
+      throw new BadRequestException(
+        'Debes adjuntar un archivo en el campo "file".',
+      );
+    }
+    return this.uploadSystemLogoUseCase.execute(actor, {
       buffer: file.buffer,
       mimeType: file.mimetype,
       originalName: file.originalname,

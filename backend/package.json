@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "migrate": "tsx src/infrastructure/database/migrate.ts",
-    "seed": "tsx src/infrastructure/database/seed.ts"
+    "seed": "tsx src/infrastructure/database/seed.ts",
+    "cli:system": "tsx src/cli/system-settings.cli.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

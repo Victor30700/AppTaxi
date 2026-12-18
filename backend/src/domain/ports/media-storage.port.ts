@@ -33,4 +33,14 @@ export abstract class MediaStoragePort {
   abstract deleteDriverDocument(storagePath: string | null): Promise<void>;
 
   abstract deleteVehiclePhotoByUrl(publicUrl: string | null): Promise<void>;
+
+  abstract uploadSystemLogo(
+    file: UploadFileInput,
+  ): Promise<{ storagePath: string; publicUrl: string }>;
+
+  abstract deleteSystemLogo(storagePath: string | null): Promise<void>;
+
+  abstract downloadSystemLogo(
+    storagePath: string | null,
+  ): Promise<Buffer | null>;
 }
