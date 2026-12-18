@@ -45,5 +45,6 @@ ocr-worker/.venv/
 ocr-worker/models/id-card
 ocr-worker/models/**/*.onnx
 ocr-worker/samples/
+r2-map-assets/
 **/__pycache__/
 *.py[cod]

@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   EmailSenderPort,
   SendPasswordResetCodeEmailInput,
   SendTemporaryPasswordEmailInput,
 } from '../../domain/ports/email-sender.port';
+import { SystemSettingsRepositoryPort } from '../../domain/ports/system-settings-repository.port';
 
 const BREVO_SMTP_EMAIL_URL = 'https://api.brevo.com/v3/smtp/email';
 
@@ -20,21 +21,45 @@ function escapeHtml(value: string): string {
 export class BrevoEmailAdapter extends EmailSenderPort {
   private readonly logger = new Logger(BrevoEmailAdapter.name);
 
-  private getConfig(): {
+  constructor(
+    @Inject(SystemSettingsRepositoryPort)
+    private readonly systemSettingsRepo: SystemSettingsRepositoryPort,
+  ) {
+    super();
+  }
+
+  private async resolveCompanyName(): Promise<string> {
+    try {
+      const settings = await this.systemSettingsRepo.getSettings();
+      if (settings.appName?.trim()) {
+        return settings.appName.trim();
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `No se pudo leer app_name desde system_settings; usando fallback de entorno: ${message}`,
+      );
+    }
+    return (process.env.COMPANY_NAME ?? 'AppTaxi').trim();
+  }
+
+  private async getConfig(): Promise<{
     apiKey: string;
     senderEmail: string;
     senderName: string;
     companyName: string;
-  } {
+  }> {
     const apiKey = (
       process.env.BREVO_KEY ??
       process.env.BREVO_API_KEY ??
       ''
     ).trim();
     const senderEmail = (process.env.BREVO_SENDER_EMAIL ?? '').trim();
-    const companyName = (process.env.COMPANY_NAME ?? 'AppTaxi').trim();
+    const companyName = await this.resolveCompanyName();
     const senderName = (
-      process.env.BREVO_SENDER_NAME ?? companyName
+      companyName ||
+      process.env.BREVO_SENDER_NAME ||
+      'AppTaxi'
     ).trim();
 
     if (!apiKey || !senderEmail) {
@@ -53,7 +78,7 @@ export class BrevoEmailAdapter extends EmailSenderPort {
     htmlContent: string;
     textContent: string;
   }): Promise<void> {
-    const { apiKey, senderEmail, senderName } = this.getConfig();
+    const { apiKey, senderEmail, senderName } = await this.getConfig();
 
     const response = await fetch(BREVO_SMTP_EMAIL_URL, {
       method: 'POST',
@@ -94,7 +119,7 @@ export class BrevoEmailAdapter extends EmailSenderPort {
   async sendTemporaryPasswordEmail(
     input: SendTemporaryPasswordEmailInput,
   ): Promise<void> {
-    const { companyName } = this.getConfig();
+    const { companyName } = await this.getConfig();
     const safeName = escapeHtml(input.fullName);
     const safeRole = escapeHtml(input.roleLabel);
     const safeEmail = escapeHtml(input.toEmail);
@@ -150,7 +175,7 @@ export class BrevoEmailAdapter extends EmailSenderPort {
   async sendPasswordResetCodeEmail(
     input: SendPasswordResetCodeEmailInput,
   ): Promise<void> {
-    const { companyName } = this.getConfig();
+    const { companyName } = await this.getConfig();
     const safeName = escapeHtml(input.fullName);
     const safeCode = escapeHtml(input.code);
     const safeCompany = escapeHtml(companyName);

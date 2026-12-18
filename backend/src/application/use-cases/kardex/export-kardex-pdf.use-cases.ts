@@ -24,7 +24,9 @@ import {
   KardexRepositoryPort,
   VehicleKardexRecord,
 } from '../../../domain/ports/kardex-repository.port';
+import { MediaStoragePort } from '../../../domain/ports/media-storage.port';
 import { MobileUnitRepositoryPort } from '../../../domain/ports/mobile-unit-repository.port';
+import { SystemSettingsRepositoryPort } from '../../../domain/ports/system-settings-repository.port';
 import { VehicleRepositoryPort } from '../../../domain/ports/vehicle-repository.port';
 import { plateComparisonKey } from '../../../domain/value-objects/vehicle-plate.vo';
 
@@ -52,8 +54,30 @@ function getMaxRangeDays(): number {
     : DEFAULT_MAX_RANGE_DAYS;
 }
 
-function getCompanyName(): string {
+function getCompanyNameFallback(): string {
   return process.env.COMPANY_NAME?.trim() || 'AppTaxi';
+}
+
+async function resolvePdfBranding(
+  settingsRepo: SystemSettingsRepositoryPort,
+  storage: MediaStoragePort,
+): Promise<{ companyName: string; logoDataUrl: string | null }> {
+  try {
+    const settings = await settingsRepo.getSettings();
+    const companyName = settings.appName?.trim() || getCompanyNameFallback();
+    let logoDataUrl: string | null = null;
+    if (settings.logoStoragePath) {
+      const logoBuffer = await storage.downloadSystemLogo(
+        settings.logoStoragePath,
+      );
+      if (logoBuffer && logoBuffer.byteLength > 0) {
+        logoDataUrl = `data:image/png;base64,${logoBuffer.toString('base64')}`;
+      }
+    }
+    return { companyName, logoDataUrl };
+  } catch {
+    return { companyName: getCompanyNameFallback(), logoDataUrl: null };
+  }
 }
 
 function parseDateBound(
@@ -356,6 +380,8 @@ export class ExportVehicleKardexPdfUseCase {
     private readonly kardexRepo: KardexRepositoryPort,
     private readonly branchRepo: BranchRepositoryPort,
     private readonly pdfGenerator: KardexPdfGeneratorPort,
+    private readonly systemSettingsRepo: SystemSettingsRepositoryPort,
+    private readonly storage: MediaStoragePort,
   ) {}
 
   async execute(
@@ -445,8 +471,14 @@ export class ExportVehicleKardexPdfUseCase {
         appliedFilters.push({ label: 'Motivo', value: query.reason.trim() });
       }
 
+      const branding = await resolvePdfBranding(
+        this.systemSettingsRepo,
+        this.storage,
+      );
+
       const payload: VehicleKardexPdfPayload = {
-        companyName: getCompanyName(),
+        companyName: branding.companyName,
+        logoDataUrl: branding.logoDataUrl,
         branchLabel: branch
           ? `${branch.name} (${branch.departmentCode})`
           : 'Sucursal',
@@ -538,8 +570,14 @@ export class ExportVehicleKardexPdfUseCase {
       appliedFilters.push({ label: 'Motivo', value: query.reason.trim() });
     }
 
+    const branding = await resolvePdfBranding(
+      this.systemSettingsRepo,
+      this.storage,
+    );
+
     const payload: VehicleKardexPdfPayload = {
-      companyName: getCompanyName(),
+      companyName: branding.companyName,
+      logoDataUrl: branding.logoDataUrl,
       branchLabel: `${branch.name} (${branch.departmentCode})`,
       generatedBy: `${actor.firstName} ${actor.lastName}`.trim(),
       generatedAtFormatted: formatBoliviaDateTime(now),
@@ -577,6 +615,8 @@ export class ExportDriverKardexPdfUseCase {
     private readonly kardexRepo: KardexRepositoryPort,
     private readonly branchRepo: BranchRepositoryPort,
     private readonly pdfGenerator: KardexPdfGeneratorPort,
+    private readonly systemSettingsRepo: SystemSettingsRepositoryPort,
+    private readonly storage: MediaStoragePort,
   ) {}
 
   async execute(
@@ -679,8 +719,14 @@ export class ExportDriverKardexPdfUseCase {
         });
       }
 
+      const branding = await resolvePdfBranding(
+        this.systemSettingsRepo,
+        this.storage,
+      );
+
       const payload: DriverKardexPdfPayload = {
-        companyName: getCompanyName(),
+        companyName: branding.companyName,
+        logoDataUrl: branding.logoDataUrl,
         branchLabel: branch
           ? `${branch.name} (${branch.departmentCode})`
           : 'Sucursal',
@@ -774,8 +820,14 @@ export class ExportDriverKardexPdfUseCase {
       appliedFilters.push({ label: 'Búsqueda', value: query.search.trim() });
     }
 
+    const branding = await resolvePdfBranding(
+      this.systemSettingsRepo,
+      this.storage,
+    );
+
     const payload: DriverKardexPdfPayload = {
-      companyName: getCompanyName(),
+      companyName: branding.companyName,
+      logoDataUrl: branding.logoDataUrl,
       branchLabel: `${branch.name} (${branch.departmentCode})`,
       generatedBy: `${actor.firstName} ${actor.lastName}`.trim(),
       generatedAtFormatted: formatBoliviaDateTime(now),

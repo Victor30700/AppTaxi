@@ -1,6 +1,10 @@
 import { UploadFileInput } from './media-storage.port';
 
-export type ImageOptimizationPreset = 'AVATAR' | 'VEHICLE' | 'DOCUMENT_OCR';
+export type ImageOptimizationPreset =
+  | 'AVATAR'
+  | 'VEHICLE'
+  | 'DOCUMENT_OCR'
+  | 'SYSTEM_LOGO';
 
 /**
  * Puerto para compresión y redimensionamiento de imágenes antes de subirlas a Storage.

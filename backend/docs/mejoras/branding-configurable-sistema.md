@@ -1,5 +1,7 @@
 # Mejora Futura: Nombre y Logo de la Aplicación Configurables desde el Panel Administrador
 
+> **Estado: IMPLEMENTADO** (migración `016_system_settings.sql`). Ver documentación vigente en [../system-settings.md](../system-settings.md).
+
 ## Objetivo
 Permitir que el administrador global (`ADMIN`) configure el **nombre del sistema/sindicato** y el **logotipo institucional** desde una sección de **Configuración del Sistema** en el Panel Administrador, para que tanto la interfaz web como los reportes PDF generados por el backend (Kardex de Vehículos, Kardex de Conductores y futuros reportes) y correos transaccionales adopten automáticamente la nueva identidad visual sin requerir redeploy ni cambios en variables de entorno.
 
