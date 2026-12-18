@@ -88,6 +88,31 @@ const ZonesPage = lazy(() =>
     default: m.ZonesPage,
   })),
 );
+const VehicleKardexListPage = lazy(() =>
+  import('./features/kardex/pages/VehicleKardexListPage').then((m) => ({
+    default: m.VehicleKardexListPage,
+  })),
+);
+const VehicleKardexDetailPage = lazy(() =>
+  import('./features/kardex/pages/VehicleKardexDetailPage').then((m) => ({
+    default: m.VehicleKardexDetailPage,
+  })),
+);
+const DriverKardexListPage = lazy(() =>
+  import('./features/kardex/pages/DriverKardexListPage').then((m) => ({
+    default: m.DriverKardexListPage,
+  })),
+);
+const DriverKardexDetailPage = lazy(() =>
+  import('./features/kardex/pages/DriverKardexDetailPage').then((m) => ({
+    default: m.DriverKardexDetailPage,
+  })),
+);
+const ShiftsPage = lazy(() =>
+  import('./features/shifts/pages/ShiftsPage').then((m) => ({
+    default: m.ShiftsPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -172,6 +197,31 @@ export default function App() {
                 element={<MobileUnitFormPage />}
               />
               <Route path="/zones" element={<ZonesPage />} />
+              <Route path="/shifts" element={<ShiftsPage />} />
+              <Route
+                path="/kardex"
+                element={<Navigate to="/kardex/vehicles" replace />}
+              />
+              <Route
+                path="/kardex/vehicles"
+                element={<VehicleKardexListPage />}
+              />
+              <Route
+                path="/kardex/vehicles/:plate"
+                element={<VehicleKardexDetailPage />}
+              />
+              <Route
+                path="/kardex/drivers"
+                element={<DriverKardexListPage />}
+              />
+              <Route
+                path="/kardex/drivers/by-ci"
+                element={<DriverKardexDetailPage />}
+              />
+              <Route
+                path="/kardex/drivers/:driverId"
+                element={<DriverKardexDetailPage />}
+              />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>

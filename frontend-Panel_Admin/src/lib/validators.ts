@@ -423,6 +423,11 @@ export const updateDriverSchema = z
     affiliateType: z.enum(DRIVER_AFFILIATE_TYPES, {
       error: 'Selecciona el tipo de afiliación.',
     }),
+    reason: z
+      .string()
+      .trim()
+      .max(300, 'El motivo no puede superar 300 caracteres.')
+      .optional(),
   })
   .superRefine((data, ctx) => {
     validatePhoneByCountry(data.phoneCountryCode, data.phone, ctx);
@@ -604,6 +609,11 @@ export const updateVehicleSchema = z.object({
   status: z.enum(VEHICLE_STATUSES, {
     error: 'Selecciona un estado del vehículo.',
   }),
+  reason: z
+    .string()
+    .trim()
+    .max(300, 'El motivo no puede superar 300 caracteres.')
+    .optional(),
 });
 
 export type UpdateVehicleFormValues = z.infer<typeof updateVehicleSchema>;
@@ -707,6 +717,12 @@ export const updateMobileUnitSchema = z
   .object({
     ...mobileUnitBaseFields,
     isActive: z.boolean(),
+    isTemporaryVehicleReplacement: z.boolean().optional(),
+    reason: z
+      .string()
+      .trim()
+      .max(300, 'El motivo no puede superar 300 caracteres.')
+      .optional(),
   })
   .superRefine(validateMobileUnitOwner);
 

@@ -84,6 +84,7 @@ export interface UpdateDriverPayload {
   ciIssuedDept?: DepartmentCode;
   address?: string;
   affiliateType?: DriverAffiliateType;
+  reason?: string;
 }
 
 export interface VerifyDriverPayload {

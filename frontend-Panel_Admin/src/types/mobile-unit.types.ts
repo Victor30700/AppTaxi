@@ -68,12 +68,20 @@ export interface MobileUnitOwnerSummary {
   affiliateType: PartnerAffiliateType;
 }
 
+export interface MobileUnitPrimaryVehicleSummary {
+  id: string;
+  plate: string;
+  brandName: string;
+  modelName: string;
+}
+
 export interface MobileUnitView {
   id: string;
   branchId: string;
   mobileNumber: string;
   driver: MobileUnitDriverSummary;
   vehicle: MobileUnitVehicleSummary;
+  primaryVehicle?: MobileUnitPrimaryVehicleSummary | null;
   group: MobileUnitGroupSummary;
   mobileType: MobileUnitTypeSummary;
   owner: MobileUnitOwnerSummary;
@@ -116,6 +124,11 @@ export interface CreateMobileGroupPayload {
   name?: string;
 }
 
+export interface UpdateMobileGroupPayload {
+  name?: string;
+  isActive?: boolean;
+}
+
 export interface CreateMobileTypePayload {
   name: string;
   description?: string;
@@ -147,4 +160,6 @@ export interface UpdateMobileUnitPayload {
   entryDate?: string;
   affiliateType?: PartnerAffiliateType;
   isActive?: boolean;
+  isTemporaryVehicleReplacement?: boolean;
+  reason?: string;
 }

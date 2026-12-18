@@ -4,6 +4,7 @@ import {
   Camera,
   CarFront,
   CheckCircle2,
+  History,
   Loader2,
   Pencil,
   Plus,
@@ -403,7 +404,18 @@ export function VehiclesListPage() {
                           </Badge>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link
+                            to={`/kardex/vehicles/${encodeURIComponent(vehicle.plate)}`}
+                          >
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={<History className="h-3.5 w-3.5" />}
+                            >
+                              Buscar Kardex
+                            </Button>
+                          </Link>
                           <Link to={`/vehicles/${vehicle.id}`}>
                             <Button
                               variant="secondary"
@@ -525,6 +537,17 @@ export function VehiclesListPage() {
 
                           <td className="px-4 py-3.5 text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link
+                                to={`/kardex/vehicles/${encodeURIComponent(vehicle.plate)}`}
+                              >
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  leftIcon={<History className="h-3.5 w-3.5" />}
+                                >
+                                  Buscar Kardex
+                                </Button>
+                              </Link>
                               <Link to={`/vehicles/${vehicle.id}`}>
                                 <Button
                                   variant="secondary"

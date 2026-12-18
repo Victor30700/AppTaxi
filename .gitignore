@@ -42,7 +42,7 @@ postman
 
 # OCR Worker (Python local venv, model weights & local test samples)
 ocr-worker/.venv/
-ocr-worker/models/
+ocr-worker/models/id-card
 ocr-worker/models/**/*.onnx
 ocr-worker/samples/
 **/__pycache__/

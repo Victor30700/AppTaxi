@@ -4,9 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CarFront,
+  FileText,
   Hash,
   Loader2,
   Plus,
+  RefreshCw,
   Save,
   UserCheck,
   UserPlus,
@@ -182,6 +184,8 @@ export function MobileUnitFormPage() {
       entryDate: getTodayIsoDate(),
       affiliateType: 'SOCIO',
       isActive: true,
+      isTemporaryVehicleReplacement: false,
+      reason: '',
     },
   });
 
@@ -214,6 +218,8 @@ export function MobileUnitFormPage() {
         entryDate: existingUnit.owner.entryDate.slice(0, 10),
         affiliateType: existingUnit.owner.affiliateType,
         isActive: existingUnit.isActive,
+        isTemporaryVehicleReplacement: false,
+        reason: '',
       });
       setSelectedDriverObj(existingUnit.driver);
       setSelectedVehicleObj(existingUnit.vehicle);
@@ -291,6 +297,20 @@ export function MobileUnitFormPage() {
     ? editForm.watch('entryDate')
     : createForm.watch('entryDate');
   const currentIsActive = isEdit ? editForm.watch('isActive') : true;
+  const currentIsTempReplacement = isEdit
+    ? Boolean(editForm.watch('isTemporaryVehicleReplacement'))
+    : false;
+  const vehicleChanged =
+    isEdit &&
+    Boolean(existingUnit) &&
+    Boolean(currentVehicleId) &&
+    currentVehicleId !== existingUnit!.vehicle.id;
+
+  useEffect(() => {
+    if (isEdit && !vehicleChanged && editForm.getValues('isTemporaryVehicleReplacement')) {
+      editForm.setValue('isTemporaryVehicleReplacement', false);
+    }
+  }, [isEdit, vehicleChanged, editForm]);
 
   const activeRange = NUMBER_RANGES[rangeIndex];
 
@@ -770,6 +790,10 @@ export function MobileUnitFormPage() {
         entryDate: values.entryDate,
         affiliateType: values.affiliateType,
         isActive: values.isActive,
+        isTemporaryVehicleReplacement: vehicleChanged
+          ? Boolean(values.isTemporaryVehicleReplacement)
+          : undefined,
+        reason: values.reason?.trim() || undefined,
       });
 
       await invalidateFleetCaches(id);
@@ -832,7 +856,7 @@ export function MobileUnitFormPage() {
           ? 'Actualiza la asignación de conductor, vehículo, grupo, tipo o estado operativo.'
           : 'Empareja un conductor disponible, un vehículo libre, grupo, tipo y propietario.'
       }
-      className="max-w-[940px] pb-10"
+      className="max-w-[1160px] pb-10"
     >
 
       {serverError && (
@@ -1130,6 +1154,9 @@ export function MobileUnitFormPage() {
                   const nextId = item?.id ?? '';
                   if (isEdit) {
                     editForm.setValue('vehicleId', nextId, { shouldValidate: true });
+                    if (existingUnit && nextId === existingUnit.vehicle.id) {
+                      editForm.setValue('isTemporaryVehicleReplacement', false);
+                    }
                   } else {
                     createForm.setValue('vehicleId', nextId, { shouldValidate: true });
                   }
@@ -1142,6 +1169,44 @@ export function MobileUnitFormPage() {
                 }
               />
             </div>
+
+            {/* Opción de reemplazo temporal al cambiar de vehículo en modo edición */}
+            {vehicleChanged && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-[16px] border border-[var(--badge-info-border)] bg-[var(--badge-info-bg)] px-4 py-3.5 transition-colors hover:brightness-[0.98]">
+                <input
+                  type="checkbox"
+                  checked={currentIsTempReplacement}
+                  onChange={(e) =>
+                    editForm.setValue(
+                      'isTemporaryVehicleReplacement',
+                      e.target.checked,
+                      { shouldDirty: true },
+                    )
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--border-input)] accent-[var(--action-primary-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    <RefreshCw className="h-3.5 w-3.5 text-[var(--badge-info-text)]" strokeWidth={2} aria-hidden="true" />
+                    Reemplazo temporal
+                  </span>
+                  <span className="text-[12px] leading-snug text-[var(--text-secondary)]">
+                    Conserva el vehículo titular para poder retornar luego sin modificar la asignación principal del móvil.
+                    {existingUnit?.primaryVehicle &&
+                      existingUnit.primaryVehicle.id !== existingUnit.vehicle.id && (
+                        <>
+                          {' '}
+                          Vehículo titular actual:{' '}
+                          <strong className="tabular-nums font-semibold text-[var(--text-primary)]">
+                            {existingUnit.primaryVehicle.plate}
+                          </strong>
+                          .
+                        </>
+                      )}
+                  </span>
+                </span>
+              </label>
+            )}
 
             {/* Tarjeta de Vehículo Solo Lectura con borde punteado */}
             {selectedVehicleObj && (
@@ -1475,34 +1540,48 @@ export function MobileUnitFormPage() {
             </div>
 
             {isEdit && (
-              <div className="flex items-center justify-between gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3">
-                <div>
-                  <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                    Móvil activo
-                  </p>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Desactivar el móvil libera automáticamente el vehículo asignado.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={currentIsActive}
-                  onClick={() => editForm.setValue('isActive', !currentIsActive)}
-                  className={cn(
-                    'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
-                    currentIsActive
-                      ? 'border-emerald-500/40 bg-emerald-500'
-                      : 'border-[var(--border-input)] bg-[var(--status-neutral-bg)]',
-                  )}
-                >
-                  <span
+              <div className="flex flex-col gap-4 pt-1">
+                <div className="flex items-center justify-between gap-4 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-4 py-3">
+                  <div>
+                    <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Móvil activo
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Desactivar el móvil libera automáticamente el vehículo asignado.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={currentIsActive}
+                    onClick={() => editForm.setValue('isActive', !currentIsActive)}
                     className={cn(
-                      'inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform',
-                      currentIsActive ? 'translate-x-5.5' : 'translate-x-0.5',
+                      'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer',
+                      currentIsActive
+                        ? 'border-emerald-500/40 bg-emerald-500'
+                        : 'border-[var(--border-input)] bg-[var(--status-neutral-bg)]',
                     )}
+                  >
+                    <span
+                      className={cn(
+                        'inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform',
+                        currentIsActive ? 'translate-x-5.5' : 'translate-x-0.5',
+                      )}
+                    />
+                  </button>
+                </div>
+
+                <div className="border-t border-[var(--border-subtle)] pt-4">
+                  <Input
+                    label="Motivo del cambio (opcional)"
+                    placeholder="Ej. Vehículo titular en mantenimiento mecánico o cambio de turno"
+                    hint="Si lo dejas vacío, el historial registrará un motivo descriptivo automáticamente."
+                    maxLength={300}
+                    leftIcon={<FileText className="h-4 w-4" strokeWidth={1.85} />}
+                    error={editForm.formState.errors.reason?.message}
+                    {...editForm.register('reason')}
                   />
-                </button>
+                </div>
               </div>
             )}
           </CardContent>
