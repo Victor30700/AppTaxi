@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  History,
   Loader2,
   Pencil,
   Plus,
@@ -361,7 +362,16 @@ export function DriversListPage() {
                         </Badge>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-end gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--border-subtle)] pt-3">
+                        <Link to={`/kardex/drivers/${driver.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon={<History className="h-3.5 w-3.5" />}
+                          >
+                            Buscar Kardex
+                          </Button>
+                        </Link>
                         <Link to={`/drivers/${driver.id}`}>
                           <Button
                             variant="secondary"
@@ -465,6 +475,17 @@ export function DriversListPage() {
                                   leftIcon={<Eye className="h-3.5 w-3.5" />}
                                 >
                                   Revisar
+                                </Button>
+                              </Link>
+                              <Link to={`/kardex/drivers/${driver.id}`}>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  title="Buscar Kardex del conductor"
+                                  aria-label={`Buscar Kardex de ${fullName}`}
+                                  leftIcon={<History className="h-3.5 w-3.5" />}
+                                >
+                                  Buscar Kardex
                                 </Button>
                               </Link>
                               <Link to={`/drivers/${driver.id}/edit`}>

@@ -104,6 +104,7 @@ export interface UpdateVehiclePayload {
   year?: number;
   color?: string;
   status?: VehicleStatus;
+  reason?: string;
 }
 
 export interface UploadVehiclePhotoResponse {

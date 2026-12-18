@@ -10,6 +10,7 @@ import type {
   MobileTypeView,
   MobileUnitView,
   PaginatedMobileUnitsResponse,
+  UpdateMobileGroupPayload,
   UpdateMobileUnitPayload,
 } from '../../../types/mobile-unit.types';
 
@@ -25,6 +26,23 @@ export const mobileUnitsApi = {
         code: payload.code.trim().toUpperCase(),
         name: payload.name,
       }),
+    });
+  },
+
+  updateGroup(
+    id: string,
+    payload: UpdateMobileGroupPayload,
+  ): Promise<MobileGroupView> {
+    const body: Record<string, unknown> = {};
+    if (payload.name !== undefined && payload.name.trim() !== '') {
+      body.name = payload.name.trim();
+    }
+    if (payload.isActive !== undefined) {
+      body.isActive = payload.isActive;
+    }
+    return apiRequest<MobileGroupView>(`/mobile-groups/${id}`, {
+      method: 'PATCH',
+      body,
     });
   },
 
@@ -139,6 +157,12 @@ export const mobileUnitsApi = {
       body.affiliateType = payload.affiliateType;
     }
     if (payload.isActive !== undefined) body.isActive = payload.isActive;
+    if (payload.isTemporaryVehicleReplacement !== undefined) {
+      body.isTemporaryVehicleReplacement = payload.isTemporaryVehicleReplacement;
+    }
+    if (payload.reason && payload.reason.trim() !== '') {
+      body.reason = payload.reason.trim();
+    }
 
     return apiRequest<MobileUnitView>(`/mobile-units/${id}`, {
       method: 'PATCH',

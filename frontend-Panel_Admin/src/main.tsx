@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { BranchProvider } from './context/BranchContext';
+import { BrandingProvider } from './context/BrandingContext';
 import { ThemeProvider } from './context/ThemeContext';
 import './index.css';
 
@@ -21,13 +22,15 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <BranchProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </BranchProvider>
-        </AuthProvider>
+        <BrandingProvider>
+          <AuthProvider>
+            <BranchProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </BranchProvider>
+          </AuthProvider>
+        </BrandingProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,

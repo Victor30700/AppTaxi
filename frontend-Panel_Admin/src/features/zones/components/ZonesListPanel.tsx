@@ -16,6 +16,9 @@ export type ZoneStatusFilter = 'all' | 'active' | 'inactive';
 
 interface ZonesListPanelProps {
   zones: ZoneView[];
+  totalActiveCount: number;
+  totalInactiveCount: number;
+  totalAreaSqm: number;
   isLoading: boolean;
   search: string;
   onSearchChange: (value: string) => void;
@@ -26,6 +29,7 @@ interface ZonesListPanelProps {
   onFocusZone: (zone: ZoneView) => void;
   onEditZone: (zone: ZoneView) => void;
   onDeleteZone: (zone: ZoneView) => void;
+  className?: string;
 }
 
 const STATUS_FILTER_OPTIONS: { value: ZoneStatusFilter; label: string }[] = [
@@ -36,6 +40,9 @@ const STATUS_FILTER_OPTIONS: { value: ZoneStatusFilter; label: string }[] = [
 
 export function ZonesListPanel({
   zones,
+  totalActiveCount,
+  totalInactiveCount,
+  totalAreaSqm,
   isLoading,
   search,
   onSearchChange,
@@ -46,26 +53,58 @@ export function ZonesListPanel({
   onFocusZone,
   onEditZone,
   onDeleteZone,
+  className,
 }: ZonesListPanelProps) {
   return (
     <aside
-      aria-label="Gestión de polígonos"
-      className="bento-card flex flex-col overflow-hidden lg:h-[calc(100dvh-132px)]"
+      aria-label="Zonas registradas"
+      className={cn(
+        'bento-card flex-col overflow-hidden lg:h-[calc(100dvh-124px)]',
+        className ?? 'flex',
+      )}
     >
       {/* Cabecera del panel lateral */}
       <div className="border-b border-[var(--border-subtle)] px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)]">
-              Gestión de Polígonos
+            <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              Zonas registradas
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Edita, busca o elimina zonas registradas
+              Selecciona una zona para centrarla o editarla
             </p>
           </div>
-          <span className="tabular-nums inline-flex h-7 min-w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)]">
+          <span className="tabular-nums inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--bg-surface-muted)] px-2.5 text-xs font-bold text-[var(--text-primary)]">
             {zones.length}
           </span>
+        </div>
+
+        {/* Resumen compacto de cobertura */}
+        <div className="mt-3.5 grid grid-cols-3 divide-x divide-[var(--border-subtle)] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] py-2 text-center">
+          <div className="px-2">
+            <span className="tabular-nums block text-sm font-bold text-[var(--text-primary)]">
+              {totalActiveCount}
+            </span>
+            <span className="block text-[10.5px] font-medium text-[var(--text-secondary)]">
+              Activas
+            </span>
+          </div>
+          <div className="px-2">
+            <span className="tabular-nums block text-sm font-bold text-[var(--text-primary)]">
+              {totalInactiveCount}
+            </span>
+            <span className="block text-[10.5px] font-medium text-[var(--text-secondary)]">
+              Inactivas
+            </span>
+          </div>
+          <div className="px-2">
+            <span className="tabular-nums block truncate text-sm font-bold text-[var(--text-primary)]">
+              {formatAreaSqm(totalAreaSqm)}
+            </span>
+            <span className="block text-[10.5px] font-medium text-[var(--text-secondary)]">
+              Cobertura
+            </span>
+          </div>
         </div>
 
         {/* Buscador semántico */}
@@ -143,47 +182,61 @@ export function ZonesListPanel({
                 <li
                   key={zone.id}
                   className={cn(
-                    'grid grid-cols-[28px_minmax(0,1fr)_96px] items-center gap-2 px-5 py-3 transition-colors',
+                    'group/row grid grid-cols-[24px_minmax(0,1fr)_96px] items-center gap-2 px-5 py-3 transition-colors',
                     isSelected
-                      ? 'bg-[var(--bg-card-subtle)]'
-                      : 'hover:bg-[var(--bg-card-subtle)]/60',
+                      ? 'bg-[var(--bg-surface-muted)]'
+                      : 'hover:bg-[var(--bg-surface-muted)]/65',
                   )}
                 >
-                  <span className="tabular-nums text-xs font-medium text-[var(--text-muted)]">
+                  <span className="tabular-nums text-xs font-medium text-[var(--text-tertiary)]">
                     {index + 1}
                   </span>
 
                   <button
                     type="button"
                     onClick={() => onFocusZone(zone)}
-                    className="group flex min-w-0 items-start gap-2.5 text-left focus-visible:outline-none"
+                    className="group flex min-w-0 cursor-pointer items-start gap-2.5 text-left focus-visible:outline-none"
                   >
                     <span
-                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                      className={cn(
+                        'mt-1 h-3 w-3 shrink-0 rounded-full ring-2',
+                        isSelected
+                          ? 'ring-[var(--action-primary-bg)]'
+                          : 'ring-[var(--border-subtle)]',
+                      )}
                       style={{ backgroundColor: zone.color }}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold uppercase tracking-[0.01em] text-[var(--text-primary)] group-hover:underline">
                         {zone.name}
                       </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                         <span className="tabular-nums">
                           {formatAreaSqm(zone.areaSqm)}
                         </span>
                         {!zone.isActive && (
-                          <Badge variant="neutral">Inactiva</Badge>
+                          <Badge variant="neutral" showDot={false}>
+                            Inactiva
+                          </Badge>
                         )}
                       </span>
                     </span>
                   </button>
 
-                  <div className="flex items-center justify-end gap-1">
+                  <div
+                    className={cn(
+                      'flex items-center justify-end gap-1 transition-opacity',
+                      isSelected
+                        ? 'opacity-100'
+                        : 'lg:opacity-55 lg:group-hover/row:opacity-100 lg:group-focus-within/row:opacity-100',
+                    )}
+                  >
                     <button
                       type="button"
                       onClick={() => onFocusZone(zone)}
                       aria-label={`Centrar ${zone.name} en el mapa`}
                       title="Centrar en mapa"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     >
                       <LocateFixed className="h-4 w-4" />
                     </button>
@@ -193,7 +246,7 @@ export function ZonesListPanel({
                       disabled={disabledActions}
                       aria-label={`Editar zona ${zone.name}`}
                       title="Editar zona"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -203,7 +256,7 @@ export function ZonesListPanel({
                       disabled={disabledActions}
                       aria-label={`Eliminar zona ${zone.name}`}
                       title="Eliminar zona"
-                      className="flex h-8 w-8 items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--status-error-bg)] hover:text-[var(--status-error-text)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-secondary)] transition hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

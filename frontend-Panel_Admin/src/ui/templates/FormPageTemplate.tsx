@@ -27,7 +27,7 @@ export function FormPageTemplate({
   return (
     <div
       className={cn(
-        'mx-auto flex w-full max-w-[820px] flex-col gap-6 pb-8',
+        'mx-auto flex w-full max-w-[1160px] flex-col gap-6 pb-8',
         className,
       )}
     >
