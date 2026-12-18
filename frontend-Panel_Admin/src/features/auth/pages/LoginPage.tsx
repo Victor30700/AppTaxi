@@ -13,8 +13,8 @@ import {
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BrandMark, Button, Input, ThemeToggleButton } from '../../../ui';
-import { env } from '../../../config/env';
 import { useAuth } from '../../../context/AuthContext';
+import { useBranding } from '../../../context/BrandingContext';
 import { ApiError } from '../../../lib/api-client';
 import {
   forgotPasswordSchema,
@@ -194,6 +194,7 @@ function LoginMobilityArtwork() {
  */
 export function LoginPage() {
   const { login } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as LocationState | null;
@@ -338,10 +339,15 @@ export function LoginPage() {
             {/* Cabecera de marca + selector de tema */}
             <header className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 sm:gap-3">
-                <BrandMark size="sm" className="sm:h-11 sm:w-11 sm:rounded-[14px]" />
+                <BrandMark
+                  size="sm"
+                  logoUrl={branding.logoUrl}
+                  alt={branding.appName}
+                  className="sm:h-11 sm:w-11 sm:rounded-[14px]"
+                />
                 <div>
                   <span className="block text-[16px] font-bold leading-tight tracking-[-0.03em] text-[var(--text-primary)] sm:text-[17px]">
-                    {env.appName}
+                    {branding.appName}
                   </span>
                   <span className="block text-[11.5px] font-medium text-[var(--text-tertiary)]">
                     Panel Administrativo
@@ -615,7 +621,7 @@ export function LoginPage() {
             {/* Pie limpio y discreto */}
             <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4 text-[11.5px] text-[var(--text-tertiary)]">
               <span>
-                © {new Date().getFullYear()} {env.appName}
+                © {new Date().getFullYear()} {branding.appName}
               </span>
               <span>Acceso exclusivo para administradores</span>
             </footer>

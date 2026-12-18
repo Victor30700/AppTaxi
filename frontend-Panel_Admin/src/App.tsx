@@ -113,6 +113,11 @@ const ShiftsPage = lazy(() =>
     default: m.ShiftsPage,
   })),
 );
+const SystemSettingsPage = lazy(() =>
+  import('./features/system-settings/pages/SystemSettingsPage').then((m) => ({
+    default: m.SystemSettingsPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -223,6 +228,7 @@ export default function App() {
                 element={<DriverKardexDetailPage />}
               />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/settings" element={<SystemSettingsPage />} />
             </Route>
           </Route>
 
