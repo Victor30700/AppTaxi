@@ -9,6 +9,7 @@ import { KardexController } from './api/controllers/kardex.controller';
 import { MobileUnitsController } from './api/controllers/mobile-units.controller';
 import { PartnersController } from './api/controllers/partners.controller';
 import { ShiftsController } from './api/controllers/shifts.controller';
+import { SystemSettingsController } from './api/controllers/system-settings.controller';
 import { UploadsController } from './api/controllers/uploads.controller';
 import { UsersController } from './api/controllers/users.controller';
 import { VehicleCatalogController } from './api/controllers/vehicle-catalog.controller';
@@ -111,6 +112,12 @@ import {
   RecordDriverCiVerificationResultUseCase,
   RecordPlateVerificationResultUseCase,
 } from './application/use-cases/verifications/internal-verification.use-cases';
+import {
+  GetPublicSystemSettingsUseCase,
+  GetSystemMapConfigUseCase,
+  UpdateSystemBrandingUseCase,
+  UploadSystemLogoUseCase,
+} from './application/use-cases/system-settings/system-settings.use-cases';
 import { AuthGatewayPort } from './domain/ports/auth-gateway.port';
 import { BranchRepositoryPort } from './domain/ports/branch-repository.port';
 import { DriverProfileRepositoryPort } from './domain/ports/driver-profile-repository.port';
@@ -124,6 +131,7 @@ import { PartnerRepositoryPort } from './domain/ports/partner-repository.port';
 import { PassengerProfileRepositoryPort } from './domain/ports/passenger-profile-repository.port';
 import { PasswordResetRepositoryPort } from './domain/ports/password-reset-repository.port';
 import { ShiftRepositoryPort } from './domain/ports/shift-repository.port';
+import { SystemSettingsRepositoryPort } from './domain/ports/system-settings-repository.port';
 import { UserRepositoryPort } from './domain/ports/user-repository.port';
 import { VehicleCatalogRepositoryPort } from './domain/ports/vehicle-catalog-repository.port';
 import { VehicleRepositoryPort } from './domain/ports/vehicle-repository.port';
@@ -138,6 +146,7 @@ import { PgPartnerRepository } from './infrastructure/database/repositories/pg-p
 import { PgPassengerProfileRepository } from './infrastructure/database/repositories/pg-passenger-profile.repository';
 import { PgPasswordResetRepository } from './infrastructure/database/repositories/pg-password-reset.repository';
 import { PgShiftRepository } from './infrastructure/database/repositories/pg-shift.repository';
+import { PgSystemSettingsRepository } from './infrastructure/database/repositories/pg-system-settings.repository';
 import { PgUserRepository } from './infrastructure/database/repositories/pg-user.repository';
 import { PgVehicleCatalogRepository } from './infrastructure/database/repositories/pg-vehicle-catalog.repository';
 import { PgVehicleRepository } from './infrastructure/database/repositories/pg-vehicle.repository';
@@ -163,6 +172,7 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     UploadsController,
     ZonesController,
     ShiftsController,
+    SystemSettingsController,
     InternalVerificationsController,
   ],
   providers: [
@@ -205,6 +215,10 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
     {
       provide: ShiftRepositoryPort,
       useClass: PgShiftRepository,
+    },
+    {
+      provide: SystemSettingsRepositoryPort,
+      useClass: PgSystemSettingsRepository,
     },
     { provide: MediaStoragePort, useClass: SupabaseStorageAdapter },
     { provide: ImageOptimizerPort, useClass: SharpImageOptimizerAdapter },
@@ -744,6 +758,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         kardex: KardexRepositoryPort,
         branches: BranchRepositoryPort,
         pdfGenerator: KardexPdfGeneratorPort,
+        systemSettings: SystemSettingsRepositoryPort,
+        storage: MediaStoragePort,
       ) =>
         new ExportVehicleKardexPdfUseCase(
           vehicles,
@@ -751,6 +767,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
           kardex,
           branches,
           pdfGenerator,
+          systemSettings,
+          storage,
         ),
       inject: [
         VehicleRepositoryPort,
@@ -758,6 +776,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         KardexRepositoryPort,
         BranchRepositoryPort,
         KardexPdfGeneratorPort,
+        SystemSettingsRepositoryPort,
+        MediaStoragePort,
       ],
     },
     {
@@ -768,6 +788,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         kardex: KardexRepositoryPort,
         branches: BranchRepositoryPort,
         pdfGenerator: KardexPdfGeneratorPort,
+        systemSettings: SystemSettingsRepositoryPort,
+        storage: MediaStoragePort,
       ) =>
         new ExportDriverKardexPdfUseCase(
           drivers,
@@ -775,6 +797,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
           kardex,
           branches,
           pdfGenerator,
+          systemSettings,
+          storage,
         ),
       inject: [
         DriverProfileRepositoryPort,
@@ -782,6 +806,8 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         KardexRepositoryPort,
         BranchRepositoryPort,
         KardexPdfGeneratorPort,
+        SystemSettingsRepositoryPort,
+        MediaStoragePort,
       ],
     },
     {
@@ -920,6 +946,37 @@ import { SupabaseStorageAdapter } from './infrastructure/storage/supabase-storag
         mobileUnits: MobileUnitRepositoryPort,
       ) => new RecordDriverCiVerificationResultUseCase(drivers, mobileUnits),
       inject: [DriverProfileRepositoryPort, MobileUnitRepositoryPort],
+    },
+    {
+      provide: GetPublicSystemSettingsUseCase,
+      useFactory: (settings: SystemSettingsRepositoryPort) =>
+        new GetPublicSystemSettingsUseCase(settings),
+      inject: [SystemSettingsRepositoryPort],
+    },
+    {
+      provide: GetSystemMapConfigUseCase,
+      useFactory: (settings: SystemSettingsRepositoryPort) =>
+        new GetSystemMapConfigUseCase(settings),
+      inject: [SystemSettingsRepositoryPort],
+    },
+    {
+      provide: UpdateSystemBrandingUseCase,
+      useFactory: (settings: SystemSettingsRepositoryPort) =>
+        new UpdateSystemBrandingUseCase(settings),
+      inject: [SystemSettingsRepositoryPort],
+    },
+    {
+      provide: UploadSystemLogoUseCase,
+      useFactory: (
+        settings: SystemSettingsRepositoryPort,
+        storage: MediaStoragePort,
+        optimizer: ImageOptimizerPort,
+      ) => new UploadSystemLogoUseCase(settings, storage, optimizer),
+      inject: [
+        SystemSettingsRepositoryPort,
+        MediaStoragePort,
+        ImageOptimizerPort,
+      ],
     },
 
     // Seguridad y Filtros Globales (api)

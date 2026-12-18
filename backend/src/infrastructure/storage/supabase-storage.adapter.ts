@@ -14,6 +14,7 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
   private readonly avatarsBucket: string;
   private readonly documentsBucket: string;
   private readonly vehiclesBucket: string;
+  private readonly brandingBucket: string;
 
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {
     super();
@@ -25,6 +26,9 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
     ).trim();
     this.vehiclesBucket = (
       process.env.SUPABASE_VEHICLES_BUCKET ?? 'vehicles'
+    ).trim();
+    this.brandingBucket = (
+      process.env.SUPABASE_BRANDING_BUCKET ?? this.avatarsBucket
     ).trim();
   }
 
@@ -202,5 +206,68 @@ export class SupabaseStorageAdapter extends MediaStoragePort {
       this.vehiclesBucket,
     );
     await this.removeObjectSafely(this.vehiclesBucket, objectPath);
+  }
+
+  async uploadSystemLogo(
+    file: UploadFileInput,
+  ): Promise<{ storagePath: string; publicUrl: string }> {
+    const admin = this.db.getSupabaseAdmin();
+    const ext = this.resolveExtension(file);
+    const storagePath = `system/logo-${this.uniqueSuffix()}${ext}`;
+
+    const { error } = await admin.storage
+      .from(this.brandingBucket)
+      .upload(storagePath, file.buffer, {
+        contentType: file.mimeType,
+        upsert: true,
+      });
+
+    if (error) {
+      throw new Error(`Error subiendo logotipo del sistema: ${error.message}`);
+    }
+
+    const { data } = admin.storage
+      .from(this.brandingBucket)
+      .getPublicUrl(storagePath);
+
+    return {
+      storagePath,
+      publicUrl: data.publicUrl,
+    };
+  }
+
+  async deleteSystemLogo(storagePath: string | null): Promise<void> {
+    const cleaned = storagePath?.trim().replace(/^\/+/, '') || null;
+    await this.removeObjectSafely(this.brandingBucket, cleaned);
+  }
+
+  async downloadSystemLogo(
+    storagePath: string | null,
+  ): Promise<Buffer | null> {
+    const cleaned = storagePath?.trim().replace(/^\/+/, '') || null;
+    if (!cleaned) return null;
+
+    try {
+      const admin = this.db.getSupabaseAdmin();
+      const { data, error } = await admin.storage
+        .from(this.brandingBucket)
+        .download(cleaned);
+
+      if (error || !data) {
+        this.logger.warn(
+          `No se pudo descargar logotipo del sistema "${cleaned}": ${error?.message ?? 'sin datos'}`,
+        );
+        return null;
+      }
+
+      const arrayBuffer = await data.arrayBuffer();
+      return Buffer.from(arrayBuffer);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `Error inesperado descargando logotipo del sistema "${cleaned}": ${message}`,
+      );
+      return null;
+    }
   }
 }

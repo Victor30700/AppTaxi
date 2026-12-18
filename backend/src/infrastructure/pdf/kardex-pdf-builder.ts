@@ -131,6 +131,7 @@ function getMovementBadgeTheme(code: string): { bg: string; color: string } {
 
 function buildBrandHeader(params: {
   companyName: string;
+  logoDataUrl?: string | null;
   title: string;
   subtitle: string;
   branchLabel: string;
@@ -148,27 +149,34 @@ function buildBrandHeader(params: {
     filterSpans.push({ text: safeText(f.value), color: BRAND.zinc700 });
   });
 
+  const logoColumn = params.logoDataUrl
+    ? {
+        width: 38,
+        image: params.logoDataUrl,
+        fit: [34, 34],
+        margin: [0, 1, 0, 0],
+      }
+    : {
+        width: 38,
+        svg: APPTAXI_LOGO_MARK_SVG,
+        fit: [34, 34],
+        margin: [0, 1, 0, 0],
+      };
+
+  const brandName = safeText(params.companyName || 'AppTaxi');
+
   return [
     {
       columns: [
-        {
-          width: 38,
-          svg: APPTAXI_LOGO_MARK_SVG,
-          fit: [34, 34],
-          margin: [0, 1, 0, 0],
-        },
+        logoColumn,
         {
           width: '*',
           stack: [
             {
               text: [
-                { text: 'AppTaxi', bold: true, color: BRAND.obsidian, fontSize: 9.5 },
+                { text: brandName, bold: true, color: BRAND.obsidian, fontSize: 9.5 },
                 {
-                  text:
-                    params.companyName &&
-                    params.companyName.toLowerCase() !== 'apptaxi'
-                      ? `  |  ${safeText(params.companyName)}`
-                      : '  |  Panel Administrativo',
+                  text: '  |  Panel Administrativo',
                   color: BRAND.zinc500,
                   fontSize: 8.5,
                 },
@@ -388,7 +396,7 @@ function buildFooter(companyName: string, branchLabel: string) {
       {
         columns: [
           {
-            text: `AppTaxi  |  ${safeText(companyName)}  |  ${safeText(branchLabel)}  -  Documento de auditoría interna`,
+            text: `${safeText(companyName || 'AppTaxi')}  |  ${safeText(branchLabel)}  -  Documento de auditoría interna`,
             style: 'footerText',
             margin: [28, 0, 0, 0],
           },
@@ -463,6 +471,7 @@ export async function buildVehicleKardexPdfBuffer(
   const content: unknown[] = [
     ...buildBrandHeader({
       companyName: payload.companyName,
+      logoDataUrl: payload.logoDataUrl ?? null,
       title,
       subtitle,
       branchLabel: payload.branchLabel,
@@ -679,6 +688,7 @@ export async function buildDriverKardexPdfBuffer(
   const content: unknown[] = [
     ...buildBrandHeader({
       companyName: payload.companyName,
+      logoDataUrl: payload.logoDataUrl ?? null,
       title,
       subtitle,
       branchLabel: payload.branchLabel,

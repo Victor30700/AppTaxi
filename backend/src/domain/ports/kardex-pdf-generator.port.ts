@@ -35,6 +35,7 @@ export interface VehicleKardexPdfRow {
 
 export interface VehicleKardexPdfPayload {
   companyName: string;
+  logoDataUrl?: string | null;
   branchLabel: string;
   generatedBy: string;
   generatedAtFormatted: string;
@@ -76,6 +77,7 @@ export interface DriverKardexPdfRow {
 
 export interface DriverKardexPdfPayload {
   companyName: string;
+  logoDataUrl?: string | null;
   branchLabel: string;
   generatedBy: string;
   generatedAtFormatted: string;
