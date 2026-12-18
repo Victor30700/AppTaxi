@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
+  AlertTriangle,
   Check,
   Loader2,
   Minus,
   Pencil,
   Plus,
+  RefreshCw,
   Trash2,
   Undo2,
   Waypoints,
   X,
 } from 'lucide-react';
+import { SYSTEM_MAP_QUERY_KEY } from '../../../context/BrandingContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { cn } from '../../../lib/cn';
+import { systemSettingsApi } from '../../system-settings/api/system-settings.api';
+import { buildProtomapsStyle } from '../lib/pmtiles-style';
 import { formatAreaSqm } from '../lib/zone-constants';
 import type { ZoneCoordinate, ZoneView } from '../types/zone.types';
 import { MapLayerSelector, type MapStyleKind } from './MapLayerSelector';
@@ -46,6 +52,7 @@ interface ZonesMapLibreCanvasProps {
 }
 
 const LIBERTY_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const MAX_MAP_RECOVERY_ATTEMPTS = 5;
 
 const ZONES_SOURCE_ID = 'apptaxi-zones-source';
 const DRAFT_SOURCE_ID = 'apptaxi-draft-source';
@@ -298,7 +305,9 @@ function findFirstLabelLayerId(map: maplibregl.Map): string | undefined {
       !layer.id.startsWith('apptaxi-') &&
       (layer.id.includes('highway') ||
         layer.id.includes('road') ||
-        layer.id.includes('railway'))
+        layer.id.includes('railway') ||
+        layer.id.includes('bridge') ||
+        layer.id.includes('tunnel'))
     ) {
       lastRoadLineIdx = idx;
     }
@@ -313,8 +322,14 @@ function findFirstLabelLayerId(map: maplibregl.Map): string | undefined {
   return undefined;
 }
 
-function ensureCustomLayers(map: maplibregl.Map, theme: 'light' | 'dark') {
-  enhanceVectorReadability(map, theme);
+function ensureCustomLayers(
+  map: maplibregl.Map,
+  theme: 'light' | 'dark',
+  useLibertyFallback: boolean,
+) {
+  if (useLibertyFallback) {
+    enhanceVectorReadability(map, theme);
+  }
   const firstLabelLayerId = findFirstLabelLayerId(map);
 
   if (!map.getSource(ZONES_SOURCE_ID)) {
@@ -452,15 +467,37 @@ export function ZonesMapLibreCanvas({
   onDeleteSelectedZone,
 }: ZonesMapLibreCanvasProps) {
   const { theme } = useTheme();
+  const queryClient = useQueryClient();
+  const mapConfigQuery = useQuery({
+    queryKey: SYSTEM_MAP_QUERY_KEY,
+    queryFn: () => systemSettingsApi.getMapConfig(),
+    staleTime: 5 * 60_000,
+    retry: MAX_MAP_RECOVERY_ATTEMPTS,
+    retryDelay: (attempt) => Math.min(800 * attempt, 2500),
+  });
+  const mapConfig = mapConfigQuery.data ?? null;
+  const mapConfigSettled = !mapConfigQuery.isLoading;
+  const hasValidMapConfig = Boolean(mapConfig?.pmtilesUrl);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const labelMarkersRef = useRef<maplibregl.Marker[]>([]);
   const vertexMarkersRef = useRef<maplibregl.Marker[]>([]);
   const fittedScopeRef = useRef<string | null>(null);
+  const appliedStyleKeyRef = useRef<string>('');
   const appliedThemeRef = useRef<'light' | 'dark'>(theme);
+  const useLibertyFallbackRef = useRef<boolean>(false);
+  const recoveryAttemptsRef = useRef<number>(0);
+  const isRecoveringRef = useRef<boolean>(false);
+  const hadErrorInCurrentLoadRef = useRef<boolean>(false);
+  const recoveryTimerRef = useRef<number | null>(null);
 
   const [styleReady, setStyleReady] = useState(0);
   const [viewRevision, setViewRevision] = useState(0);
+  const [mapLoadStatus, setMapLoadStatus] = useState<
+    'ready' | 'recovering' | 'error'
+  >('ready');
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [hoveredZone, setHoveredZone] = useState<{
     zone: ZoneView;
     x: number;
@@ -489,24 +526,167 @@ export function ZonesMapLibreCanvas({
   onClosePolygonRef.current = onClosePolygon;
   onSelectZoneRef.current = onSelectZone;
 
-  // Inicialización del mapa MapLibre GL
+  const resolveMapStyle = useMemo(() => {
+    const useProtomaps = Boolean(mapConfig?.pmtilesUrl);
+    const key = useProtomaps
+      ? `pmtiles:${mapConfig!.pmtilesUrl}|${mapConfig!.glyphsUrl ?? ''}|${mapConfig!.spritesUrl ?? ''}|${mapConfig!.maxZoom}|${mapConfig!.updatedAt}|${theme}`
+      : `liberty:${theme}`;
+    return {
+      key,
+      useLibertyFallback: !useProtomaps,
+      buildStyle: (): string | maplibregl.StyleSpecification =>
+        useProtomaps
+          ? buildProtomapsStyle(mapConfig!, theme)
+          : LIBERTY_STYLE_URL,
+    };
+  }, [mapConfig, theme]);
+
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  const runRecoveryAttempt = useCallback(() => {
+    if (isRecoveringRef.current) return;
+
+    const nextAttempt = recoveryAttemptsRef.current + 1;
+    if (nextAttempt > MAX_MAP_RECOVERY_ATTEMPTS) {
+      setMapLoadStatus('error');
+      return;
+    }
+
+    isRecoveringRef.current = true;
+    recoveryAttemptsRef.current = nextAttempt;
+    setRecoveryAttempt(nextAttempt);
+    setMapLoadStatus('recovering');
+
+    const delayMs = Math.min(700 * nextAttempt, 2500);
+    recoveryTimerRef.current = window.setTimeout(async () => {
+      try {
+        const freshConfig = await systemSettingsApi.getMapConfig({
+          refresh: true,
+        });
+        queryClient.setQueryData(SYSTEM_MAP_QUERY_KEY, freshConfig);
+
+        const map = mapRef.current;
+        if (map && freshConfig.pmtilesUrl) {
+          hadErrorInCurrentLoadRef.current = false;
+          const nextKey = `pmtiles:${freshConfig.pmtilesUrl}|${freshConfig.glyphsUrl ?? ''}|${freshConfig.spritesUrl ?? ''}|${freshConfig.maxZoom}|${freshConfig.updatedAt}|${themeRef.current}|retry:${nextAttempt}`;
+          appliedStyleKeyRef.current = nextKey;
+          appliedThemeRef.current = themeRef.current;
+          useLibertyFallbackRef.current = false;
+          map.setStyle(buildProtomapsStyle(freshConfig, themeRef.current));
+        } else if (!freshConfig.pmtilesUrl) {
+          throw new Error('Mapa no configurado');
+        }
+        isRecoveringRef.current = false;
+      } catch {
+        isRecoveringRef.current = false;
+        if (recoveryAttemptsRef.current >= MAX_MAP_RECOVERY_ATTEMPTS) {
+          setMapLoadStatus('error');
+        } else {
+          runRecoveryAttempt();
+        }
+      }
+    }, delayMs);
+  }, [queryClient]);
+
+  const runRecoveryAttemptRef = useRef(runRecoveryAttempt);
+  runRecoveryAttemptRef.current = runRecoveryAttempt;
+
+  const handleManualRetry = useCallback(async () => {
+    if (recoveryTimerRef.current !== null) {
+      window.clearTimeout(recoveryTimerRef.current);
+      recoveryTimerRef.current = null;
+    }
+    isRecoveringRef.current = false;
+    recoveryAttemptsRef.current = 0;
+    hadErrorInCurrentLoadRef.current = false;
+    setRecoveryAttempt(1);
+    setMapLoadStatus('recovering');
+
+    try {
+      const freshConfig = await systemSettingsApi.getMapConfig({
+        refresh: true,
+      });
+      queryClient.setQueryData(SYSTEM_MAP_QUERY_KEY, freshConfig);
+      if (!freshConfig.pmtilesUrl) {
+        setMapLoadStatus('error');
+        return;
+      }
+      const map = mapRef.current;
+      if (map) {
+        appliedStyleKeyRef.current = `pmtiles:${freshConfig.pmtilesUrl}|${freshConfig.glyphsUrl ?? ''}|${freshConfig.spritesUrl ?? ''}|${freshConfig.maxZoom}|${freshConfig.updatedAt}|${themeRef.current}|manual:${Date.now()}`;
+        appliedThemeRef.current = themeRef.current;
+        useLibertyFallbackRef.current = false;
+        map.setStyle(buildProtomapsStyle(freshConfig, themeRef.current));
+      } else {
+        setMapLoadStatus('ready');
+      }
+    } catch {
+      setMapLoadStatus('error');
+    }
+  }, [queryClient]);
+
+  // Inicialización del mapa MapLibre GL (espera la config PMTiles del backend)
   useEffect(() => {
+    if (!mapConfigSettled || !hasValidMapConfig) return;
     const container = containerRef.current;
     if (!container || mapRef.current) return;
 
+    appliedThemeRef.current = theme;
+    appliedStyleKeyRef.current = resolveMapStyle.key;
+    useLibertyFallbackRef.current = resolveMapStyle.useLibertyFallback;
+    hadErrorInCurrentLoadRef.current = false;
+
     const map = new maplibregl.Map({
       container,
-      style: LIBERTY_STYLE_URL,
+      style: resolveMapStyle.buildStyle(),
       center: [defaultCenter.lng, defaultCenter.lat],
       zoom: 13.5,
       attributionControl: { compact: true },
     });
 
-    appliedThemeRef.current = theme;
-
     map.on('style.load', () => {
-      ensureCustomLayers(map, appliedThemeRef.current);
+      ensureCustomLayers(
+        map,
+        appliedThemeRef.current,
+        useLibertyFallbackRef.current,
+      );
       setStyleReady((n) => n + 1);
+    });
+
+    map.on('idle', () => {
+      if (!hadErrorInCurrentLoadRef.current && !isRecoveringRef.current) {
+        recoveryAttemptsRef.current = 0;
+        setRecoveryAttempt(0);
+        setMapLoadStatus('ready');
+      }
+    });
+
+    map.on('error', (event) => {
+      const sourceId = (event as { sourceId?: string }).sourceId;
+      const errObj = event.error as
+        | { status?: number; message?: string }
+        | undefined;
+      const msg = (errObj?.message ?? '').toLowerCase();
+      const status = errObj?.status;
+      const isSourceOrTileError =
+        sourceId === 'protomaps' ||
+        status === 403 ||
+        status === 404 ||
+        status === 500 ||
+        status === 502 ||
+        status === 503 ||
+        msg.includes('pmtiles') ||
+        msg.includes('failed to fetch') ||
+        msg.includes('network') ||
+        msg.includes('http') ||
+        msg.includes('sprite') ||
+        msg.includes('glyph');
+
+      if (isSourceOrTileError) {
+        hadErrorInCurrentLoadRef.current = true;
+        runRecoveryAttemptRef.current();
+      }
     });
 
     const bumpView = () => setViewRevision((n) => n + 1);
@@ -574,18 +754,28 @@ export function ZonesMapLibreCanvas({
       labelMarkersRef.current = [];
       vertexMarkersRef.current.forEach((m) => m.remove());
       vertexMarkersRef.current = [];
+      if (recoveryTimerRef.current !== null) {
+        window.clearTimeout(recoveryTimerRef.current);
+        recoveryTimerRef.current = null;
+      }
+      isRecoveringRef.current = false;
       map.remove();
       mapRef.current = null;
+      appliedStyleKeyRef.current = '';
     };
-  }, []);
+  }, [mapConfigSettled, hasValidMapConfig]);
 
-  // Reaplica el estilo `liberty` adaptado al tema Claro / Oscuro
+  // Reaplica el estilo PMTiles al cambiar de tema o configuración de mapa
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || appliedThemeRef.current === theme) return;
+    if (!map || !mapConfigSettled || !hasValidMapConfig) return;
+    if (appliedStyleKeyRef.current === resolveMapStyle.key) return;
+    hadErrorInCurrentLoadRef.current = false;
     appliedThemeRef.current = theme;
-    map.setStyle(LIBERTY_STYLE_URL);
-  }, [theme]);
+    appliedStyleKeyRef.current = resolveMapStyle.key;
+    useLibertyFallbackRef.current = resolveMapStyle.useLibertyFallback;
+    map.setStyle(resolveMapStyle.buildStyle());
+  }, [mapConfigSettled, hasValidMapConfig, resolveMapStyle, theme]);
 
   // Cursor en modo dibujo/edición
   useEffect(() => {
@@ -892,6 +1082,50 @@ export function ZonesMapLibreCanvas({
 
       {/* Selector desplegable de capas */}
       <MapLayerSelector value={mapStyle} onChange={onMapStyleChange} />
+
+      {/* Indicador discreto de autorecuperación */}
+      {mapLoadStatus === 'recovering' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute left-1/2 top-4 z-[415] flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)]/95 px-4 py-2 text-xs font-medium text-[var(--text-primary)] shadow-[var(--glass-shadow)] backdrop-blur-md"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-periwinkle)]" />
+          <span>
+            Reconectando mapa ({recoveryAttempt}/{MAX_MAP_RECOVERY_ATTEMPTS})...
+          </span>
+        </div>
+      )}
+
+      {/* Estado de error controlado tras agotar reintentos o fallo de configuración */}
+      {(mapLoadStatus === 'error' ||
+        (mapConfigSettled && !hasValidMapConfig)) && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-[415] flex items-center justify-center bg-[var(--bg-card-subtle)]/90 p-6 backdrop-blur-xs"
+        >
+          <div className="bento-card flex max-w-sm flex-col items-center rounded-[24px] p-6 text-center shadow-[var(--shadow-modal)]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
+              <AlertTriangle className="h-6 w-6" strokeWidth={1.9} />
+            </span>
+            <h3 className="mt-4 text-[16px] font-bold tracking-[-0.02em] text-[var(--text-primary)]">
+              Error al cargar el mapa
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              No se pudo cargar el mapa en este momento. Inténtalo nuevamente
+              más tarde o cambia a otra vista desde el selector de capas.
+            </p>
+            <button
+              type="button"
+              onClick={handleManualRetry}
+              className="mt-5 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-[var(--action-primary-bg)] px-4 text-xs font-semibold text-[var(--action-primary-ink)] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>Reintentar</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* HUD flotante obsidiana durante dibujo o edición */}
       {mode !== 'idle' && (

@@ -15,13 +15,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
+  Settings,
   Users,
   X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { env } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
+import { useBranding } from '../../context/BrandingContext';
 import { cn } from '../../lib/cn';
 import { formatRoleLabel } from '../../lib/formatters';
 import { Avatar } from '../atoms/Avatar';
@@ -30,7 +31,13 @@ import { ThemeToggleButton } from '../molecules/ThemeToggleButton';
 
 const SIDEBAR_STORAGE_KEY = 'taxiapp_sidebar_pinned';
 
-const ACTIVE_NAV = [
+const ACTIVE_NAV: ReadonlyArray<{
+  to: string;
+  label: string;
+  icon: typeof LayoutGrid;
+  end: boolean;
+  adminOnly?: boolean;
+}> = [
   { to: '/', label: 'Menú principal', icon: LayoutGrid, end: true },
   { to: '/branches', label: 'Sucursales', icon: Building2, end: false },
   { to: '/drivers', label: 'Conductores', icon: Users, end: false },
@@ -40,7 +47,14 @@ const ACTIVE_NAV = [
   { to: '/shifts', label: 'Turnos', icon: CalendarClock, end: false },
   { to: '/kardex', label: 'Kardex', icon: History, end: false },
   { to: '/zones', label: 'Zonas', icon: MapPinned, end: false },
-] as const;
+  {
+    to: '/settings',
+    label: 'Configuración',
+    icon: Settings,
+    end: false,
+    adminOnly: true,
+  },
+];
 
 function getInitialPinnedState(): boolean {
   if (typeof window === 'undefined') return false;
@@ -58,6 +72,7 @@ function getInitialPinnedState(): boolean {
  */
 export function AdminShell() {
   const { user, branch, logout } = useAuth();
+  const { branding } = useBranding();
   const {
     branches,
     selectedBranch,
@@ -67,6 +82,9 @@ export function AdminShell() {
   } = useBranch();
   const navigate = useNavigate();
   const location = useLocation();
+  const visibleNav = ACTIVE_NAV.filter(
+    (item) => !item.adminOnly || user?.role === 'ADMIN',
+  );
   const hideBranchSelector =
     location.pathname.startsWith('/profile') ||
     location.pathname.startsWith('/drivers/') ||
@@ -183,12 +201,17 @@ export function AdminShell() {
             <div className="flex items-center gap-2">
               <Link
                 to="/"
-                title={env.appName}
+                title={branding.appName}
                 aria-label="Ir al inicio"
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[14px] transition-opacity hover:opacity-90"
               >
                 <div className="flex h-11 w-[46px] shrink-0 items-center justify-center">
-                  <BrandMark size="sm" variant="inverted" />
+                  <BrandMark
+                    size="sm"
+                    variant="inverted"
+                    logoUrl={branding.logoUrl}
+                    alt={branding.appName}
+                  />
                 </div>
                 <div
                   className={cn(
@@ -199,7 +222,7 @@ export function AdminShell() {
                   )}
                 >
                   <span className="block truncate text-[14.5px] font-bold tracking-[-0.02em] text-white">
-                    {env.appName}
+                    {branding.appName}
                   </span>
                   <span className="block text-[11px] text-zinc-400">
                     Panel Admin
@@ -246,7 +269,7 @@ export function AdminShell() {
 
             {/* Navegación principal */}
             <nav className="flex flex-col gap-1.5">
-              {ACTIVE_NAV.map(({ to, label, icon: Icon, end }) => (
+              {visibleNav.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
                   key={to}
                   to={to}
@@ -345,10 +368,15 @@ export function AdminShell() {
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <BrandMark size="sm" variant="inverted" />
+                  <BrandMark
+                    size="sm"
+                    variant="inverted"
+                    logoUrl={branding.logoUrl}
+                    alt={branding.appName}
+                  />
                   <div>
                     <span className="block text-sm font-bold leading-tight text-white">
-                      {env.appName}
+                      {branding.appName}
                     </span>
                     <span className="block text-[11px] text-zinc-400">
                       Panel Admin
@@ -366,7 +394,7 @@ export function AdminShell() {
               </div>
 
               <nav className="mt-6 flex flex-col gap-1.5">
-                {ACTIVE_NAV.map(({ to, label, icon: Icon, end }) => (
+                {visibleNav.map(({ to, label, icon: Icon, end }) => (
                   <NavLink
                     key={to}
                     to={to}

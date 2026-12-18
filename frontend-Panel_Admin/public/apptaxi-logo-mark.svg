@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" role="img" aria-label="AppTaxi">
+  <path
+    d="M9.5 27.5L16.4 11.4C17.05 9.85 18.95 9.85 19.6 11.4L26.5 27.5"
+    stroke="#0B0B0D"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M13.6 21.8H22.4"
+    stroke="#0B0B0D"
+    stroke-width="2.8"
+    stroke-linecap="round"
+  />
+  <circle cx="18" cy="6.8" r="2.9" fill="#0B0B0D" />
+</svg>

@@ -512,7 +512,7 @@ export function ZonesPage() {
         <section
           aria-label="Mapa de zonas de cobertura"
           className={cn(
-            'bento-card relative w-full flex-col overflow-hidden',
+            'bento-card relative isolate z-0 w-full flex-col overflow-hidden',
             mobileTab === 'list' ? 'hidden lg:flex' : 'flex',
           )}
         >
